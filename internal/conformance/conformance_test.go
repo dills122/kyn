@@ -9,6 +9,7 @@ import (
 	"reflect"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -131,11 +132,12 @@ var invalidCaseNames = []string{
 	"doc-rules-absent", "doc-rules-null", "doc-rules-empty", "doc-rules-list", "doc-rules-scalar",
 	"doc-unknown-key", "doc-bad-rule-id",
 	"r1-unknown-field", "r1-duplicate-id",
-	"r2-bracket", "r2-repeated-alternative", "r2-capture-between-stars",
+	"r2-bracket", "r2-repeated-alternative", "r2-capture-between-stars", "r2-match-absent",
 	"r3-coverage", "r3-self", "r3-list-related",
-	"r4-unused-capture", "r4-v2-variable", "r4-blank-in-braces",
-	"r5-contradiction", "r5-expect-missing",
+	"r4-unused-capture", "r4-v2-variable", "r4-blank-in-braces", "r4-capture-without-related",
+	"r5-contradiction", "r5-expect-missing", "r5-expect-absent",
 	"r6-skipif-no-related", "r6-skipif-absent-asserting", "r6-skipif-removed", "r6-excluderelated-no-related",
+	"r6-related-absent",
 	"r7-never-passes", "r7-never-fails",
 	"r8-none-severity", "r8-none-silent",
 	"r9-overlap", "r10-self", "r11-dotdot",
@@ -152,7 +154,29 @@ func TestInvalidCorpusShape(t *testing.T) {
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("cases = %v, want %v", got, want)
 	}
-	prefix := regexp.MustCompile(`^invalid config: kyn\.config\.yaml:[1-9][0-9]*:[1-9][0-9]*: `)
+	// The rule 6 and 7 cases carry the rule-table message for their combination
+	// verbatim after the rule prefix.
+	combos := map[string]struct {
+		skipIf string
+		expect []string
+	}{
+		"r6-skipif-absent-asserting": {"absent", []string{"touched"}},
+		"r7-never-passes":            {"exists", []string{"touched"}},
+		"r7-never-fails":             {"exists", []string{"absent"}},
+	}
+	tableMessage := func(skipIf string, expect []string) string {
+		for _, c := range RuleTable() {
+			if c.SkipIf == skipIf && reflect.DeepEqual(c.Expect, expect) {
+				return c.Message
+			}
+		}
+		t.Fatalf("rule-table.json has no skipIf %q expect %v", skipIf, expect)
+		return ""
+	}
+	// An absent rule field reports the position of the rule-ID key, which is
+	// line 3, column 3 in these configs (04 Message format).
+	absentField := map[string]bool{"r2-match-absent": true, "r5-expect-absent": true, "r6-related-absent": true}
+	prefix := regexp.MustCompile(`^invalid config: kyn\.config\.yaml:([1-9][0-9]*):[1-9][0-9]*: `)
 	fieldColon := regexp.MustCompile(`(\w+): `)
 	stutters := func(s string) string {
 		for _, m := range fieldColon.FindAllStringSubmatchIndex(s, -1) {
@@ -174,6 +198,10 @@ func TestInvalidCorpusShape(t *testing.T) {
 			if !prefix.MatchString(c.Stderr) || strings.Contains(c.Stderr, "\n") {
 				t.Fatalf("stderr is not one line in the validation format: %q", c.Stderr)
 			}
+			line, _ := strconv.Atoi(prefix.FindStringSubmatch(c.Stderr)[1])
+			if lines := strings.Count(strings.TrimRight(string(c.Config), "\n"), "\n") + 1; line > lines {
+				t.Fatalf("stderr line %d is past the end of the %d-line config", line, lines)
+			}
 			if m := stutters(c.Stderr); m != "" {
 				t.Fatalf("field prefix repeated (%q) in %q", m, c.Stderr)
 			}
@@ -184,11 +212,20 @@ func TestInvalidCorpusShape(t *testing.T) {
 			if docLevel == strings.Contains(c.Stderr, `rule "`) {
 				t.Fatalf("rule prefix mismatch for %q", c.Stderr)
 			}
-			if len(c.Args) < 4 || c.Args[0] != "-c" || c.Args[1] != "kyn.config.yaml" || c.Args[2] != "--files" {
+			if len(c.Args) != 5 || c.Args[0] != "check" || c.Args[1] != "-c" || c.Args[2] != "kyn.config.yaml" || c.Args[3] != "--files" {
 				t.Fatalf("args = %v", c.Args)
 			}
-			if c.Args[3] != strings.Join(c.Files, ",") || len(c.Files) == 0 || len(c.Disk) == 0 {
+			if c.Args[4] != strings.Join(c.Files, ",") || len(c.Files) == 0 || len(c.Disk) == 0 {
 				t.Fatalf("args %v, files %v, disk %v disagree", c.Args, c.Files, c.Disk)
+			}
+			if combo, ok := combos[c.Name]; ok {
+				_, tail, _ := strings.Cut(c.Stderr, `rule "r": `)
+				if want := tableMessage(combo.skipIf, combo.expect); tail != want {
+					t.Fatalf("stderr tail %q, rule-table.json message %q", tail, want)
+				}
+			}
+			if absentField[c.Name] && !strings.HasPrefix(c.Stderr, `invalid config: kyn.config.yaml:3:3: rule "r": `) {
+				t.Fatalf("absent field not reported at the rule-ID key: %q", c.Stderr)
 			}
 		})
 	}
@@ -373,7 +410,7 @@ func TestHeadlinesShape(t *testing.T) {
 		severityWarn bool
 		skipMissing  bool
 	}
-	base := []string{"-c", "kyn.config.yaml", "--files"}
+	base := []string{"check", "-c", "kyn.config.yaml", "--files"}
 	want := map[string]row{
 		"fail":             {append(base, "a.go"), []string{"a.go"}, []string{"a.go", "a.txt"}, 1, false, "FAIL", "FAIL", false, false},
 		"fail-empty-guard": {append(base, "b.md", "--fail-on-empty"), []string{"b.md"}, []string{"a.go"}, 1, false, "FAIL", "FAIL (nothing matched: --fail-on-empty)", false, false},

@@ -47,7 +47,7 @@ type Combo struct {
 type InvalidCase struct {
 	Name   string   // directory name
 	Config []byte   // kyn.config.yaml
-	Args   []string // kyn arguments after "check"
+	Args   []string // the arguments after the kyn binary name, starting with "check"
 	Files  []string // changed paths (plain input), when the case needs some
 	Disk   []string // paths to create before running
 	Exit   int
@@ -57,16 +57,18 @@ type InvalidCase struct {
 // Rendering is one expected machine or text output.
 type Rendering struct {
 	Name   string   // file stem, e.g. "check-json"
-	Args   []string // kyn arguments
+	Args   []string // the arguments after the kyn binary name, starting with the subcommand
 	Exit   int
 	Stdout []byte
 }
 
-// Headline is one headline-variant case.
+// Headline is one headline-variant case. It is run twice: with "--format",
+// "json" appended to Args for JSONHeadline and OK, and with Args as given for
+// TextHeadline and Exit.
 type Headline struct {
 	Name         string
 	Config       []byte
-	Args         []string
+	Args         []string // the arguments after the kyn binary name, starting with "check"
 	Files        []string
 	Disk         []string
 	Exit         int

@@ -1,5 +1,6 @@
 {
   "args": [
+    "check",
     "-c",
     "kyn.config.yaml",
     "--files",
