@@ -1,8 +1,8 @@
 {
   "ok": false,
   "headline": "FAIL",
-  "inputMode": "git",
-  "removalInfo": true,
+  "inputMode": "paths",
+  "removalInfo": false,
   "summary": {
     "evaluated": 0,
     "passed": 0,

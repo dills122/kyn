@@ -197,12 +197,15 @@ key marked *absent* below is omitted, never written as `null`.
 
 JSON outputs (`check`, `explain`, preview, SARIF, RDJSON) are written with
 two-space indentation, one key per line, in the key order shown, and a trailing
-newline; the examples below are compacted for reading. Checkstyle is written
+newline; the examples below are compacted for reading. JSON is written without
+HTML escaping: `<`, `>` and `&` appear as themselves, never as `\u003c`,
+`\u003e` or `\u0026`. Checkstyle is written
 with two-space indentation and a trailing newline. Text outputs are exactly as
 shown, ending in a newline.
 
 All examples use this policy and change (git mode, `--base origin/main
---head HEAD`):
+--head HEAD`), except the empty run, which uses the same policy with plain
+input:
 
 ```yaml
 version: 3
@@ -287,10 +290,12 @@ no `related`, `relatedState` or `touched`. A rule with no instance appears in
 `rulesWithoutInstances`, never as a result. `--summary-only` is the same object
 without `results`.
 
-An **empty run** (no instance at all):
+An **empty run** (no instance at all). It is the same policy run with
+`--files README.md` (plain input), so `inputMode` is `paths` and `removalInfo`
+is false ([`02-semantics.md`](02-semantics.md) §6):
 
 ```json
-{"ok": true, "headline": "PASS", "inputMode": "git", "removalInfo": true, "summary": {"evaluated": 0, "passed": 0, "failed": 0, "info": 0, "skipped": 0, "errors": 0, "warnings": 0, "empty": true}, "flags": [], "rulesWithoutInstances": ["changelog", "go-test", "story-sync"], "setAside": [], "results": []}
+{"ok": true, "headline": "PASS", "inputMode": "paths", "removalInfo": false, "summary": {"evaluated": 0, "passed": 0, "failed": 0, "info": 0, "skipped": 0, "errors": 0, "warnings": 0, "empty": true}, "flags": [], "rulesWithoutInstances": ["changelog", "go-test", "story-sync"], "setAside": [], "results": []}
 ```
 
 With `--fail-on-empty` the same run exits 1 with `"ok": false` and
@@ -553,7 +558,8 @@ The shapes are exact. The SARIF result has only `ruleId`, `level` and `message`
 (no `locations`, `relatedLocations` or `properties`). The RDJSON diagnostic has
 only `message`, `severity`, `source` and `code` (no `location`, `range` or
 `originalOutput`). The Checkstyle `<error>` has only `severity`, `message` and
-`source` (no `line` or `column`).
+`source` (no `line` or `column`), and its `source` is `kyn.kyn/fail-on-empty`,
+the `kyn.<ruleId>` form of every Checkstyle error.
 
 ## 9. Resolve preview
 

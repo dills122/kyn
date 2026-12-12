@@ -43,6 +43,10 @@ A config is a YAML mapping with exactly two top-level keys.
 | `version` | required; must be the integer `3`. It is read **before** anything else in the file is decoded, so a v2 file (whose `rules` is a list) gets the version message, not a shape error. Any other value, including the string `"3"`, a float or an absent key, is an error naming the version this binary reads (`this kyn reads config version 3; the file says 2`) and, for a lower one, saying to run a kyn release that reads it |
 | `rules` | required; a non-empty mapping. Absent, `null`, `{}`, a list or a scalar is an error, so a file holding only `version: 3` is rejected instead of passing with nothing checked |
 
+The version message shows the value as the YAML scalar is written in the file
+(`the file says 3.0`, `the file says "3"`), and says `the file has no version`
+when the key is absent.
+
 Any other top-level key is an error. A rule ID, the key under `rules`, matches
 `[A-Za-z0-9][A-Za-z0-9._-]*`: it is printed in reports, sorted byte-wise, and
 used in SARIF, so it carries no spaces or control characters. Duplicate IDs are
@@ -494,22 +498,29 @@ key (`relatd:`) is named as unknown rather than reported as a missing
 
 **Message format.** Every validation error is one line on stderr:
 `invalid config: <config path relative to --cwd>:<line>:<column>: rule "<id>": <field>: <text>`.
-`<line>:<column>` are those of the field's YAML key, and an absent key reports
-`1:1`. The `<field>: ` prefix is omitted when the text already begins with the
-field name followed by a space or a colon (`rule "r": skipIf: absent is
-allowed only with ...`, not `skipIf: skipIf: absent ...`). Document-level
-errors (`version`, `rules`, top-level keys, duplicate rule IDs) omit
-`rule "<id>": `, use the key's position, and the version error has no
-`<field>: ` prefix at all. Rule 3's coverage and self errors and rule 9 use
-field `match` at the `match` key; rules 10 and 11 use field `related` at the
-`related` key; rule 7 errors use field `expect`. Rule 7 names its gate as
-`skipIf: <value>`, or `no skipIf` when there is none, and writes `<expect>` as
+`<line>:<column>` are those of the field's YAML key. An absent document-level
+key (`version`, `rules`) reports `1:1`; an absent rule field reports the
+position of the rule's ID key. The `<field>: ` prefix is omitted when the text
+already begins with the field name followed by a space or a colon
+(`rule "r": skipIf: absent is allowed only with ...`, not
+`skipIf: skipIf: absent ...`). Document-level errors (`version`, `rules`,
+top-level keys, bad and duplicate rule IDs) omit `rule "<id>": `, use the key's
+position, and the version error has no `<field>: ` prefix at all. A bad or
+duplicate rule ID uses field `rules` and the position of the offending rule-ID
+key. Rule 3's coverage and self errors and rule 9 use field `match` at the
+`match` key; rules 10 and 11 use field `related` at the `related` key; rule 7
+errors use field `expect`. Rule 7 names its gate as `skipIf: <value>`, or
+`no skipIf` when there is none, and writes `<expect>` as
 the YAML flow list in canonical order (`[exists, touched]`), or the bare value
 when there is one:
 
 - never passes: `expect <expect> can never pass with <gate>, so the rule could only fail; change expect or skipIf`
 - never fails: `expect <expect> can never fail with <gate>, so it checks nothing; use expect: none with flags to report without failing`
 - rule 6, `skipIf: absent` on an asserting rule (field `skipIf`, so the prefix is omitted): `skipIf: absent is allowed only with expect: none; a removal never skips a rule that asserts something`
+
+The example messages elsewhere in this document show only the tail after
+`invalid config: <path>:<line>:<column>: `, wrapped for reading; the real
+message is that one line.
 
 ### At load
 
