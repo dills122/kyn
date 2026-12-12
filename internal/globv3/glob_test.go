@@ -177,12 +177,18 @@ func TestSelectorRejects(t *testing.T) {
 	}
 
 	o, _ := NewSelector([]string{"{a}/x.go", "{a}/*.go"}, nil)
-	if _, _, err := o.Bind("q/x.go"); err != nil {
-		t.Logf("same binding from both globs is fine: %v", err)
+	if b, ok, err := o.Bind("q/x.go"); err != nil || !ok || b["a"] != "q" {
+		t.Errorf("same binding from both globs must bind a=q: b=%v ok=%v err=%v", b, ok, err)
 	}
 	d, _ := NewSelector([]string{"src/{n}-1.go", "src/{n}.go"}, nil)
-	if _, _, err := d.Bind("src/a-1.go"); err == nil {
-		t.Error("a path bound n=a by one glob and n=a-1 by the other should be rule 9")
+	_, _, err := d.Bind("src/a-1.go")
+	if err == nil {
+		t.Fatal("a path bound n=a by one glob and n=a-1 by the other should be rule 9")
+	}
+	// The message names the path, both globs and both bindings, in glob order.
+	want := `"src/a-1.go" matches two match globs with different bindings: "src/{n}-1.go" binds n=a, "src/{n}.go" binds n=a-1; make the globs not overlap`
+	if err.Error() != want {
+		t.Errorf("rule 9 message\n got %s\nwant %s", err, want)
 	}
 }
 
@@ -210,7 +216,8 @@ func TestTemplates(t *testing.T) {
 		{sel, `{dir}\{name}.md`, "backslash"},
 		{sel, "{dir}/../{name}.md", "\"..\""},
 		{sel, "{dir}/./{name}.md", "\".\""},
-		{sel, "{dir}/*.md", "glob metacharacters"},
+		{sel, "{dir}/*.md", "wildcard"},
+		{sel, "{dir}/{name}?.md", "wildcard"},
 		{sel, "{dir}/{name}{name}.md", "adjacent"},
 		{sel, "{dir}/{nope}.md", "not capture"},
 		{sel, "{dir}/{name}.{", "unmatched"},
@@ -229,14 +236,79 @@ func TestTemplates(t *testing.T) {
 		}
 	}
 
-	// A constant related that matches its own rule is rule 3 at load.
-	self, _ := NewSelector([]string{"src/*.go"}, nil)
-	if _, err := ParseTemplate("src/a.go", self); err == nil || !strings.Contains(err.Error(), "own match") {
-		t.Errorf("constant related inside its own match: error = %v", err)
+	for _, tpl := range []string{"tests//{name}.spec.ts", "docs//API.md", "{dir}//{dir}/{name}.x"} {
+		if _, err := ParseTemplate(tpl, sel); err == nil || !strings.Contains(err.Error(), "empty path segment") {
+			t.Errorf("ParseTemplate(%q) error = %v, want an empty-segment error", tpl, err)
+		}
 	}
-	if _, err := ParseTemplate("docs/a.md", self); err == nil || !strings.Contains(err.Error(), "never used") {
-		// no captures: a constant related is fine
-		_ = err
+
+	// A constant related is valid, and resolves to itself.
+	constant, _ := NewSelector([]string{"src/*.go"}, nil)
+	ct, err := ParseTemplate("docs/[api]/a.md", constant)
+	if err != nil {
+		t.Fatalf("constant related: %v", err)
+	}
+	if got, err := ct.Resolve(nil); err != nil || got != "docs/[api]/a.md" {
+		t.Errorf("constant related resolves to %q, %v", got, err)
+	}
+
+	// A related spelled like a match glob could never have an instance.
+	frozen, _ := NewSelector([]string{"db/migrations/{name}.sql"}, nil)
+	if _, err := ParseTemplate("db/migrations/{name}.sql", frozen); err == nil || !strings.Contains(err.Error(), "same as a match glob") {
+		t.Errorf("related identical to match: error = %v", err)
+	}
+}
+
+// Related-shaped paths are never sources of their own rule, so the natural
+// rule needs no exclude (04-grammar.md).
+func TestRelatedShapedPathsAreNotSources(t *testing.T) {
+	tests := []struct {
+		match, related string
+		sources        []string // bind
+		shaped         []string // do not bind
+	}{
+		{"src/**/{name}.ts", "{dir}/{name}.spec.ts",
+			[]string{"src/a.ts", "src/x/a.d.ts"}, []string{"src/a.spec.ts", "src/x/y/a.b.spec.ts"}},
+		{"**/{name}.go", "{dir}/{name}_test.go",
+			[]string{"main.go", "internal/x/x.go"}, []string{"main_test.go", "internal/x/x_test.go"}},
+		{"packages/{pkg}/**", "packages/{pkg}/CHANGELOG.md",
+			[]string{"packages/ui/src/a.ts", "packages/ui/docs/CHANGELOG.md"}, []string{"packages/ui/CHANGELOG.md"}},
+		{"**", "CHANGELOG.md",
+			[]string{"src/a.go", "docs/CHANGELOG.md"}, []string{"CHANGELOG.md"}},
+		{"src/{**pkg}/{name}.py", "src/{pkg}/tests/test_{name}.py",
+			[]string{"src/app.py", "src/a/b/x.py", "src/a/tests/test_.py"}, []string{"src/tests/test_app.py", "src/a/b/tests/test_x.py"}},
+		{"app/**/{name}.tsx", "{dir}/[tests]/{name}.test.tsx",
+			[]string{"app/(shop)/[slug]/page.tsx"}, []string{"app/[tests]/page.test.tsx", "app/(shop)/[slug]/[tests]/page.test.tsx"}},
+	}
+	for _, tt := range tests {
+		sel, err := NewSelector([]string{tt.match}, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		tp, err := ParseTemplate(tt.related, sel)
+		if err != nil {
+			t.Fatalf("ParseTemplate(%q): %v", tt.related, err)
+		}
+		for _, p := range tt.sources {
+			b, ok, err := sel.Bind(p)
+			if err != nil || !ok {
+				t.Errorf("%s: %q should be a source (ok=%v err=%v)", tt.match, p, ok, err)
+				continue
+			}
+			// The resolved related path is always related-shaped, so it can
+			// never be a source of the same rule: the old rule 10 cannot occur.
+			rel, err := tp.Resolve(b)
+			if err != nil {
+				t.Errorf("Resolve(%q): %v", p, err)
+			} else if !sel.RelatedShaped(rel) {
+				t.Errorf("%s: resolved %q is not related-shaped", tt.match, rel)
+			}
+		}
+		for _, p := range tt.shaped {
+			if _, ok, _ := sel.Bind(p); ok {
+				t.Errorf("%s: related-shaped %q must not be a source", tt.match, p)
+			}
+		}
 	}
 }
 
@@ -285,6 +357,52 @@ func TestResolve(t *testing.T) {
 	b["n"] = " a"
 	if _, err := one.Resolve(b); err == nil || !strings.Contains(err.Error(), "whitespace") {
 		t.Errorf("an edge blank in a resolved segment: error = %v", err)
+	}
+}
+
+// Paths the user supplies are repaired in two ways only, then checked for the
+// forms git never prints, before any matching: such a path matches no glob and
+// would otherwise disappear without an error.
+func TestSuppliedPaths(t *testing.T) {
+	sel, _ := NewSelector([]string{"internal/**/{name}_handler.go"}, nil)
+	const want = "internal/order/order_handler.go"
+	for _, tt := range []struct {
+		in      string
+		windows bool
+	}{
+		{"./internal/order/order_handler.go", false},
+		{"././internal/order/order_handler.go", false},
+		{`internal\order\order_handler.go`, true},
+		{`.\internal\order\order_handler.go`, true},
+	} {
+		got := RepairSupplied(tt.in, tt.windows)
+		if got != want {
+			t.Errorf("RepairSupplied(%q) = %q, want %q", tt.in, got, want)
+		}
+		if _, ok, _ := sel.Bind(got); !ok || WhyNotStructural(got) != "" {
+			t.Errorf("repaired %q should be a source", tt.in)
+		}
+	}
+	// A backslash is a legal name character off Windows: not repaired.
+	if got := RepairSupplied(`a\b.go`, false); got != `a\b.go` {
+		t.Errorf("backslash repaired off Windows: %q", got)
+	}
+	for _, p := range []string{"", "/abs/x_handler.go", "../outside/x_handler.go", "internal/../x_handler.go", "internal//x_handler.go", "internal/./x_handler.go", "internal/x/"} {
+		if WhyNotStructural(p) == "" {
+			t.Errorf("WhyNotStructural(%q) = ok, want a reason", p)
+		}
+	}
+	// The reason the check runs before matching: these match no glob, so a
+	// check that ran only on matched sources would never see them.
+	for _, p := range []string{"/abs/x_handler.go", "../outside/x_handler.go", "./internal/order/order_handler.go"} {
+		if _, ok, _ := sel.Bind(p); ok {
+			t.Errorf("%q unexpectedly matched", p)
+		}
+	}
+	for _, p := range []string{"a.go", "my dir/a b.go", " edge/a.go", `a\b.go`, "Q: and A.md"} {
+		if why := WhyNotStructural(p); why != "" {
+			t.Errorf("WhyNotStructural(%q) = %q; an unusual real name is not structural", p, why)
+		}
 	}
 }
 

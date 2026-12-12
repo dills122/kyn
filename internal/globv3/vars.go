@@ -21,6 +21,9 @@ func templateVars(tpl string) ([]string, error) {
 	if strings.Contains(tpl, `\`) {
 		return nil, fmt.Errorf("related %q contains a backslash", tpl)
 	}
+	if strings.Contains(tpl, "//") {
+		return nil, fmt.Errorf("related %q has an empty path segment (//)", tpl)
+	}
 	if hasHidden(tpl) {
 		return nil, fmt.Errorf("related %q contains a control character or a byte order mark", tpl)
 	}
@@ -32,8 +35,8 @@ func templateVars(tpl string) ([]string, error) {
 			return nil, fmt.Errorf("related %q: its first segment looks like a Windows drive", tpl)
 		}
 	}
-	if strings.ContainsAny(strings.NewReplacer("{", "", "}", "").Replace(tpl), "*?[]") {
-		return nil, fmt.Errorf("related %q contains glob metacharacters; it names exactly one path", tpl)
+	if strings.ContainsAny(strings.NewReplacer("{", "", "}", "").Replace(tpl), "*?") {
+		return nil, fmt.Errorf("related %q contains a wildcard (* or ?); it names exactly one path", tpl)
 	}
 	for _, seg := range strings.Split(tpl, "/") {
 		if seg == ".." || seg == "." {

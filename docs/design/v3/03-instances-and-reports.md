@@ -289,10 +289,10 @@ entry per listed value. `explain` never exits 1 for a result.
   "changedFiles": ["internal/orders/order_handler.go", "internal/orders/order_service.go"],
   "matchedInstances": 1,
   "rules": [
-    {"ruleId": "handler-test", "matchedInstances": 1, "instances": [
+    {"ruleId": "handler-test", "matchedInstances": 1, "relatedShaped": 0, "instances": [
       {"instanceName": "internal/orders/order", "sources": ["internal/orders/order_handler.go"], "related": "internal/orders/order_handler_test.go", "relatedState": "exists"}
     ]},
-    {"ruleId": "handler-tset", "matchedInstances": 0, "instances": []}
+    {"ruleId": "handler-tset", "matchedInstances": 0, "relatedShaped": 0, "instances": []}
   ]
 }
 ```
@@ -301,9 +301,17 @@ entry per listed value. `explain` never exits 1 for a result.
 
 ## 9. Resolve preview
 
-`--dry-run-resolve` runs matching, binding and resolution (rules 9 to 11
+`--dry-run-resolve` runs matching, binding and resolution (rules 9 and 11
 included) and stops before evaluation. Exit codes: 0 when it resolved, 2 for a
 config or resolve-time error, 1 with `--fail-on-empty` when no rule produced an
 instance. Text output prints one line per rule with its instance count, so a
 misspelled rule shows as `handler-tset: 0` even when another rule matched. This
 is what the recipe in [`04-grammar.md`](04-grammar.md) relies on.
+
+A changed path that a rule's `match` selects but that is set aside because it is
+related-shaped ([`04-grammar.md`](04-grammar.md)) is not a source and creates no
+instance. So that the removal is never invisible, the preview counts such paths
+per rule (`relatedShaped` in JSON, listed with `--verbose` in text), and
+`explain` for a path names the rules that set it aside:
+`go-test: internal/order/order_test.go has the shape of this rule's related
+({dir}/{name}_test.go), so it is not a source`.

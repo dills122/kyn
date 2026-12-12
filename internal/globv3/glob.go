@@ -101,7 +101,7 @@ func Compile(g string, allowCaptures bool) (*Glob, error) {
 		return bad("its first segment begins with a letter and a colon; no clean path matches it")
 	}
 	if strings.ContainsAny(g, "[]") {
-		return bad("character classes ([ ]) are not supported")
+		return bad("v3 globs have no character classes, and [ ] cannot be written literally; use ? in place of each bracket to match a directory such as [slug]")
 	}
 	if strings.Contains(g, `\`) {
 		return bad("backslash escapes are not supported")

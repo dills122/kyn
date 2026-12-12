@@ -44,7 +44,7 @@ rejected by the decoder (rule 1).
 | Field | Required | Default | Meaning |
 | --- | --- | --- | --- |
 | `match` | yes | | Glob, or list of globs, selecting source files. May bind variables |
-| `exclude` | no | | Glob, or list, removed from `match`. No variables |
+| `exclude` | no | | Glob, or list, removed from `match`. No variables. The rule's own related files are removed without it (see Related-shaped paths) |
 | `related` | yes, unless `expect: none` | | Path template for the related file |
 | `expect` | yes | | What must be true of the related file |
 | `skipIf` | no | never skip | Skip the rule based on the state of the related file |
@@ -87,14 +87,17 @@ builds Kyn, which a conformance suite must pin. Paths read from `--files-from` a
 additionally may not be in git's quoted form (a leading `"`); git mode reads paths
 with quoting disabled, so there a leading `"` is part of a real name.
 
-The predicate runs on a changed path that a rule's `match` selects as a source,
+Paths the user supplies are first repaired in two ways and checked for the forms
+git never prints (absolute, `.`/`..` or empty segments), before any matching;
+that check is in [`02-semantics.md`](02-semantics.md) §6 and is separate from
+this predicate. The predicate runs on a changed path that a rule's `match` selects as a source,
 on every resolved related path (rule 11), and, for `--files` and `--files-from`,
 on any path in git's quoted form. A changed path that no rule matches is never
 evaluated and is not checked. A path that is only **removed** (a `D` path or a
 rename source) is a state key and is never matched, so it is exempt, and the
 change that renames a bad name away passes.
 
-Every rule below is checked when the config loads, except the three marked
+Every rule below is checked when the config loads, except the two marked
 resolve-time.
 
 ### Globs
@@ -115,7 +118,7 @@ A glob is relative and made of non-empty segments. These are rejected:
 
 | Rejected | Why it matters |
 | --- | --- |
-| `[ab]`, `[!x]` | v2 treated them as character classes. v3 has none, and silently reading `[` as a literal would change what a ported glob matches |
+| `[ab]`, `[!x]`, and any other `[` or `]` | v2 treated them as character classes. v3 has none, and silently reading `[` as a literal would change what a ported glob matches. The error says how to match a bracketed directory (below) |
 | `\` escapes | the same |
 | nested braces, or `*`, `?`, `/` or an empty alternative inside `{a,b}` | alternatives are literal text so that alternation cannot decide a binding |
 | `**` that is not a whole segment (`a**b`) | doublestar reads it as `*` and does not cross a `/`. Requiring a whole segment leaves one meaning |
@@ -125,7 +128,21 @@ A glob is relative and made of non-empty segments. These are rejected:
 | a `/` inside `{}`, or `*` in a `{**x,a}` | alternatives and capture names cannot hold a separator or a wildcard |
 | an unmatched `{` or `}`, or invalid UTF-8 | |
 
-There is no way to match a literal `{`, `}`, `[`, `]` or `\` in v3.0. No
+There is no way to write a literal `{`, `}`, `[`, `]` or `\` in a glob in v3.0.
+Paths that contain them still match through wildcards, and bracketed route
+directories (Next.js `app/[slug]/`, SvelteKit `routes/[id]/`) are common enough
+that the rejection message spells out the way: `**` covers them
+(`app/**/{name}.tsx`), and `?` stands for one bracket when the directory must be
+named (`app/?slug?/page.tsx`). `{dir}` and captures carry brackets through to
+`related` unchanged, and `related` itself may contain them.
+
+```text
+rule "page-test": match: glob "app/[slug]/page.tsx": v3 globs have no character
+classes, and [ ] cannot be written literally; use ? in place of each bracket to
+match a directory such as [slug]
+```
+
+No
 configuration in this repository uses any rejected form (the four presets, the
 recipes, `docs/site/`, `testdata/`, `e2e/projects/`), and v2's matcher also let
 `src/**` match a file named `src`, which v3 does not.
@@ -221,17 +238,73 @@ overlap.
 ### Exclude
 
 `exclude` globs contain no captures and use the same dialect. They remove paths
-from `match`, and they also count when a resolved related path is checked against
-its own rule (see rule 10 below). An `exclude` identical to a `match` glob is
-rejected as pointless: delete that match glob instead. A constant `related` is
-checked against the rule's `match` and `exclude` together.
+from `match`. An `exclude` identical to a `match` glob is rejected as pointless:
+delete that match glob instead.
+
+### Related-shaped paths are not sources
+
+The natural way to write a rule has a `match` that also selects the related
+file: `src/**/{name}.ts` selects `button.spec.ts`, `**/{name}.go` selects
+`order_test.go`, `packages/{pkg}/**` selects the package's `CHANGELOG.md`. Read
+literally, the spec would then demand `button.spec.spec.ts`.
+
+So a path that has the **shape** of a rule's `related` template is never a source
+of that rule. No `exclude` is needed:
+
+```yaml
+go-test:
+  match: "**/{name}.go"
+  related: "{dir}/{name}_test.go"
+  expect: touched
+  skipIf: missing
+```
+
+The shape is the template read as a pattern, and nothing else decides it:
+
+| In `related` | Reads as |
+| --- | --- |
+| literal text | itself |
+| `{dir}` or a `{**name}` variable (always a whole segment) | zero or more whole segments |
+| a `{name}` variable | one or more characters within a segment |
+
+| Rule | Related-shaped, so not a source |
+| --- | --- |
+| `src/**/{name}.ts` with `{dir}/{name}.spec.ts` | any `*.spec.ts` at any depth (`a.b.spec.ts` too) |
+| `**/{name}.go` with `{dir}/{name}_test.go` | any `*_test.go` |
+| `packages/{pkg}/**` with `packages/{pkg}/CHANGELOG.md` | `packages/ui/CHANGELOG.md`, not `packages/ui/docs/CHANGELOG.md` |
+| `**` with `CHANGELOG.md` | `CHANGELOG.md` at the root only |
+| `src/{**pkg}/{name}.py` with `tests/{pkg}/test_{name}.py` | nothing under `src/`; the two trees do not overlap |
+
+The shape ignores what a variable would bind: `{dir}` reads as "any directory",
+not "the directory of some changed source", and a variable used twice is not
+required to repeat. That makes the test a property of the path and the rule
+alone, independent of which other files changed, and it is why it can only
+remove too much, never too little: every path `related` can resolve to has the
+shape, so **a rule's related file is never its own source**, and there is no
+resolve-time error for it. (An earlier draft made that overlap an error, which
+the natural rule above hit on the first change.)
+
+The shape applies only to the rule that owns the template. A `*_test.go` file is
+still a source of any other rule whose `match` selects it. `--dry-run-resolve`
+and `explain` say when a changed path matched a rule's `match` and was set aside
+as related-shaped, so the removal is visible.
+
+One spelling is rejected at load: a `related` that is character for character
+one of the rule's `match` globs (`match: "db/migrations/{name}.sql"` with the
+same `related`). Every source would be related-shaped and the rule could never
+have an instance. The message says so, and says that forbidding edits to a file
+is a stated limit. A template that covers everything `match` selects without
+being spelled the same is not detected; the rule shows in the preview with zero
+instances.
 
 ### `related`
 
 A template for exactly one path:
 
-- non-empty, relative, not ending in `/`, with no `.` or `..` segment, no `\` and
-  no glob characters (`* ? [ ]`);
+- non-empty, relative, not ending in `/`, with no empty segment (`a//b`), no `.`
+  or `..` segment, no `\` and
+  no wildcard (`*` or `?`). `[` and `]` are ordinary characters here, so a
+  template can name a file under a bracketed directory such as `app/[slug]/`;
 - a clean path once its variables are resolved: the same blank-character and
   drive-prefix rules apply to the text (see Matching), and no `{}` holds a blank;
 - `{dir}` and a `{**name}` capture fill a whole segment, because either can be
@@ -245,7 +318,9 @@ A template for exactly one path:
 
 Resolution substitutes every variable **in one pass**, so a captured value is
 never scanned for variables, then drops empty segments, so an empty `{dir}` or
-`{**name}` leaves no stray slash and the result is never absolute. The resolved
+`{**name}` leaves no stray slash and the result is never absolute. Only an empty
+*value* is dropped this way: a `//` written in the template is rejected at load,
+not quietly collapsed. The resolved
 path must be non-empty, have no `.` or `..` segment, contain no `\`, and not
 start with a Windows drive, meaning a first segment that begins with an ASCII
 letter and a colon. The resolved path must be a clean path (the definition under
@@ -253,11 +328,12 @@ Matching above), and input paths pass the same check
 ([`02-semantics.md`](02-semantics.md) §6). A captured value can be `..` (a file named
 `..x.go` matched by `{n}x.go`), and without this check `{n}/{n}/x.txt` would
 resolve outside `--cwd`. The check is run-level: one such file name stops the
-whole run with exit 2 rather than one instance. Rules 9 and 10 also stop the whole
+whole run with exit 2 rather than one instance. Rule 9 also stops the whole
 run.
 
-A `related` with no variables is a fixed path, so it is checked against the
-rule's own `match` when the config loads.
+A `related` with no variables is a fixed path. If `match` selects it, it is
+related-shaped and is simply not a source: `match: "**"` with
+`related: "CHANGELOG.md"` is a legal rule.
 
 ## `expect`
 
@@ -266,11 +342,16 @@ rule's own `match` when the config loads.
 | `touched` | is part of this change (added, modified, or a rename destination) |
 | `untouched` | is unaffected by this change: not touched, and not removed by it |
 | `exists` | is in state `exists`: present in the working tree and not removed by this change |
-| `missing` | is in state `removed` or `missing`: not there after this change |
+| `absent` | is in state `removed` or `missing`: not there after this change |
 | `none` | no assertion; the rule is informational |
 
 A list is AND-combined. Kyn observes paths, never content: `touched` means the
 path is in the change, not that its content is correct.
+
+`absent` is deliberately not called `missing`. `missing` is one of the three
+states and is what `skipIf: missing` tests: never there. `absent` covers two
+states, `missing` and `removed`: not there now, however that came about. Every
+`skipIf` value is a state name; `absent` is the one `expect` value that is not.
 
 Plain `expect: touched` is the form to reach for. `[exists, touched]` differs
 from it only in plain-path input, where a listed file need not be on disk, so it
@@ -337,11 +418,11 @@ All of these fail with exit 2 and name the rule and the field.
 | --- | --- |
 | 1 | Unknown fields are rejected, and so are duplicate rule IDs, by the YAML decoder with line numbers |
 | 2 | `match` has at least one glob, and every `match` and `exclude` glob is in the dialect above: nothing from the rejected table, `**` only as a whole segment, alternatives literal, non-empty and unable to spell `.` or `..`. Captures: valid names, unique within a glob, not `dir`; `{**name}` fills a whole segment, at most one per glob; a `{name}` capture does not touch another capture, `*`, `?` or an alternation; no capture has `**` or `{**name}` on both sides; no captures in `exclude`; an `exclude` is not identical to a `match` glob |
-| 3 | Every glob binds the same capture names, each of the same kind (`{x}` or `{**x}`). `related` is non-empty and relative, has no `.`/`..` segment, `\`, trailing `/` or glob character, uses only `{dir}` and captured names, has no two adjacent variables, and uses at most one distinct variable that can contain `/`, and gives `{dir}` and `{**name}` a whole segment each with at least one other segment present. A `related` with no variables must not match its own rule. A list-valued `related` is an error saying `related` names exactly one path and that either-or rules are a stated limit |
+| 3 | Every glob binds the same capture names, each of the same kind (`{x}` or `{**x}`). `related` is non-empty and relative, has no empty or `.`/`..` segment, `\`, trailing `/` or wildcard (`*`, `?`), uses only `{dir}` and captured names, has no two adjacent variables, and uses at most one distinct variable that can contain `/`, and gives `{dir}` and `{**name}` a whole segment each with at least one other segment present. A `related` identical to one of the rule's `match` globs is rejected. A list-valued `related` is an error saying `related` names exactly one path and that either-or rules are a stated limit |
 | 4 | Every capture is used in `related`; a rule with no `related` therefore has no captures. This also catches `{ts}` written where `{ts,html}` was meant |
-| 5 | `expect` is required with valid values. `none` stands alone. `touched` with `untouched`, and `exists` with `missing`, contradict and are rejected |
+| 5 | `expect` is required with valid values. `none` stands alone. `touched` with `untouched`, and `exists` with `absent`, contradict and are rejected. `expect: missing` is rejected with a message saying to write `absent` |
 | 6 | `related` is required unless `expect: none`. `skipIf` requires `related`. `skipIf` and `changeType` take only their listed values |
-| 7 | The rule must be able to pass and able to fail in a state that can really occur, unless it is informational. Kyn enumerates the four reachable (state, touched) pairs of [`02-semantics.md`](02-semantics.md) §4, drops the pairs `skipIf` skips, and rejects a rule whose `expect` is false on every remaining pair (it can never pass) or true on every remaining pair (it can never fail). `expect: none` is exempt: it is true on every pair by design. Examples: `skipIf: exists` with `exists` or `touched` (never passes) or with `missing` (never fails; use `none` with `flags`); `skipIf: missing` with `[touched, missing]` (never passes); an unconditional `[touched, missing]` (never passes). In plain modes nothing is `removed` and a listed related file need not be on disk, so two accepted combinations are vacuous there: `skipIf: missing` with `expect: missing` can never pass, and `skipIf: missing` with `expect: exists` can never fail. Git mode needs both, so they are not rejected |
+| 7 | The rule must be able to pass and able to fail in a state that can really occur, unless it is informational. Kyn enumerates the four reachable (state, touched) pairs of [`02-semantics.md`](02-semantics.md) §4, drops the pairs `skipIf` skips, and rejects a rule whose `expect` is false on every remaining pair (it can never pass) or true on every remaining pair (it can never fail). `expect: none` is exempt: it is true on every pair by design. Examples: `skipIf: exists` with `exists` or `touched` (never passes) or with `absent` (never fails; use `none` with `flags`); `skipIf: missing` with `[touched, absent]` (never passes); an unconditional `[touched, absent]` (never passes). In plain modes nothing is `removed` and a listed related file need not be on disk, so two accepted combinations are vacuous there: `skipIf: missing` with `expect: absent` can never pass, and `skipIf: missing` with `expect: exists` can never fail. Git mode needs both, so they are not rejected |
 | 8 | `expect: none` requires `severity: info` and at least one of `message` or `flags` |
 
 ### At resolve time
@@ -353,17 +434,25 @@ skipped instance cannot hide a broken rule.
 | # | Rule |
 | --- | --- |
 | 9 | A path matching two `match` globs with different bindings is an error |
-| 10 | A resolved `related` path that matches its own rule's `match` and is not excluded is an error |
 | 11 | A resolved `related` path that is not a clean path (defined under Matching) is an error. Input paths use the same predicate |
 
+There is no rule 10. It was the error for a related path that matched its own
+rule's `match`, which cannot happen now that related-shaped paths are not
+sources; the number is left unused so that 9 and 11 keep theirs.
+
+The rule 9 message names the path, both globs and what each bound, in the order
+the globs are written:
+
 ```text
-rule "go-test": related path "src/a_test.go" also matches this rule's own
-match; add an exclude or narrow the match
+rule "go-test": "internal/order_handler.go" matches two match globs with
+different bindings: "internal/**/{name}_{handler,service}.go" binds name=order,
+"internal/**/{name}.go" binds name=order_handler; make the globs not overlap
 ```
 
-Because 9 to 11 depend on which files change, a config can load cleanly and fail
+Because 9 and 11 depend on which files change, a config can load cleanly and fail
 on someone's unrelated change. To exercise them against every existing tracked
-path before that happens, resolve all of them (run it in CI on pull requests that change the config; the natural rule `src/**/{name}.ts` with `{dir}/{name}.spec.ts` and no `exclude` fails rule 10 only on a change that touches a `.spec.ts`, so it is the easiest way to learn about it before someone else does):
+path before that happens, resolve all of them (run it in CI on pull requests
+that change the config):
 
 ```bash
 git ls-files | kyn check --stdin --dry-run-resolve --fail-on-empty
@@ -423,15 +512,17 @@ Glob constructs v3 rejects are listed under Globs, not here.
 | A related path that is a glob | "a schema change needs *some* new migration"; "a source change needs a `.changeset/*.md`" | `related` names exactly one path |
 | A capture limited to alternatives | v2 `{ext}` over `*.test.{ts,tsx}`; v3 writes one rule per extension | Alternation inside braces is not captured |
 | Guaranteeing one failure per related file | `related: "docs/{a}-{b}.md"` over `src/{a}_{b}.go`: `x-y_z.go` and `x_y-z.go` are different instances demanding the same `docs/x-y-z.md` | Instances are keyed on variable values, and distinct values can resolve to one path when literal text between variables can also occur inside them. Rare, and reported as two failures, not hidden. |
-| Forbidding edits with no related path | "files under `db/migrations/` must never be modified" | `expect: untouched` needs a related path, and a rule whose related file is its own match is rejected by rule 10 |
+| Forbidding edits with no related path | "files under `db/migrations/` must never be modified" | `expect: untouched` needs a related path, and a path is never related to itself: a related-shaped path is not a source, and a `related` spelled like its `match` is rejected at load with a message naming this limit |
 
 Things Kyn does not detect, and says so rather than guess:
 
-- An `exclude` that happens to cover everything `match` selects. The rule simply
-  has no instances; `--fail-on-empty` reports a run where no rule had any.
+- An `exclude`, or a `related` shape, that happens to cover everything `match`
+  selects. The rule simply has no instances; the preview prints it with a count
+  of zero, and `--fail-on-empty` reports a run where no rule had any.
 - That `exists` is a working-tree fact: an untracked, ignored or generated file
   counts (a `gen/*.pb.go` built earlier in CI), and a sparse checkout hides files.
-  Git mode requires the head to be checked out ([`02-semantics.md`](02-semantics.md) §6).
+  Git mode requires `--head` to be the checked-out commit, which rules out a
+  stale tree but not a dirty one ([`02-semantics.md`](02-semantics.md) §6).
 - A `related` that resolves to a directory. It is `exists` and can never be
   `touched`, since only files appear in a change.
 - Anything that depends on the operating system's file naming. Matching and the
@@ -466,5 +557,5 @@ original v1 in history and documentation.
 
 A schema ships once this grammar freezes, generated from or CI-checked against
 the loader. It covers shape and enums; the cross-field rules (2 to 8) and the
-resolve-time rules (9 to 11) stay with the loader, which remains the
+resolve-time rules (9 and 11) stay with the loader, which remains the
 authority.

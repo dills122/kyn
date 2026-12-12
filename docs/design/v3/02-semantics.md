@@ -26,12 +26,13 @@ exist on disk, in plain-path input, where a listed file need not be on disk).
 | `missing` | neither: not recorded as removed, and not in the tree |
 
 The three are checked in that order, so `removed` wins. The change record is
-authoritative because the working tree can be a different checkout from the one
-the diff describes: with `--base main --head origin/feature` run from a checkout
-that still has the file the feature branch deleted, the file is `removed`, not
-`exists`. Otherwise the same diff would fail on one machine and pass on another,
-and `expect: untouched` would pass for a file the change deleted. `skipIf` reads
-the same state, so a removal is never skipped from a stale tree either.
+authoritative because the working tree can still hold a file the change deleted:
+a status stream evaluated against a tree that is not the head (Kyn cannot verify
+a stream's tree, §6), or a deleted file restored or regenerated on the right
+commit. In both the file is `removed`, not `exists`. Otherwise the same change
+would fail on one machine and pass on another, and `expect: untouched` would pass
+for a file the change deleted. `skipIf` reads the same state, so a removal is
+never skipped because the file is still lying around.
 
 Today Kyn has only "exists on disk or not", so a deleted test and a test that
 never existed look identical, and the rule protecting the test is skipped
@@ -70,7 +71,7 @@ For `expect: touched`:
 There is no `skipIf: exists` column: that gate applies only when the related file
 is not there, so `expect: touched` under it is rejected at load (validation rule
 7 in [`04-grammar.md`](04-grammar.md)). `skipIf: exists` is for `none` and
-`untouched`; with `missing` it could never fail, so validation rejects it.
+`untouched`; with `absent` it could never fail, so validation rejects it.
 
 Against today's behavior, `skipIf: missing` changes exactly the two rows it is
 meant to. The never-existed case still skips.
@@ -90,8 +91,11 @@ behavior is preserved.
 | `touched` | the path is in the change set |
 | `untouched` | the path is not in the change set **and** is not `removed` |
 | `exists` | state is `exists` |
-| `missing` | state is `removed` or `missing` |
+| `absent` | state is `removed` or `missing` |
 | `none` | always; the result is `info` |
+
+`absent` is named apart from the `missing` state on purpose: it is true in two
+states, and `skipIf: missing` is true in one ([`04-grammar.md`](04-grammar.md)).
 
 `untouched` means "this change did not affect the path". A deleted file was
 affected, so a rule meant to keep a file frozen fails if the file is deleted as
@@ -153,7 +157,7 @@ this order:
 | the path is not there and was never there | `does not exist` |
 | the path is there but is not in the change | `not touched` |
 | the path is in the change but must not be | `was touched` |
-| the path exists but `expect: missing` | `exists but must not` |
+| the path exists but `expect: absent` | `exists but must not` |
 
 ## 6. Input modes
 
@@ -173,11 +177,25 @@ which it read: `inputMode` is `git`, `name-status` or `paths`, and `removalInfo`
 is false for `paths` ([`03-instances-and-reports.md`](03-instances-and-reports.md)
 §8).
 
-**Enforcement in CI always feeds the status form**
-(`git -c core.quotePath=false diff --relative --name-status -M base...head | kyn check --stdin --name-status`),
-including the container job, because plain paths lose deletion protection
-(below). `--files` is the quick way to try a rule locally. The help text and every
-example in the docs follow this.
+**Enforcement in CI uses git mode where git and Kyn run together, and otherwise
+feeds the status form**, because plain paths lose deletion protection (below).
+There is one recipe for the piped form, and every document uses it verbatim,
+flag included:
+
+```bash
+set -eo pipefail
+git -c core.quotePath=false diff --relative --name-status -M origin/main...HEAD |
+  kyn check --stdin --name-status
+```
+
+`set -o pipefail` is part of the recipe, not decoration. Without it a `git diff`
+that fails (a bad ref exits 128 and prints nothing) hands Kyn an empty stream,
+which is a successful run with nothing to check. The stream form also has one
+limit git mode does not: git still quotes a name containing `"`, a tab or a
+newline in `--name-status` output, and Kyn rejects a quoted line rather than
+guess (below), so a repository with such names needs git mode (`-z`). The
+container example says so where it appears. `--files` is the quick way to try a
+rule locally. The help text and every example in the docs follow this.
 
 ### Git mode and the working tree
 
@@ -185,15 +203,42 @@ Git mode runs `git diff --relative --name-status -z -M`. `-z` prints every name
 literally, so no path is quoted. `--relative` makes paths relative to `--cwd` and
 drops paths outside it; without it a `--cwd` below the repository root receives
 root-relative paths, matches nothing and passes. `exists` and `missing` are facts
-about the working tree, so **the head being evaluated must be checked out**: in git
-mode and in `--name-status` mode, a path the change adds, modifies, or renames to
-that is not in the working tree is an error naming the path (exit 3 for git mode,
-2 for `--name-status` input): `src/a.go is added in base...head but is not in the
-working tree; check out head`. This is deliberate. Without it `exists`, `missing`
-and both `skipIf` values would depend on which checkout ran the diff, in the
-direction of an addition as well as a deletion. `removed` has no such check
-because the change record, not the tree, decides it (§2). Plain input has no
-change record to compare against; see below.
+about the working tree, so **the head being evaluated must be checked out**, and
+two checks enforce it.
+
+1. **Commit identity, git mode.** Before reading the diff, Kyn resolves `--head`
+   to a commit and compares it with the checked-out `HEAD`. If they differ the
+   run stops with exit 3:
+   `--head origin/feature is 4f2a91c but the working tree is at 9d03e77; check
+   out the head, or pass --head HEAD`. Automatic git mode already uses `HEAD`
+   (or `KYN_HEAD_REF`, which gets the same check). An unresolvable ref is exit 3
+   as today.
+2. **Path presence, git mode and `--name-status` mode.** A path the change adds,
+   modifies, or renames to that is not in the working tree is an error naming
+   the path (exit 3 for git mode, 2 for `--name-status` input): `src/a.go is
+   added in base...head but is not in the working tree; check out head`.
+
+The second check alone is not enough, and the first exists because of a measured
+case. Three commits: the oldest has a handler, the base adds its test, the head
+modifies only the handler. From the oldest checkout the diff base to head is one
+`M` line, and that path is present, so the presence check passes; but the test
+is not in that tree, reads `missing`, and `skipIf: missing` skips a rule that
+fails on the real head. A related file is usually not in the change at all, so
+no check on changed paths can vouch for it.
+
+What the two checks do not cover, stated rather than implied:
+
+- **A status stream cannot be tied to a tree.** `--name-status` input carries no
+  commit, so the producer of the stream and the tree Kyn reads must be the same
+  checkout; that is the pipeline author's responsibility, and the CI example
+  below runs both in one job for that reason. Prefer git mode where git is
+  available.
+- **A matching commit is not a pristine tree.** Uncommitted edits, untracked and
+  generated files, and a sparse checkout all change what `exists` sees, and the
+  diff is commit to commit, so uncommitted work is not in the change set.
+
+`removed` needs neither check because the change record, not the tree, decides it
+(§2). Plain input has no change record to compare against; see below.
 
 `exists` is a working-tree fact in every sense: an untracked, ignored or
 generated file counts (a `gen/*.pb.go` that CI builds first), and a sparse
@@ -234,9 +279,50 @@ not checked: a repository that tracks `Q: and A.md` or `a\b.txt` (legal on Linux
 and macOS) fails only runs where a rule would match that file
 ([`06-cutover.md`](06-cutover.md)). A path that is only **removed** (a `D` path, a
 rename source) is a state key and is never matched, so it is exempt: the change
-that fixes a bad file name must be able to pass. Nothing is trimmed, converted or
-cleaned for the user: v2 turned `\` into `/` and stripped `./`, and v3 rejects
-both ([`06-cutover.md`](06-cutover.md)). A path may appear on several lines only
+that fixes a bad file name must be able to pass.
+
+**Paths the user supplies get two repairs and no others.** For `--files`,
+`--files-from` and `--stdin`, in both the plain and the `--name-status` form,
+before any other check:
+
+1. a leading `./` is removed, repeatedly (`./src/a.go` and `././src/a.go` are
+   `src/a.go`), because `find .`, shell completion and editors print it;
+2. on a Windows build, `\` becomes `/`, because there `\` is only ever a
+   separator and a user types `src\a.go`. On other systems `\` is a legal
+   character in a file name and is left alone, so the clean-path check sees it.
+
+Both are what v2 did, and both are unambiguous: neither can make two different
+files look like one. Nothing else is repaired. Git mode gets no repair at all:
+git prints exact repository paths, and a path Kyn rewrote would be a path it may
+match differently than git does. Reports and `changedFiles` show the repaired
+path.
+
+**Then every supplied path is checked for the forms git never prints, before
+anything else happens to it**: before matching, before the on-disk test that
+drops an absent plain-path source, in `check`, `explain` and the preview alike.
+These stop the run with exit 2, naming the line and, where there is one, the
+spelling that would work:
+
+| Supplied path | Error |
+| --- | --- |
+| empty, or absolute (`/repo/src/a.go`) | paths are relative to `--cwd`; the message shows the relative spelling when the path is under `--cwd` |
+| a `.` or `..` segment after repair (`src/../a.go`, `../outside.ts`) | not resolved for the user; the message shows the cleaned path when it stays inside `--cwd` |
+| an empty segment or a trailing `/` (`src//a.go`, `src/`) | names a file, with single slashes |
+| in `--files` only: an item that begins or ends with a blank (`--files "a.go, b.go"`) | the trimmed spelling; a real name with an edge blank goes through `--files-from` |
+
+The order matters. A path in one of these forms matches no glob, so a check that
+ran only on matched sources (the clean-path check below) would never see it: the
+run would report nothing wrong and enforce nothing. v2 cleaned these silently;
+v3 names them. This applies to every supplied line, removals and rename sources
+included, since git prints none of these forms for any path.
+
+It is deliberately narrower than the clean-path predicate. A name git *can*
+print, however unusual (an edge blank, a backslash off Windows, a first segment
+like `Q:`, a control character), is not an error here: a repository that tracks
+such a file must not fail every run that merely lists it. Those are checked only
+where a rule matches them, as follows.
+
+A path may appear on several lines only
 if the lines are identical; otherwise (`D x` and `A x`, or a rename destination
 that is also listed alone) the run fails naming the path, because no order of
 precedence is right. Git never emits such a diff.
@@ -270,11 +356,11 @@ line, and a difference that does not follow from them is a bug in this section.
 | 1 | A related file deleted by the change and **not listed** | state `removed`: `skipIf: missing` applies, `expect: untouched` fails | state `missing`: `skipIf: missing` **skips**, `expect: untouched` **passes** |
 | 2 | A related file deleted by the change and **listed** (what `git diff --name-only` prints) | `removed`, not touched: `expect: touched` **fails**, `untouched` fails | `missing` and **touched**: `expect: touched` **passes**, `untouched` fails "was touched"; `skipIf: missing` skips |
 | 3 | Source statuses | `added`, `modified`, `renamed` | all `modified`, so `changeType: [added]` never matches |
-| 4 | A listed **source** that is not on disk | `D`, or the old name of a rename: no instance. `A`, `M` or a rename destination that is absent is an error (above) | dropped, whatever it was, because a deleted source and a typo look the same; **no instance, so no resolve-time check, runs for it** (the same config can be fine in plain mode and stop a git-mode run under rule 10) |
+| 4 | A listed **source** that is not on disk | `D`, or the old name of a rename: no instance. `A`, `M` or a rename destination that is absent is an error (above) | dropped, whatever it was, because a deleted source and a typo look the same; **no instance, so no resolve-time check, runs for it** (the same config can be fine in plain mode and stop a git-mode run under rule 9 or 11) |
 
 Row 2 reopens the delete-to-silence hole for a policy run on `--name-only`
 output: deleting the test makes `expect: touched` pass. Feed the `--name-status`
-form to close it. `skipIf: exists` and `expect: missing` behave
+form to close it. `skipIf: exists` and `expect: absent` behave
 the same in both. The tutorial must say so where `--files` is introduced.
 Inferring deletion from "listed but not on disk" for a related path was
 considered and rejected: it would turn typos into deletions. Fact 3 applies to
@@ -290,13 +376,15 @@ if **any** of its sources was added. Instances it excludes are reported as
 `changeType` is meaningful in the first two input modes. In plain-path modes
 every source is `modified` (§6, row 3). It filters instances after the resolve-time
 checks have run, so a rule whose `changeType` excludes an instance still reports a
-broken `related` ([`04-grammar.md`](04-grammar.md), rules 9 to 11).
+broken `related` ([`04-grammar.md`](04-grammar.md), rules 9 and 11).
 
 Deleted source files never create instances: a removed source has no
-working-tree path to match or resolve from. A source in the diff as added or
-modified but absent from the working tree does create one in git mode (§6, row
-4). "Delete the handler, delete its
-test" is therefore not expressible in v3.0.
+working-tree path to match or resolve from. "Delete the handler, delete its
+test" is therefore not expressible in v3.0. A source that the change adds or
+modifies but that is absent from the working tree never creates an instance
+either: in git mode and `--name-status` mode it is the "check out head" error
+(§6, exit 3 and 2), raised before resolution, and in plain-path mode it is
+dropped (§6, row 4).
 
 ## 8. Severity and exit code
 

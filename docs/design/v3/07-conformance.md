@@ -65,11 +65,12 @@ no-match.
 | `{**name}` | zero segments; one; many; trailing form needs one or more; a file at the root |
 | Alternation | `{ts,html}` is not captured; `{ts}` is a capture; order of alternatives never changes a binding |
 | `**` | `src/**` does not match the file `src`; `**/x` matches `x`; a bare `**` matches every path |
-| Several globs | agreeing bindings; **disagreeing bindings are an error**; the same name as `{x}` and `{**x}` is an error in either order; reordering the list changes nothing |
-| Exclude | removes a source; also stops a related path counting as a self-match |
+| Several globs | agreeing bindings **bind, asserted on the value** (a test that only logs an error is not a test); **disagreeing bindings are an error** whose message is asserted whole: the path, both globs and both bindings, in glob order; the same name as `{x}` and `{**x}` is an error in either order; reordering the list changes nothing |
+| Exclude | removes a source |
+| Related-shaped paths | one case per row of the table in [`04-grammar.md`](04-grammar.md): the natural TS and Go rules with no `exclude`; a per-package changelog (`packages/ui/CHANGELOG.md` set aside, `packages/ui/docs/CHANGELOG.md` a source); `**` with a constant `CHANGELOG.md`; a mirrored tree with no overlap; a shape with a bracketed literal segment. For every source, the resolved related path is itself related-shaped (a property test over random accepted rules: no resolved related path is ever a source of its own rule). A related-shaped path is still a source of another rule |
 | Instance names | one case per row of [`03-instances-and-reports.md`](03-instances-and-reports.md) §2, including a root file next to a directory literally named `(root)` |
 | Invalid globs | one case per load-time error in [`04-grammar.md`](04-grammar.md): unclosed or unmatched brace, nested braces, `[`, `\`, wildcard or empty alternative, partial-segment `**` or `{**x}`, `.`/`..`/empty segment, `{..,a}` and `{.,a}`, leading or trailing `/`, a `/` inside `{}`, whitespace inside `{}` (`{ts, html}`), edge whitespace, a control character or BOM, invalid name, `dir`, duplicate capture, a capture touching another capture, `*`, `?` or an alternation, capture in exclude, two `{**x}`, exclude identical to a match |
-| Invalid templates | empty, glob characters, `\`, `.` or `..`, absolute, trailing `/`, unknown variable, adjacent variables, two variables that can contain `/`, `{dir}` or `{**x}` in part of a segment, a template made only of those, unused capture, a constant path inside its own match or inside its match minus its exclude |
+| Invalid templates | empty, an empty segment (`tests//{name}.spec.ts`, `docs//API.md`, `{dir}//{dir}/{name}.x`), a wildcard (`*`, `?`; `[` and `]` are legal), `\`, `.` or `..`, absolute, trailing `/`, unknown variable, adjacent variables, two variables that can contain `/`, `{dir}` or `{**x}` in part of a segment, a template made only of those, unused capture, a `related` identical to a `match` glob (the message names the forbid-edits limit) |
 | Document | `version` as a string, a float, `2` or absent; `rules` absent, `null`, `{}`, a list or a scalar; an unknown top-level key; a bad rule ID; a related-less rule with a capture; a list-valued `related`; YAML anchors (OS15) |
 | Resolution | one-pass substitution (a value of `{dir}` stays literal); empty segments dropped; a resolved path that is empty, has a `.`/`..` segment, a `\` or a drive prefix is an error |
 
@@ -90,7 +91,8 @@ implementation. (A throwaway simulator that modelled matching existed at commit
    else `exists` if it is in the working tree; else `missing`. `touched` is
    membership in the change set (added, modified, rename destination).
 4. **Instance.** Group source files by the values of exactly the variables
-   `related` uses; resolve `related` in one pass; apply rules 9 to 11.
+   `related` uses; resolve `related` in one pass; apply rules 9 and 11. Before
+   grouping, drop every path that has the shape of the rule's `related`.
 5. **Evaluate.** `changeType` first, then `skipIf` over the state, then each
    `expect` over (state, touched), AND-combined; the reason is the most
    fundamental cause in the `02` §5 order.
@@ -100,16 +102,16 @@ implementation. (A throwaway simulator that modelled matching existed at commit
 | Dimension | Values | Count |
 | --- | --- | --- |
 | `skipIf` | omitted, `missing`, `exists` | 3 |
-| `expect` | `touched`, `untouched`, `exists`, `missing`, `none`, `[exists, touched]` | 6 |
+| `expect` | `touched`, `untouched`, `exists`, `absent`, `none`, `[exists, touched]` | 6 |
 | related path | `exists`+touched, `exists`+untouched, `removed` by delete, `removed` by rename, `missing`+untouched | 5 |
 
 3 × 6 × 5 = 90, less the 20 cells that rule 7 rejects, leaves **70 cells**. The
 rejected combinations are `skipIf: exists` with `touched`, `exists` or
-`[exists, touched]` (the rule could never pass) and with `missing` (it could never
+`[exists, touched]` (the rule could never pass) and with `absent` (it could never
 fail), each across the five related-path rows; the other `expect` values chosen
 here reach no rejected combination, and `none` is exempt. Rule 7 itself gets its
 own table: every `skipIf` × every `expect` list (including `none` and
-`[touched, missing]`), checked against an independent enumeration of the four
+`[touched, absent]`), checked against an independent enumeration of the four
 reachable pairs. Each runs in git mode and is asserted on `explain` JSON, `check`
 JSON and the exit code.
 
@@ -120,12 +122,22 @@ the one place it exists.
 
 Fixtures outside the matrix, each its own test:
 
-- **Stale checkout, deletion.** The same diff deleting a related file, evaluated
-  from a tree that has it and from one that does not, gives identical results for
-  every `expect` value and both `skipIf` values.
-- **Stale checkout, addition.** The same diff adding a file, evaluated from a tree
-  that lacks it, exits 3 (git) or 2 (`--name-status`) with the "check out head"
-  error naming the path, for a source and for a related file.
+- **Head identity.** Git mode with `--head` naming a commit other than the
+  checked-out one exits 3 naming both commits. The fixture that must exist is
+  the three-commit one (oldest: handler; base: adds its test; head: modifies the
+  handler), run from the oldest checkout: every changed path is present there,
+  so only the commit comparison can catch it, and without it `skipIf: missing`
+  skips. The same diff from the head checkout fails the rule.
+- **Removal with the file still present.** On the head commit, a deleted related
+  file restored to the tree (untracked) is `removed`; and the same deletion as a
+  `--name-status` stream, evaluated against a tree that has the file and one
+  that does not, gives identical results for every `expect` value and both
+  `skipIf` values.
+- **Addition absent from the tree.** A `--name-status` stream adding a file,
+  evaluated from a tree that lacks it, exits 2 with the "check out head" error
+  naming the path, for a source and for a related file; git mode reaches the
+  same message (exit 3) when the path was removed from the tree after checkout.
+  No instance is created in either case.
 - **Subdirectory `--cwd`.** A monorepo with the config in `svc/`: git mode with
   `--relative` matches; a `--cwd` below the root without it is the failure the
   flag exists to prevent.
@@ -170,13 +182,20 @@ asserted against its condition. Input mode is where the plain-path loss in
 related file that is **not listed** is skipped under `skipIf: missing` and passes
 `untouched`, where git mode fails both; one that **is listed** passes `touched`
 and fails `untouched`, where git mode fails both. `skipIf: exists` and
-`expect: missing` behave the same in both.
+`expect: absent` behave the same in both.
 
-Also covered here: input parsing. Without `--name-status`, a TAB line is an error
+Also covered here: input parsing. Supplied paths are checked before matching: an
+absolute path, a `.`/`..` segment left after repair, an empty segment or trailing
+`/`, and a padded `--files` item each exit 2 naming the path, when **no rule
+matches it**, when mixed with a valid matching path, for a `D` line and a rename
+source, and in `check`, `explain` and the preview. Without `--name-status`, a TAB line is an error
 and `M foo.go` is an ordinary name; with it, a plain line is an error. Status
 lines: an unknown status, including `C`, is an error naming the line; `U` says to
 resolve the merge; a rename score above 100 is rejected; identical repeated lines
-are harmless and conflicting lines for one path are errors. Paths: a `..`
+are harmless and conflicting lines for one path are errors. Repairs: a leading
+`./` (once and repeated) is removed from `--files`, `--files-from` and `--stdin`
+paths in both forms and never from git-mode paths; `\` becomes `/` on a Windows
+build only, and on other systems reaches the clean-path check. Paths: a `..`
 segment, a backslash, a drive prefix, surrounding whitespace, invalid UTF-8 and a
 quoted path are rejected **when a rule matches the file or a related path
 resolves to it**, and ignored otherwise; a deleted path or rename source with an
@@ -186,11 +205,11 @@ and CRLF are tolerated; a name with a space; a zero-width character is legal any
 in a name, and a glob with one at an edge never matches (documented, not rejected). A non-ASCII filename must match
 its rule (OS16).
 
-Resolve-time rules 9 to 11 get a case each where `changeType` or `skipIf` would
+Resolve-time rules 9 and 11 get a case each where `changeType` or `skipIf` would
 skip the instance, because they must still fire. The four plain-path
 differences in [`02-semantics.md`](02-semantics.md) §6 are asserted as a table,
 including a plain-mode source that is not on disk creating no instance while the
-same source in git mode creates one.
+same source in git mode is the "check out head" error (exit 3), not an instance.
 
 ## Corpus
 
@@ -206,18 +225,28 @@ code.
 1. The determinism guard passes.
 2. Layer 0 passes, including every invalid-glob and invalid-template case.
 3. Layer 1 passes for all 70 cells, with the positive assertions above, plus the
-   stale-checkout fixture: the same diff deleting a related file, evaluated from
-   a tree that has it and from one that does not, gives identical results for
-   `touched`, `untouched`, `exists`, `missing` and both `skipIf` values.
+   head-identity fixture (a mismatched `--head` exits 3 from the three-commit
+   repository) and the removal fixture: the same deletion, evaluated from
+   a tree that has the file and from one that does not, gives identical results for
+   `touched`, `untouched`, `exists`, `absent` and both `skipIf` values.
 4. Layer 2 passes across all eight surfaces and all three headlines.
 5. Every invalid corpus config is rejected with the expected message.
-6. The status-bearing container pipeline (`git diff --name-status -M | kyn check
-   --stdin --name-status`) fails on a deleted test; the same pipeline with
-   `--name-only` and no flag fails with the declared-format error; `--stdin` and
+6. The status-bearing container pipeline, exactly the recipe of `02` §6
+   (`set -eo pipefail`, `git diff --relative --name-status -M | kyn check --stdin
+   --name-status`), fails on a deleted test, on a non-empty diff. Each half is
+   then switched alone with the other held fixed: the producer changed to
+   `--name-only` with the consumer still `--stdin --name-status` fails with the
+   declared-format error (a plain line where a status line is required); the
+   consumer changed to bare `--stdin` with the producer still `--name-status`
+   fails with the TAB error. `--name-only` into bare `--stdin` is a valid
+   plain-path run and is asserted as such: no format error, and the deletion
+   protection lost as `02` §6 row 2 says. A producer with a bad ref makes the
+   step fail through `pipefail`. `--stdin` and
    `--files-from -` give byte-identical output. A name containing `"` is read
    correctly in git mode.
 7. The document root cases are rejected with exit 2: no `rules`, `rules: null`,
-   `rules: {}`, an unknown top-level key, a bad rule ID, `version: 2`.
+   `rules: {}`, an unknown top-level key, a bad rule ID, `version: 2`. `expect: missing`
+   is rejected with the message that says to write `absent`.
 8. The empty-run and preview contracts of `03` §8 and §9, including
    `--dry-run-resolve --fail-on-empty` exiting 1 on zero matches.
 9. Release acceptance in [`06-cutover.md`](06-cutover.md) passes.

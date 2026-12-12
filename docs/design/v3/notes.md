@@ -14,7 +14,7 @@ Observed on the shipped binary. The specs cite these ids.
 | OS1, OS2 | Assertions read two orthogonal axes: exists-on-disk and in-the-change-set | `02` §1, §4 |
 | OS3, OS8 | Deleting or renaming away the related file is invisible, so a rule is silenced by the change that should trip it | `02` §2, §3 |
 | OS4, OS11 | `stripSuffixes` decides grouping; the shipped `api` preset contradicts itself | `04` captures, `03` §1 |
-| OS5 | The common form matches its own related file, hidden by OS3 | `04` rules 3 and 10 |
+| OS5 | The common form matches its own related file, hidden by OS3 | `04` related-shaped paths |
 | OS6, OS10 | Non-`source` groups are inert; `description` is parsed and never read | removed, or made functional (`why`) |
 | OS7 | Error selection was non-deterministic; **fixed in v2** (PR #51), determinism guard kept | `06`, `07` |
 | OS9 | Result count is rules × instances | `03` §1 |
@@ -60,7 +60,7 @@ Observed on the shipped binary. The specs cite these ids.
   reads `git diff --name-status -z -M` (lossless); `T` counts as `modified`.
 - **Results carry a stable `reason`** beside the authored message; the preview
   prints a count per rule, zeros included, and `--fail-on-empty` applies to it.
-- **Resolve-time rules 9 to 11 run before `changeType` and `skipIf`** (D55), and
+- **Resolve-time rules 9 and 11 run before `changeType` and `skipIf`** (D55), and
   rule 11 (resolved path must be clean) stops the whole run.
 - **Rule 7 is general** (D62, D68): enumerate the four reachable (state, touched)
   pairs, reject a rule that can never pass or never fail. Layer 1 conformance is
@@ -76,8 +76,9 @@ Observed on the shipped binary. The specs cite these ids.
 - **Input format is declared** (review 10, replacing D71 and D76): `--name-status`
   says a stream is status lines; without it every line is a path and a TAB line is
   an error. No sniffing, no status-token list. The report records `inputMode`.
-- **Git mode requires the head to be checked out**: an added or modified path
-  absent from the tree is an error, and git is read with `--relative -z`.
+- **Git mode requires the head to be checked out**: `--head` must resolve to the
+  checked-out commit, an added or modified path absent from the tree is an
+  error, and git is read with `--relative -z`.
 
 ## Review history
 
@@ -102,6 +103,54 @@ release notes, no compatibility window. The report JSON field names are
 Recurring failure mode: "exactly N" or "complete" claims, and fixes that opened
 new gaps. The last fixes (D76 to D80) were not independently re-reviewed or
 mutation-tested.
+
+Decisions from the ergonomics review (2026-12-11), which ran the design against
+ported e2e projects and about thirty real-repository scenarios on a throwaway
+simulator built over `internal/globv3`. Not independently re-reviewed.
+
+- **Related-shaped paths are not sources**, replacing rule 10. The natural rule
+  (`**/{name}.go` with `{dir}/{name}_test.go`) exited 2 on the first matching
+  change in every ecosystem tried, and the grammar's claim that it failed only
+  when a test file changed was wrong: it failed on any source change. The shape
+  is a property of the path and the rule alone, over-approximates on purpose,
+  and makes a self-matching related path impossible rather than an error. Rule
+  number 10 is left unused.
+- **`expect: absent`, not `expect: missing`.** `skipIf: missing` tests one state
+  and `expect: missing` tested two under the same word. `skipIf` values stay
+  state names.
+- **Two input repairs kept** for user-supplied paths: leading `./`, and `\` on
+  Windows. Measured: v2 accepts both. Narrows the D64 break; trimming and `..`
+  cleaning stay rejected, and git-mode paths are never repaired.
+- **Brackets.** `related` may contain `[` and `]`; globs still reject them, with
+  a message that gives the `?` and `**` ways to reach a bracketed directory.
+  A `related` identical to a `match` glob is rejected with a message naming the
+  forbid-edits limit.
+
+Decisions from a second independent review of `cd160e7` (2026-12-11, external;
+every claim re-verified against the specs and the prototype before being taken).
+
+- **Head identity.** Path presence could not prove the head was checked out: a
+  stale tree that holds every changed path but lacks an unchanged related file
+  skipped under `skipIf: missing`. Git mode now compares `--head` with `HEAD`. A
+  status stream cannot be tied to a tree, and a matching commit is not a
+  pristine tree; both are stated.
+- **One CI recipe.** The cutover table omitted `--name-status` and conformance
+  criterion 6 expected a format error from a valid plain stream. The recipe now
+  lives in `02` §6 with `pipefail`, and each half of the pipeline is switched
+  alone in the acceptance test.
+- **Supplied paths are checked before matching.** The clean-path check ran only
+  on matched sources, and an unclean path matches nothing, so a bad typed path
+  vanished instead of failing. Forms git never prints are now fatal up front;
+  unusual real names keep the matched-only policy.
+- **Smaller.** A literal `//` in `related` is rejected instead of collapsed; the
+  rule 9 message carries both globs and both bindings; an absent added source is
+  an error and never an instance (two passages disagreed); two prototype tests
+  that asserted nothing now assert.
+
+Raised by that review and **not** taken, left for the maintainer: the `api`
+preset matches fewer files than v2's (`handler.go` and `httphandler.go` matched
+`*handler.go`, and do not match `{name}_handler.go`), and `explain` loses
+`--fail-on-empty` without the cutover inventory listing it.
 
 ## Open items
 

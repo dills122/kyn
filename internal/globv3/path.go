@@ -9,6 +9,44 @@ import (
 
 var driveRe = regexp.MustCompile(`^[A-Za-z]:`)
 
+// WhyNotStructural returns why p cannot be a repository-relative path at all,
+// or "" when it can. These are the forms git never prints for a tracked file:
+// an empty path, an absolute path, and an empty, "." or ".." segment. Paths the
+// user supplies are checked with it before any matching (02-semantics.md §6),
+// because such a path matches no glob and would otherwise vanish silently.
+// Unusual but real names (an edge blank, a backslash, a drive-like first
+// segment) are not structural; WhyNotClean covers those where a rule matches.
+func WhyNotStructural(p string) string {
+	switch {
+	case p == "":
+		return "it is empty"
+	case strings.HasPrefix(p, "/"):
+		return "it is absolute; paths are relative to --cwd"
+	}
+	for _, sg := range strings.Split(p, "/") {
+		switch {
+		case sg == "":
+			return "it has an empty segment"
+		case sg == "." || sg == "..":
+			return fmt.Sprintf("a segment is %q", sg)
+		}
+	}
+	return ""
+}
+
+// RepairSupplied applies the only two repairs made to a path the user supplies:
+// leading "./" is removed, repeatedly, and on a Windows build every backslash
+// becomes a slash. Git-mode paths are never repaired.
+func RepairSupplied(p string, windows bool) string {
+	if windows {
+		p = strings.ReplaceAll(p, `\`, "/")
+	}
+	for strings.HasPrefix(p, "./") {
+		p = p[2:]
+	}
+	return p
+}
+
 // WhyNotClean returns why p is not a clean path, or "" when it is. A clean path
 // is non-empty valid UTF-8, relative, has no empty, "." or ".." segment, no
 // backslash, no control character or byte order mark, no segment that begins or
