@@ -1,0 +1,16 @@
+{
+  "args": [
+    "-c",
+    "kyn.config.yaml",
+    "--files",
+    "a.go"
+  ],
+  "files": [
+    "a.go"
+  ],
+  "disk": [
+    "a.go"
+  ],
+  "exit": 2,
+  "stderr": "invalid config: kyn.config.yaml:5:5: rule \"r\": relatd: unknown field; the rule fields are match, exclude, excludeRelated, related, expect, skipIf, changeType, severity, message, why, flags"
+}

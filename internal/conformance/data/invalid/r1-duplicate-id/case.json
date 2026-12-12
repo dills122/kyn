@@ -1,0 +1,16 @@
+{
+  "args": [
+    "-c",
+    "kyn.config.yaml",
+    "--files",
+    "a.go"
+  ],
+  "files": [
+    "a.go"
+  ],
+  "disk": [
+    "a.go"
+  ],
+  "exit": 2,
+  "stderr": "invalid config: kyn.config.yaml:7:3: rule \"r\": id: duplicate rule ID; the first \"r\" is at line 3, so rename one of them"
+}

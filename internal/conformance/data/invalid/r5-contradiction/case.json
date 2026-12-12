@@ -1,0 +1,16 @@
+{
+  "args": [
+    "-c",
+    "kyn.config.yaml",
+    "--files",
+    "a.go"
+  ],
+  "files": [
+    "a.go"
+  ],
+  "disk": [
+    "a.go"
+  ],
+  "exit": 2,
+  "stderr": "invalid config: kyn.config.yaml:6:5: rule \"r\": expect: touched and untouched contradict each other; keep one of them"
+}

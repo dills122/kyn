@@ -1,0 +1,16 @@
+{
+  "args": [
+    "-c",
+    "kyn.config.yaml",
+    "--files",
+    "a.go"
+  ],
+  "files": [
+    "a.go"
+  ],
+  "disk": [
+    "a.go"
+  ],
+  "exit": 2,
+  "stderr": "invalid config: kyn.config.yaml:4:5: rule \"r\": match: glob \"src/x.{a,a}\": alternative \"a\" is repeated"
+}

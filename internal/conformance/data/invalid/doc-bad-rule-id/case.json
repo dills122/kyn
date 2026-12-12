@@ -1,0 +1,16 @@
+{
+  "args": [
+    "-c",
+    "kyn.config.yaml",
+    "--files",
+    "a.go"
+  ],
+  "files": [
+    "a.go"
+  ],
+  "disk": [
+    "a.go"
+  ],
+  "exit": 2,
+  "stderr": "invalid config: kyn.config.yaml:3:3: rules: rule ID \"my rule\" is not allowed; use letters, digits, \".\", \"_\" and \"-\", starting with a letter or digit"
+}

@@ -1,0 +1,7 @@
+version: 3
+rules:
+  r:
+    match: "src/*.go"
+    related: "src/main.go"
+    expect: touched
+    excludeRelated: false

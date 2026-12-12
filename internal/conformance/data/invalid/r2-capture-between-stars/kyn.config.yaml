@@ -1,0 +1,6 @@
+version: 3
+rules:
+  r:
+    match: "src/**/{n}/**"
+    related: "docs/{n}.md"
+    expect: exists

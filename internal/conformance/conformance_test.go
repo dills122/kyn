@@ -2,6 +2,10 @@ package conformance
 
 import (
 	"io/fs"
+	"reflect"
+	"regexp"
+	"sort"
+	"strings"
 	"testing"
 	"testing/fstest"
 )
@@ -117,5 +121,59 @@ func TestRenderingsSortedByName(t *testing.T) {
 		if got[i].Name != w || string(got[i].Stdout) != w || got[i].Exit != 1 {
 			t.Fatalf("index %d: %+v, want %s", i, got[i], w)
 		}
+	}
+}
+
+var invalidCaseNames = []string{
+	"doc-version-2", "doc-version-string", "doc-version-float", "doc-version-absent",
+	"doc-rules-absent", "doc-rules-null", "doc-rules-empty", "doc-rules-list", "doc-rules-scalar",
+	"doc-unknown-key", "doc-bad-rule-id",
+	"r1-unknown-field", "r1-duplicate-id",
+	"r2-bracket", "r2-repeated-alternative", "r2-capture-between-stars",
+	"r3-coverage", "r3-self", "r3-list-related",
+	"r4-unused-capture", "r4-v2-variable", "r4-blank-in-braces",
+	"r5-contradiction", "r5-expect-missing",
+	"r6-skipif-no-related", "r6-skipif-absent-asserting", "r6-skipif-removed", "r6-excluderelated-no-related",
+	"r7-never-passes", "r7-never-fails",
+	"r8-none-severity", "r8-none-silent",
+	"r9-overlap", "r10-self", "r11-dotdot",
+}
+
+func TestInvalidCorpusShape(t *testing.T) {
+	cases := Invalid()
+	var got []string
+	for _, c := range cases {
+		got = append(got, c.Name)
+	}
+	want := append([]string(nil), invalidCaseNames...)
+	sort.Strings(want)
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("cases = %v, want %v", got, want)
+	}
+	prefix := regexp.MustCompile(`^invalid config: kyn\.config\.yaml:[1-9][0-9]*:[1-9][0-9]*: `)
+	for _, c := range cases {
+		t.Run(c.Name, func(t *testing.T) {
+			if len(strings.TrimSpace(string(c.Config))) == 0 {
+				t.Fatal("empty kyn.config.yaml")
+			}
+			if c.Exit != 2 {
+				t.Fatalf("exit = %d, want 2", c.Exit)
+			}
+			if !prefix.MatchString(c.Stderr) || strings.Contains(c.Stderr, "\n") {
+				t.Fatalf("stderr is not one line in the validation format: %q", c.Stderr)
+			}
+			if strings.HasPrefix(c.Name, "doc-version-") != strings.Contains(c.Stderr, "this kyn reads config version 3; ") {
+				t.Fatalf("version message mismatch for %q", c.Stderr)
+			}
+			if strings.HasPrefix(c.Name, "doc-") != !strings.Contains(c.Stderr, `rule "`) {
+				t.Fatalf("rule prefix mismatch for %q", c.Stderr)
+			}
+			if len(c.Args) < 4 || c.Args[0] != "-c" || c.Args[1] != "kyn.config.yaml" || c.Args[2] != "--files" {
+				t.Fatalf("args = %v", c.Args)
+			}
+			if c.Args[3] != strings.Join(c.Files, ",") || len(c.Files) == 0 || len(c.Disk) == 0 {
+				t.Fatalf("args %v, files %v, disk %v disagree", c.Args, c.Files, c.Disk)
+			}
+		})
 	}
 }

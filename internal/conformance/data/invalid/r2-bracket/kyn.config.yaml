@@ -1,0 +1,6 @@
+version: 3
+rules:
+  r:
+    match: "app/[slug]/page.tsx"
+    expect: none
+    message: "m"

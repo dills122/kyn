@@ -1,0 +1,7 @@
+version: 3
+rules:
+  r:
+    match: "a.go"
+    skipIf: missing
+    expect: none
+    message: "m"

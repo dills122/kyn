@@ -1,0 +1,6 @@
+version: 3
+rules:
+  r:
+    match: "db/{name}.sql"
+    related: "{dir}/{name}.sql"
+    expect: untouched

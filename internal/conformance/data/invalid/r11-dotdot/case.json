@@ -1,0 +1,16 @@
+{
+  "args": [
+    "-c",
+    "kyn.config.yaml",
+    "--files",
+    "src/..x.go"
+  ],
+  "files": [
+    "src/..x.go"
+  ],
+  "disk": [
+    "src/..x.go"
+  ],
+  "exit": 2,
+  "stderr": "invalid config: kyn.config.yaml:5:5: rule \"r\": related: related \"{n}/{n}/x.txt\" resolves to \"../../x.txt\" for the source \"src/..x.go\", which is not a clean path (a segment is \"..\"); change related or match so it cannot"
+}

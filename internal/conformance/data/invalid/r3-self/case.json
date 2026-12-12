@@ -1,0 +1,16 @@
+{
+  "args": [
+    "-c",
+    "kyn.config.yaml",
+    "--files",
+    "a.go"
+  ],
+  "files": [
+    "a.go"
+  ],
+  "disk": [
+    "a.go"
+  ],
+  "exit": 2,
+  "stderr": "invalid config: kyn.config.yaml:5:5: rule \"r\": related: match glob \"db/{name}.sql\": every path it selects is its own related path \"{dir}/{name}.sql\"; a file cannot be related to itself, and forbidding edits to a file is not expressible in v3.0"
+}
