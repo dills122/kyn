@@ -33,6 +33,17 @@ func loadLayer0(t *testing.T) []layer0Row {
 	if err := json.Unmarshal(data, &rows); err != nil {
 		t.Fatalf("testdata/layer0.json: %v", err)
 	}
+	// A row states one outcome: a binding (want, possibly empty), noMatch,
+	// setAside or err. layer0Check reads err first and noMatch or setAside
+	// next, so a row that states two would silently test only one.
+	for _, row := range rows {
+		switch {
+		case (row.NoMatch || row.SetAside) && (row.Want != nil || row.Err != ""):
+			t.Fatalf("testdata/layer0.json: row %s combines noMatch or setAside with want or err", row.Name)
+		case row.NoMatch && row.SetAside:
+			t.Fatalf("testdata/layer0.json: row %s combines noMatch with setAside", row.Name)
+		}
+	}
 	return rows
 }
 

@@ -1,6 +1,9 @@
 package glob
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 // TestMutationsAreCaught plants each known matcher bug and requires the
 // hand-written layer 0 rows to fail. The flags are set sequentially and
@@ -30,7 +33,7 @@ func TestMutationsAreCaught(t *testing.T) {
 			}
 			caught := false
 			for _, f := range failures {
-				if len(f) >= len(c.row) && f[:len(c.row)] == c.row {
+				if strings.HasPrefix(f, c.row+": ") {
 					caught = true
 				}
 			}
