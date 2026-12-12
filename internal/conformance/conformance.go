@@ -5,6 +5,7 @@
 package conformance
 
 import (
+	"bytes"
 	"embed"
 	"encoding/json"
 	"fmt"
@@ -15,7 +16,11 @@ import (
 )
 
 //go:embed data
-var data embed.FS
+var embedded embed.FS
+
+// data is the filesystem the loaders read. Production uses the embedded data;
+// tests may swap it for a fixture.
+var data fs.FS = embedded
 
 // Cell is one layer 1 truth-table cell.
 type Cell struct {
@@ -88,7 +93,7 @@ func RuleTable() []Combo { return readJSONList[Combo]("data/rule-table.json") }
 // Scenario returns the 03 section 8 scenario description (data/scenario.yaml),
 // or nil while the file is absent.
 func Scenario() []byte {
-	b, err := data.ReadFile("data/scenario.yaml")
+	b, err := fs.ReadFile(data, "data/scenario.yaml")
 	if err != nil {
 		return nil
 	}
@@ -161,6 +166,7 @@ func readRenderings(dir string) []Rendering {
 			Stdout: mustRead(path.Join(dir, stem+".out")),
 		})
 	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
 	return out
 }
 
@@ -199,7 +205,7 @@ func subdirs(dir string) []string {
 }
 
 func mustRead(p string) []byte {
-	b, err := data.ReadFile(p)
+	b, err := fs.ReadFile(data, p)
 	if err != nil {
 		panic(fmt.Sprintf("conformance: read %s: %v", p, err))
 	}
@@ -207,13 +213,18 @@ func mustRead(p string) []byte {
 }
 
 func readJSON(p string, v any) {
-	if err := json.Unmarshal(mustRead(p), v); err != nil {
+	dec := json.NewDecoder(bytes.NewReader(mustRead(p)))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(v); err != nil {
 		panic(fmt.Sprintf("conformance: parse %s: %v", p, err))
 	}
 }
 
 func readJSONList[T any](p string) []T {
 	var out []T
+	if _, err := fs.Stat(data, p); err != nil {
+		return out
+	}
 	readJSON(p, &out)
 	return out
 }
