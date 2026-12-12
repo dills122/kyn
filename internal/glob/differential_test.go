@@ -14,7 +14,7 @@ const refBudget = 200000
 
 // TestAgreesWithReference checks Bind against the enumerating reference on
 // random accepted globs and paths, including non-ASCII text and overlapping
-// alternatives, and on every layer 0 row that has no related template.
+// alternatives, and on every match glob of every layer 0 row.
 func TestAgreesWithReference(t *testing.T) {
 	rng := rand.New(rand.NewSource(11))
 	pieces := []string{"a", "b", "-", ".", "é", "日", "*", "?", "{x}", "{y}", "{z}", "{a,ab}", "{ts,s.ts}", "{-,a-}"}
@@ -49,10 +49,10 @@ func TestAgreesWithReference(t *testing.T) {
 		}
 		return strings.Join(segs, "/")
 	}
-	// fill returns min to max random path characters, never a /.
-	fill := func(min, max int) string {
+	// fill returns lo to hi random path characters, never a /.
+	fill := func(lo, hi int) string {
 		var sb strings.Builder
-		for i, n := 0, min+rng.Intn(max-min+1); i < n; i++ {
+		for i, n := 0, lo+rng.Intn(hi-lo+1); i < n; i++ {
 			sb.WriteString(pathChars[rng.Intn(len(pathChars)-1)])
 		}
 		return sb.String()
@@ -154,16 +154,14 @@ func TestAgreesWithReference(t *testing.T) {
 	}
 
 	// 07-conformance.md, Gate A: every layer 0 row is also checked against the
-	// reference. Rows with a related template exercise the selector, not Bind.
+	// reference. Glob.Bind does not depend on the related template, so rows
+	// with one are checked too.
 	rows := 0
 	for _, row := range loadLayer0(t) {
-		if row.Related != "" {
-			continue
-		}
 		for _, m := range row.Match {
 			g, err := Compile(m, true)
 			if err != nil {
-				continue
+				t.Fatalf("layer 0 row %s: match glob %q does not compile: %v", row.Name, m, err)
 			}
 			rows++
 			check(g, row.Path)
@@ -177,4 +175,107 @@ func TestAgreesWithReference(t *testing.T) {
 	if tieSeen.Load() {
 		t.Fatal("Bind saw two longest candidates that bind different values")
 	}
+}
+
+// TestShapeAgreesWithBacktracking checks the related-shape matcher, which runs
+// in linear sweeps, against matchSegs, the backtracking matcher that compares
+// every occurrence of a variable, on random valid templates and on paths that
+// include empty segments, leading and trailing '/', non-ASCII text and bytes
+// that are not valid UTF-8.
+func TestShapeAgreesWithBacktracking(t *testing.T) {
+	rng := rand.New(rand.NewSource(7))
+	pieces := []string{"a", "b", "-", ".", "é", "{x}", "{y}", "{z}"}
+	pathChars := []string{"a", "b", "-", ".", "é", "日", "/", "\xe6", "\x97"}
+	fill := func(lo, hi int, slash bool) string {
+		var sb strings.Builder
+		chars := pathChars
+		if !slash {
+			chars = chars[:6]
+		}
+		for i, n := 0, lo+rng.Intn(hi-lo+1); i < n; i++ {
+			sb.WriteString(chars[rng.Intn(len(chars))])
+		}
+		return sb.String()
+	}
+	templates, pairs, matched, repeated := 0, 0, 0, 0
+	for attempts := 0; templates < 3000 && attempts < 100000; attempts++ {
+		multi := ""
+		if rng.Intn(2) == 0 {
+			multi = "p"
+		}
+		var segs []string
+		for i, n := 0, 1+rng.Intn(4); i < n; i++ {
+			switch {
+			case rng.Intn(4) == 0:
+				segs = append(segs, "{dir}")
+			case multi != "" && rng.Intn(4) == 0:
+				segs = append(segs, "{p}")
+			default:
+				var sb strings.Builder
+				for j, m := 0, 1+rng.Intn(4); j < m; j++ {
+					sb.WriteString(pieces[rng.Intn(len(pieces))])
+				}
+				segs = append(segs, sb.String())
+			}
+		}
+		tpl := strings.Join(segs, "/")
+		vars, err := templateVars(tpl)
+		if err != nil || wholeSegments(tpl, multi) != nil {
+			continue
+		}
+		if containsString(vars, "dir") && containsString(vars, "p") {
+			continue // at most one variable that can contain '/'
+		}
+		sp := newShape(tpl, multi)
+		templates++
+		if sp.repeated {
+			repeated++
+		}
+		for k := 0; k < 40; k++ {
+			var p string
+			if k%4 == 0 {
+				p = fill(0, 12, true)
+			} else {
+				// Fill the template, so most paths come near a match.
+				var parts []string
+				for _, sg := range sp.segs {
+					if sg.multi != "" {
+						for i, n := 0, rng.Intn(3); i < n; i++ {
+							parts = append(parts, fill(0, 2, false))
+						}
+						continue
+					}
+					var sb strings.Builder
+					for _, pt := range sg.parts {
+						if pt.v == "" {
+							sb.WriteString(pt.lit)
+						} else {
+							sb.WriteString(fill(1, 3, false))
+						}
+					}
+					parts = append(parts, sb.String())
+				}
+				p = strings.Join(parts, "/")
+				if rng.Intn(4) == 0 && p != "" {
+					i := rng.Intn(len(p))
+					p = p[:i] + pathChars[rng.Intn(len(pathChars))] + p[i:]
+				}
+			}
+			pairs++
+			want := sp.matchSegs(0, strings.Split(p, "/"), map[string]string{})
+			if got := sp.match(p); got != want {
+				t.Fatalf("related %q, path %q: shape match = %v, backtracking = %v", tpl, p, got, want)
+			}
+			if want {
+				matched++
+			}
+		}
+	}
+	if templates < 1000 || repeated < 100 {
+		t.Fatalf("only %d templates (%d with a repeated variable); the generator is too strict", templates, repeated)
+	}
+	if matched < pairs/10 {
+		t.Fatalf("only %d of %d pairs matched; the generator rarely reaches a match", matched, pairs)
+	}
+	t.Logf("%d templates (%d with a repeated variable), %d pairs, %d matched", templates, repeated, pairs, matched)
 }

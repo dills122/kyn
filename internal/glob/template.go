@@ -257,8 +257,15 @@ func (t *Template) Resolve(b Bindings) (string, error) {
 // matching zero or more segments, or a sequence of literal text and {name}
 // variables, each variable one or more characters. A variable used more than
 // once must match the same text every time.
+//
+// match runs in linear sweeps: lin is the shape as a glob over "/"+p, with
+// every occurrence of a variable independent. Without a repeated variable that
+// is the whole answer. With one, lin is a necessary condition that rejects
+// most paths before matchSegs backtracks to compare the occurrences.
 type shapePattern struct {
-	segs []shapeSeg
+	segs     []shapeSeg
+	lin      *Glob
+	repeated bool // some variable occurs more than once
 }
 
 type shapeSeg struct {
@@ -292,10 +299,54 @@ func newShape(tpl, multi string) *shapePattern {
 		}
 		sp.segs = append(sp.segs, shapeSeg{parts: parts})
 	}
+	sp.lin, sp.repeated = sp.glob()
 	return sp
 }
 
+// glob builds lin. Splitting p at '/' into segments s1..sk makes "/"+p the
+// concatenation of "/"+s1 ... "/"+sk, so the shape becomes: a segment of
+// literals and variables is a '/' literal and then its parts, each {name} a
+// capture of one or more code points without '/', and a {dir} or {**name}
+// segment matches zero or more "/"+s, which is empty or a '/' followed by
+// anything (tShapeDirs). Every piece but an empty tShapeDirs starts with '/'
+// and none other contains one, so pieces fall on segment boundaries just as
+// matchSegs splits them. A capture's one-or-more code points can end inside an
+// invalid encoding where matchSegs's bytes cannot, but what follows a variable
+// is a valid literal or a '/' or the end, which cannot start there.
+func (sp *shapePattern) glob() (*Glob, bool) {
+	g := &Glob{}
+	seen := map[string]bool{}
+	repeated := false
+	use := func(v string) {
+		repeated = repeated || seen[v]
+		seen[v] = true
+	}
+	for _, sg := range sp.segs {
+		if sg.multi != "" {
+			use(sg.multi)
+			g.toks = append(g.toks, token{k: tShapeDirs, s: sg.multi})
+			continue
+		}
+		g.toks = append(g.toks, token{k: tLit, s: "/"})
+		for _, pt := range sg.parts {
+			if pt.v == "" {
+				g.toks = append(g.toks, token{k: tLit, s: pt.lit})
+				continue
+			}
+			use(pt.v)
+			g.toks = append(g.toks, token{k: tCap, s: pt.v})
+		}
+	}
+	return g.finish(), repeated
+}
+
 func (sp *shapePattern) match(p string) bool {
+	if !sp.lin.matches("/" + p) {
+		return false
+	}
+	if !sp.repeated {
+		return true
+	}
 	return sp.matchSegs(0, strings.Split(p, "/"), map[string]string{})
 }
 

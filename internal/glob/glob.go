@@ -25,7 +25,7 @@ var nameRe = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
 type tokKind int
 
 const (
-	tLit      tokKind = iota // one literal character
+	tLit      tokKind = iota // literal text; Compile merges adjacent literals into one
 	tStar                    // *
 	tQ                       // ?
 	tAlt                     // {a,b}: literal alternatives
@@ -34,6 +34,11 @@ const (
 	tSegsTail                // a trailing **: one or more segments
 	tMCap                    // {**name} in the middle: zero or more directories, captured
 	tMCapTail                // a trailing {**name}: one or more segments, captured
+	// tShapeDirs never comes from Compile: it is a related template's {dir} or
+	// {**name} segment in the shape glob (template.go), matched against "/"+p.
+	// It is empty or a '/' followed by anything, which is zero or more
+	// segments, each '/' and any text without '/' (possibly empty).
+	tShapeDirs
 )
 
 type token struct {
@@ -48,9 +53,41 @@ type Capture struct {
 	Multi bool
 }
 
+// Glob is a compiled match or exclude glob. A compiled Glob is immutable and
+// safe for concurrent use, and so is a Selector once ParseTemplateWith has
+// returned.
 type Glob struct {
 	toks     []token
 	captures []Capture // in order of appearance
+	// pre and suf are the text of the leading and trailing literal tokens, and
+	// mid is the tokens between them, so every match is pre + a match of mid +
+	// suf. A glob that is one literal has pre set, suf empty and no mid.
+	pre, suf string
+	mid      []token
+}
+
+// finish merges adjacent literal tokens and splits off the fixed literal prefix
+// and suffix. Literals match exactly one way, so neither changes what matches
+// or what a capture binds.
+func (g *Glob) finish() *Glob {
+	var toks []token
+	for _, t := range g.toks {
+		if n := len(toks); t.k == tLit && n > 0 && toks[n-1].k == tLit {
+			toks[n-1].s += t.s
+			continue
+		}
+		toks = append(toks, t)
+	}
+	g.toks = toks
+	mid := toks
+	if len(mid) > 0 && mid[0].k == tLit {
+		g.pre, mid = mid[0].s, mid[1:]
+	}
+	if len(mid) > 0 && mid[len(mid)-1].k == tLit {
+		g.suf, mid = mid[len(mid)-1].s, mid[:len(mid)-1]
+	}
+	g.mid = mid
+	return g
 }
 
 func (g *Glob) multiName() string {
@@ -290,7 +327,7 @@ func Compile(g string, allowCaptures bool) (*Glob, error) {
 			return bad("capture %q sits between two ** segments, so it would bind by directory-name length; put ** or {**name} on one side only", t.s)
 		}
 	}
-	return out, nil
+	return out.finish(), nil
 }
 
 // dotSegment reports "." or ".." if a segment made only of literals and
@@ -376,6 +413,8 @@ func (g *Glob) src() string {
 			sb.WriteString("{**" + t.s + "}/")
 		case tMCapTail:
 			sb.WriteString("{**" + t.s + "}")
+		case tShapeDirs:
+			sb.WriteString("{/" + t.s + "}")
 		}
 	}
 	return sb.String()
