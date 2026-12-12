@@ -27,10 +27,10 @@ func WhyNotStructural(p string, windows bool) string {
 		return "it starts with a drive; paths are relative to --cwd"
 	}
 	for _, sg := range strings.Split(p, "/") {
-		switch {
-		case sg == "":
+		switch sg {
+		case "":
 			return "it has an empty segment"
-		case sg == "." || sg == "..":
+		case ".", "..":
 			return fmt.Sprintf("a segment is %q", sg)
 		}
 	}
