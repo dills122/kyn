@@ -1,0 +1,32 @@
+# Describes the 03 section 8 scenario fixture. Plan 6 builds it from this file.
+config: |
+  version: 3
+  rules:
+    changelog:
+      match: "packages/{pkg}/**"
+      related: "packages/{pkg}/CHANGELOG.md"
+      expect: touched
+    go-test:
+      match: "internal/**/{name}.go"
+      related: "{dir}/{name}_test.go"
+      expect: touched
+      skipIf: missing
+      message: "Go file changed but its test did not."
+      why: "Tests document behavior; change them together."
+    story-sync:
+      match: "src/**/{name}.component.ts"
+      related: "{dir}/{name}.stories.ts"
+      expect: touched
+      skipIf: missing
+base:
+  - internal/orders/order_handler.go
+  - internal/orders/order_handler_test.go
+  - internal/orders/refund_handler_test.go
+  - src/ui/button.component.ts
+head:
+  - {op: modify, path: internal/orders/order_handler.go}
+  - {op: delete, path: internal/orders/order_handler_test.go}
+  - {op: modify, path: internal/orders/refund_handler_test.go}
+  - {op: modify, path: src/ui/button.component.ts}
+ref: refs/remotes/origin/main
+absent: src/ui/button.stories.ts

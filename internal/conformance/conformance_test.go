@@ -1,7 +1,11 @@
 package conformance
 
 import (
+	"bytes"
+	"encoding/json"
 	"io/fs"
+	"os"
+	"path/filepath"
 	"reflect"
 	"regexp"
 	"sort"
@@ -187,6 +191,130 @@ func TestInvalidCorpusShape(t *testing.T) {
 			}
 			if c.Args[3] != strings.Join(c.Files, ",") || len(c.Files) == 0 || len(c.Disk) == 0 {
 				t.Fatalf("args %v, files %v, disk %v disagree", c.Args, c.Files, c.Disk)
+			}
+		})
+	}
+}
+
+// specBlocks returns the fenced blocks of 03 section 8, keyed by the heading
+// that precedes them ("## 8" for the blocks before the first "###"), in order.
+func specBlocks(t *testing.T) map[string][]string {
+	t.Helper()
+	dir, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for {
+		if _, err := os.Stat(filepath.Join(dir, "go.mod")); err == nil {
+			break
+		}
+		parent := filepath.Dir(dir)
+		if parent == dir {
+			t.Fatal("go.mod not found above the package directory")
+		}
+		dir = parent
+	}
+	raw, err := os.ReadFile(filepath.Join(dir, "docs/design/v3/03-instances-and-reports.md"))
+	if err != nil {
+		t.Fatalf("read 03: %v", err)
+	}
+	out := map[string][]string{}
+	in8, fenced := false, false
+	heading := ""
+	var cur []string
+	for _, line := range strings.Split(string(raw), "\n") {
+		if fenced {
+			if strings.HasPrefix(line, "```") {
+				out[heading] = append(out[heading], strings.Join(cur, "\n"))
+				fenced = false
+			} else {
+				cur = append(cur, line)
+			}
+			continue
+		}
+		switch {
+		case strings.HasPrefix(line, "## "):
+			if in8 {
+				return out
+			}
+			in8 = strings.HasPrefix(line, "## 8.")
+			heading = "## 8"
+		case in8 && strings.HasPrefix(line, "### "):
+			heading = line
+		case in8 && strings.HasPrefix(line, "```"):
+			fenced, cur = true, nil
+		}
+	}
+	t.Fatal("03 section 8 not terminated by section 9")
+	return nil
+}
+
+func TestRenderingsMatchSpec(t *testing.T) {
+	blocks := specBlocks(t)
+	block := func(heading string, i int) string {
+		t.Helper()
+		bs := blocks[heading]
+		if i >= len(bs) {
+			t.Fatalf("03 section 8: %q has %d blocks, want block %d", heading, len(bs), i)
+		}
+		return bs[i]
+	}
+	indent := func(s string) string {
+		var buf bytes.Buffer
+		if err := json.Indent(&buf, []byte(s), "", "  "); err != nil {
+			t.Fatalf("indent: %v", err)
+		}
+		return buf.String() + "\n"
+	}
+	// The --show-passes golden splices the skipped block after the failure
+	// block, before the counts line, one blank line apart ("Rules for the text
+	// form"): the failure block is the text up to its first blank line.
+	text := block("### `check --format text`", 0)
+	head, tail, ok := strings.Cut(text, "\n\n")
+	if !ok {
+		t.Fatal("check text block has no blank line after the failure block")
+	}
+	passes := head + "\n\n" + block("### `check --format text`", 1) + "\n\n" + tail + "\n"
+
+	want := map[string]struct {
+		json bool
+		out  string
+	}{
+		"check-json":             {true, indent(block("### `check --format json`", 0))},
+		"check-text":             {false, text + "\n"},
+		"check-text-show-passes": {false, passes},
+		"explain-json":           {true, indent(block("### `explain --format json`", 0))},
+		"explain-text":           {false, block("### `explain --format text`", 0) + "\n"},
+		"preview-json":           {true, indent(block("### `--dry-run-resolve --format json`", 0))},
+		"preview-text":           {false, block("### `--dry-run-resolve --format text`", 0) + "\n"},
+		"sarif":                  {true, indent(block("### SARIF", 0))},
+		"rdjson":                 {true, indent(block("### RDJSON", 0))},
+		"checkstyle":             {false, block("### Checkstyle", 0) + "\n"},
+	}
+	got := map[string]Rendering{}
+	for _, r := range Renderings() {
+		got[r.Name] = r
+	}
+	if len(got) != len(want) {
+		t.Errorf("have %d goldens, want %d", len(got), len(want))
+	}
+	for name, w := range want {
+		t.Run(name, func(t *testing.T) {
+			r, ok := got[name]
+			if !ok {
+				t.Fatal("golden missing")
+			}
+			if string(r.Stdout) != w.out {
+				t.Errorf("golden differs from 03 section 8\n--- golden\n%s\n--- spec\n%s", r.Stdout, w.out)
+			}
+			if w.json {
+				var buf bytes.Buffer
+				if err := json.Indent(&buf, r.Stdout, "", "  "); err != nil {
+					t.Fatalf("golden is not JSON: %v", err)
+				}
+				if buf.String() != string(r.Stdout) {
+					t.Errorf("golden is not in canonical two-space form")
+				}
 			}
 		})
 	}

@@ -1,0 +1,57 @@
+{
+  "ok": false,
+  "headline": "FAIL",
+  "inputMode": "git",
+  "removalInfo": true,
+  "summary": {
+    "evaluated": 1,
+    "passed": 0,
+    "failed": 1,
+    "info": 0,
+    "skipped": 1,
+    "errors": 1,
+    "warnings": 0,
+    "empty": false
+  },
+  "flags": [],
+  "rulesWithoutInstances": [
+    "changelog"
+  ],
+  "setAside": [
+    {
+      "ruleId": "go-test",
+      "path": "internal/orders/refund_handler_test.go"
+    }
+  ],
+  "results": [
+    {
+      "ruleId": "go-test",
+      "instanceName": "internal/orders/order_handler",
+      "status": "fail",
+      "severity": "error",
+      "message": "Go file changed but its test did not.",
+      "reason": "removed",
+      "sources": [
+        "internal/orders/order_handler.go"
+      ],
+      "related": "internal/orders/order_handler_test.go",
+      "relatedState": "removed",
+      "touched": false,
+      "flags": []
+    },
+    {
+      "ruleId": "story-sync",
+      "instanceName": "src/ui/button",
+      "status": "skipped",
+      "severity": "error",
+      "reason": "related_missing",
+      "sources": [
+        "src/ui/button.component.ts"
+      ],
+      "related": "src/ui/button.stories.ts",
+      "relatedState": "missing",
+      "touched": false,
+      "flags": []
+    }
+  ]
+}
