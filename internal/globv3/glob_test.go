@@ -69,6 +69,9 @@ func TestCompileRejects(t *testing.T) {
 		"src/{a,{b,c}}.go":       "nested braces",
 		"src/{a,*}.go":           "wildcard",
 		"src/{a,}.go":            "empty alternative",
+		"src/{a,a}.go":           "repeated",
+		"packages/{**pkg}/**":    "directly before **",
+		"src/{**p}/**/x.go":      "directly before **",
 		"src/{a,b/c}.go":         "/ inside {}",
 		"src/a**b/x.go":          "whole path segment",
 		"/src/x.go":              "relative",
@@ -252,10 +255,69 @@ func TestTemplates(t *testing.T) {
 		t.Errorf("constant related resolves to %q, %v", got, err)
 	}
 
-	// A related spelled like a match glob could never have an instance.
-	frozen, _ := NewSelector([]string{"db/migrations/{name}.sql"}, nil)
-	if _, err := ParseTemplate("db/migrations/{name}.sql", frozen); err == nil || !strings.Contains(err.Error(), "same as a match glob") {
-		t.Errorf("related identical to match: error = %v", err)
+	// Templates that cannot be parsed are errors, never panics.
+	for tpl, want := range map[string]string{
+		"{dir}/\xff{name}.md":    "UTF-8",
+		"{dir}/{ name }_test.go": "whitespace inside {}",
+	} {
+		if _, err := ParseTemplate(tpl, sel); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("ParseTemplate(%q) error = %v, want %q", tpl, err, want)
+		}
+	}
+	// A v2 variable gets a hint that v3 variables come from match.
+	v2, _ := NewSelector([]string{"src/**/*.component.ts"}, nil)
+	if _, err := ParseTemplate("{dir}/{name}.stories.ts", v2); err == nil || !strings.Contains(err.Error(), "v3 variables come from match") {
+		t.Errorf("v2 {name}: error = %v", err)
+	}
+}
+
+// Rule 3: a match glob that can never contribute a source is rejected at load.
+func TestCoverage(t *testing.T) {
+	rejected := []struct {
+		match   []string
+		related string
+		exclRel bool
+		want    string
+	}{
+		{[]string{"**/{n}_test.go"}, "{dir}/{n}.go", true, "excludeRelated: false"},
+		{[]string{"**/{n}.spec.ts"}, "{dir}/{n}.ts", true, "excludeRelated: false"},
+		{[]string{"db/{name}.sql"}, "{dir}/{name}.sql", true, "its own related path"},
+		{[]string{"db/{name}.sql"}, "db/{name}.sql", true, "its own related path"},
+		{[]string{"{**p}/{n}.go"}, "{p}/{n}.go", true, "its own related path"},
+		{[]string{"src/{n}.ts", "lib/{n}.ts"}, "src/{n}.ts", true, `"src/{n}.ts"`},
+		{[]string{"CHANGELOG.md"}, "CHANGELOG.md", true, "its own related path"},
+		{[]string{"**/{n}.go"}, "{dir}/{n}.go", false, "its own related path"},
+	}
+	for _, tt := range rejected {
+		sel, err := NewSelector(tt.match, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := ParseTemplateWith(tt.related, sel, Options{ExcludeRelated: tt.exclRel}); err == nil || !strings.Contains(err.Error(), tt.want) {
+			t.Errorf("%v with %q (excludeRelated=%v): error = %v, want %q", tt.match, tt.related, tt.exclRel, err, tt.want)
+		}
+	}
+
+	// Accepted: the reverse rule with the opt-out, and a template that covers
+	// only some of a glob's paths.
+	rev, _ := NewSelector([]string{"**/{n}_test.go"}, nil)
+	tp, err := ParseTemplateWith("{dir}/{n}.go", rev, Options{ExcludeRelated: false})
+	if err != nil {
+		t.Fatalf("reverse rule with excludeRelated: false: %v", err)
+	}
+	b, ok, err := rev.Bind("src/a_test.go")
+	if err != nil || !ok {
+		t.Fatalf("reverse rule: src/a_test.go should be a source (ok=%v err=%v)", ok, err)
+	}
+	if rel, _ := tp.Resolve(b); rel != "src/a.go" {
+		t.Errorf("reverse rule resolves %q, want src/a.go", rel)
+	}
+	part, _ := NewSelector([]string{"src/*.ts"}, nil)
+	if _, err := ParseTemplate("{dir}/x.ts", part); err != nil {
+		t.Errorf("a template covering only src/x.ts must load: %v", err)
+	}
+	if _, ok, _ := part.Bind("src/y.ts"); !ok {
+		t.Error("src/y.ts should still be a source")
 	}
 }
 
@@ -279,6 +341,12 @@ func TestRelatedShapedPathsAreNotSources(t *testing.T) {
 			[]string{"src/app.py", "src/a/b/x.py", "src/a/tests/test_.py"}, []string{"src/tests/test_app.py", "src/a/b/tests/test_x.py"}},
 		{"app/**/{name}.tsx", "{dir}/[tests]/{name}.test.tsx",
 			[]string{"app/(shop)/[slug]/page.tsx"}, []string{"app/[tests]/page.test.tsx", "app/(shop)/[slug]/[tests]/page.test.tsx"}},
+		// A variable used twice must have the same text at both uses.
+		{"src/{n}.ts", "src/{n}-{n}.ts",
+			[]string{"src/a-b.ts", "src/a.ts"}, []string{"src/a-a.ts", "src/x-y-x-y.ts"}},
+		// Empty stems are not related-shaped: {name} is one or more characters.
+		{"**/{name}.go", "{dir}/{name}_test.go",
+			[]string{"_test.go"}, nil},
 	}
 	for _, tt := range tests {
 		sel, err := NewSelector([]string{tt.match}, nil)
@@ -379,7 +447,7 @@ func TestSuppliedPaths(t *testing.T) {
 		if got != want {
 			t.Errorf("RepairSupplied(%q) = %q, want %q", tt.in, got, want)
 		}
-		if _, ok, _ := sel.Bind(got); !ok || WhyNotStructural(got) != "" {
+		if _, ok, _ := sel.Bind(got); !ok || WhyNotStructural(got, tt.windows) != "" {
 			t.Errorf("repaired %q should be a source", tt.in)
 		}
 	}
@@ -388,7 +456,7 @@ func TestSuppliedPaths(t *testing.T) {
 		t.Errorf("backslash repaired off Windows: %q", got)
 	}
 	for _, p := range []string{"", "/abs/x_handler.go", "../outside/x_handler.go", "internal/../x_handler.go", "internal//x_handler.go", "internal/./x_handler.go", "internal/x/"} {
-		if WhyNotStructural(p) == "" {
+		if WhyNotStructural(p, false) == "" {
 			t.Errorf("WhyNotStructural(%q) = ok, want a reason", p)
 		}
 	}
@@ -400,8 +468,22 @@ func TestSuppliedPaths(t *testing.T) {
 		}
 	}
 	for _, p := range []string{"a.go", "my dir/a b.go", " edge/a.go", `a\b.go`, "Q: and A.md"} {
-		if why := WhyNotStructural(p); why != "" {
+		if why := WhyNotStructural(p, false); why != "" {
 			t.Errorf("WhyNotStructural(%q) = %q; an unusual real name is not structural", p, why)
+		}
+	}
+	// On a Windows build a drive prefix is absolute, after repair, and a UNC
+	// path starts with a slash once repaired.
+	for _, in := range []string{`C:\repo\src\a.go`, `C:src\a.go`, `\\server\share\a.go`, "c:/x"} {
+		got := RepairSupplied(in, true)
+		if WhyNotStructural(got, true) == "" {
+			t.Errorf("Windows: WhyNotStructural(%q) = ok, want absolute", got)
+		}
+	}
+	// A typo that is not clean and not on disk gets its likely spelling.
+	for in, want := range map[string]string{`src\a.go`: "src/a.go", " src/a.go ": "src/a.go", "src/ a.go": "src/a.go"} {
+		if got := LikelySpelling(in); got != want {
+			t.Errorf("LikelySpelling(%q) = %q, want %q", in, got, want)
 		}
 	}
 }

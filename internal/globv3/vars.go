@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"sort"
 	"strings"
+	"unicode/utf8"
 )
 
 // templateVars returns the distinct variables a related template uses, in
@@ -11,6 +12,9 @@ import (
 func templateVars(tpl string) ([]string, error) {
 	if tpl == "" {
 		return nil, fmt.Errorf("related must not be empty")
+	}
+	if !utf8.ValidString(tpl) {
+		return nil, fmt.Errorf("related %q is not valid UTF-8", tpl)
 	}
 	if strings.HasPrefix(tpl, "/") {
 		return nil, fmt.Errorf("related %q must be a relative path", tpl)
@@ -53,6 +57,9 @@ func templateVars(tpl string) ([]string, error) {
 	var vars []string
 	seen := map[string]bool{}
 	for _, m := range varRe.FindAllStringSubmatch(tpl, -1) {
+		if strings.IndexFunc(m[1], isBlank) >= 0 {
+			return nil, fmt.Errorf("related %q: whitespace inside {}: %q", tpl, "{"+m[1]+"}")
+		}
 		if !nameRe.MatchString(m[1]) {
 			return nil, fmt.Errorf("related %q: %q is not a variable", tpl, "{"+m[1]+"}")
 		}

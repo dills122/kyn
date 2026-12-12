@@ -1,11 +1,13 @@
-// Package globv3 is a prototype of the v3 matcher specified in
-// docs/design/v3/04-grammar.md: its own glob dialect, captures, longest-first
-// binding, related templates and the clean-path predicate. It is not wired into
-// the CLI and does not replace internal/matcher.
+// Package globv3 is the reference matcher for the v3 configuration specified
+// in docs/design/v3/04-grammar.md: its own glob dialect, captures,
+// longest-first binding, related templates and their shape, and the clean-path
+// predicate. It is not wired into the CLI and does not replace internal/matcher.
 //
-// Binding is defined by enumerating every way a glob can match a path, so the
-// implementation here is its own reference. It is total only because Compile
-// rejects a capture between two ** segments.
+// Binding is defined by enumerating every way a glob can match a path, so this
+// package is the definition, not a production matcher: it is exponential on
+// adversarial globs, and 07-conformance.md uses it as an oracle only on bounded
+// inputs against a production matcher built with a different algorithm. It is
+// total only because Compile rejects a capture between two ** segments.
 package globv3
 
 import (
@@ -211,6 +213,7 @@ func Compile(g string, allowCaptures bool) (*Glob, error) {
 				}
 				if strings.Contains(body, ",") { // alternation
 					parts := strings.Split(body, ",")
+					seenAlt := map[string]bool{}
 					for _, p := range parts {
 						if p == "" {
 							return bad("alternation has an empty alternative")
@@ -218,6 +221,10 @@ func Compile(g string, allowCaptures bool) (*Glob, error) {
 						if strings.ContainsAny(p, "*?") {
 							return bad("alternatives must be literal text, but %q has a wildcard", p)
 						}
+						if seenAlt[p] {
+							return bad("alternative %q is repeated", p)
+						}
+						seenAlt[p] = true
 					}
 					st = append(st, token{k: tAlt, alts: parts})
 				} else {
@@ -254,6 +261,13 @@ func Compile(g string, allowCaptures bool) (*Glob, error) {
 		out.toks = append(out.toks, st...)
 		if !last {
 			out.toks = append(out.toks, token{k: tLit, s: "/"})
+		}
+	}
+	// A {**name} directly followed by ** always captures every directory and
+	// leaves the ** nothing, so it is almost certainly not what was meant.
+	for i, t := range out.toks {
+		if t.k == tMCap && i+1 < len(out.toks) && (out.toks[i+1].k == tSegs || out.toks[i+1].k == tSegsTail) {
+			return bad("{**%s} directly before ** captures the whole directory; use {%s}/** or name each directory level", t.s, t.s)
 		}
 	}
 	// A {name} capture with ** or {**x} on both sides would bind by
@@ -342,12 +356,19 @@ type capv struct {
 
 func (g *Glob) parses(p string) [][]capv {
 	var all [][]capv
+	g.walkParses(p, func(c []capv) { all = append(all, append([]capv(nil), c...)) })
+	return all
+}
+
+// walkParses calls visit with the captures of every way the glob matches p. The
+// slice is reused between calls; visit must copy what it keeps.
+func (g *Glob) walkParses(p string, visit func([]capv)) {
 	var caps []capv
 	var walk func(ti, pos int)
 	walk = func(ti, pos int) {
 		if ti == len(g.toks) {
 			if pos == len(p) {
-				all = append(all, append([]capv(nil), caps...))
+				visit(caps)
 			}
 			return
 		}
@@ -423,7 +444,6 @@ func (g *Glob) parses(p string) [][]capv {
 		}
 	}
 	walk(0, 0)
-	return all
 }
 
 // cmpLen compares two parses by capture length in code points, first capture
@@ -450,13 +470,11 @@ func cmpLen(a, b []capv) int {
 func (g *Glob) Bind(p string) ([]string, bool) {
 	var best []capv
 	found := false
-	for _, c := range g.parses(p) {
-		if !found {
-			best, found = c, true
-		} else if cmpLen(c, best) > 0 {
-			best = c
+	g.walkParses(p, func(c []capv) {
+		if !found || cmpLen(c, best) > 0 {
+			best, found = append(best[:0], c...), true
 		}
-	}
+	})
 	var out []string
 	for _, c := range best {
 		out = append(out, c.s)

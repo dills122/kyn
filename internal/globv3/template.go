@@ -5,17 +5,19 @@ import (
 	"path"
 	"regexp"
 	"strings"
+	"unicode/utf8"
 )
 
 var varRe = regexp.MustCompile(`\{([^{}]*)\}`)
 
 // Selector is the match and exclude globs of one rule, checked together.
 type Selector struct {
-	match    []*Glob
-	matchSrc []string
-	exclude  []*Glob
-	caps     []Capture
-	shape    *regexp.Regexp // set by ParseTemplate: the rule's related-shaped paths
+	match          []*Glob
+	matchSrc       []string
+	exclude        []*Glob
+	caps           []Capture
+	shape          *shapePattern // set by ParseTemplate: the rule's related shape
+	excludeRelated bool          // set by ParseTemplate: whether the shape removes sources
 }
 
 // NewSelector compiles a rule's match and exclude globs. Every match glob must
@@ -63,19 +65,26 @@ type Bindings map[string]string
 
 // RelatedShaped reports whether p has the shape of the rule's related template:
 // {dir} and {**name} read as zero or more segments, every {name} as one or more
-// characters within a segment. Such a path is never a source of the rule
-// (04-grammar.md, "Related-shaped paths are not sources"). It is false until
-// ParseTemplate has attached a template to the selector.
+// characters within a segment, and a variable used more than once must have the
+// same text at every use. It is false until ParseTemplate has attached a
+// template to the selector.
 func (s *Selector) RelatedShaped(p string) bool {
-	return s.shape != nil && s.shape.MatchString(p+"/")
+	return s.shape != nil && s.shape.match(p)
 }
 
-// Bind applies exclude and the related shape, then every match glob, and
-// returns the variables path binds. ok is false when the path is excluded,
-// related-shaped or unmatched. A path that two match globs bind differently is
-// an error (rule 9).
+// SetAside reports whether the rule sets p aside as related-shaped: true only
+// when the rule keeps the default excludeRelated: true. Such a path is never a
+// source of the rule (04-grammar.md, "Related-shaped paths are not sources").
+func (s *Selector) SetAside(p string) bool {
+	return s.excludeRelated && s.RelatedShaped(p)
+}
+
+// Bind applies the related shape and exclude, then every match glob, and
+// returns the variables path binds. ok is false when the path is set aside,
+// excluded or unmatched. A path that two match globs bind differently is an
+// error (rule 9); a set-aside path never reaches that comparison.
 func (s *Selector) Bind(p string) (b Bindings, ok bool, err error) {
-	if s.RelatedShaped(p) {
+	if s.SetAside(p) {
 		return nil, false, nil
 	}
 	for _, e := range s.exclude {
@@ -86,16 +95,9 @@ func (s *Selector) Bind(p string) (b Bindings, ok bool, err error) {
 	var first Bindings
 	firstGlob := 0
 	for gi, g := range s.match {
-		vals, hit := g.Bind(p)
+		v, hit := bindGlob(g, p)
 		if !hit {
 			continue
-		}
-		v := Bindings{"dir": path.Dir(p)}
-		if v["dir"] == "." {
-			v["dir"] = ""
-		}
-		for i, c := range g.captures {
-			v[c.Name] = vals[i]
 		}
 		if first == nil {
 			first, firstGlob = v, gi
@@ -105,6 +107,21 @@ func (s *Selector) Bind(p string) (b Bindings, ok bool, err error) {
 		}
 	}
 	return first, first != nil, nil
+}
+
+func bindGlob(g *Glob, p string) (Bindings, bool) {
+	vals, hit := g.Bind(p)
+	if !hit {
+		return nil, false
+	}
+	v := Bindings{"dir": path.Dir(p)}
+	if v["dir"] == "." {
+		v["dir"] = ""
+	}
+	for i, c := range g.captures {
+		v[c.Name] = vals[i]
+	}
+	return v, true
 }
 
 // describe renders a path's captured values in capture order, for the rule 9
@@ -123,15 +140,32 @@ type Template struct {
 	vars []string
 }
 
-// ParseTemplate validates a related template against the rule's selector: the
-// template is a clean-looking relative path with no wildcard, uses only {dir}
-// and captured names, never two variables side by side, at most one variable
-// that can contain a slash, whole segments for {dir} and {**name}, and every
-// capture is used. A template spelled exactly like one of the match globs is
-// rejected: every source would be related-shaped, so the rule could never have
-// an instance. On success the template's shape is attached to the selector, so
-// related-shaped paths stop being sources.
+// Options are the rule fields that change how a template relates to match.
+type Options struct {
+	// ExcludeRelated is the rule's excludeRelated field: true (the default)
+	// sets aside every path with the template's shape.
+	ExcludeRelated bool
+}
+
+// ParseTemplate validates a related template with the default
+// excludeRelated: true. See ParseTemplateWith.
 func ParseTemplate(tpl string, s *Selector) (*Template, error) {
+	return ParseTemplateWith(tpl, s, Options{ExcludeRelated: true})
+}
+
+// v2Vars are the template variables v2 defined from the file name. In v3 every
+// variable but dir must be captured by match.
+var v2Vars = map[string]bool{"name": true, "base": true, "ext": true, "file": true}
+
+// ParseTemplateWith validates a related template against the rule's selector:
+// a clean-looking relative path with no wildcard, using only {dir} and captured
+// names, never two variables side by side, at most one variable that can contain
+// a slash, whole segments for {dir} and {**name}, and every capture used. It
+// then applies rule 3's coverage test to every match glob: with ExcludeRelated a
+// glob whose every path is related-shaped is rejected (it could never select a
+// source), and without it a glob whose every path resolves to itself is
+// rejected. On success the template's shape is attached to the selector.
+func ParseTemplateWith(tpl string, s *Selector, opt Options) (*Template, error) {
 	vars, err := templateVars(tpl)
 	if err != nil {
 		return nil, err
@@ -147,6 +181,9 @@ func ParseTemplate(tpl string, s *Selector) (*Template, error) {
 	slashy := 0
 	for _, v := range vars {
 		if v != "dir" && !names[v] {
+			if v2Vars[v] {
+				return nil, fmt.Errorf("related uses {%s} but match does not capture it; v3 variables come from match, for example src/**/{%s}.component.ts captures %s", v, v, v)
+			}
 			return nil, fmt.Errorf("related uses {%s} but match does not capture it", v)
 		}
 		if v == "dir" || v == multi {
@@ -164,37 +201,31 @@ func ParseTemplate(tpl string, s *Selector) (*Template, error) {
 			return nil, fmt.Errorf("capture {%s} is never used in related", c.Name)
 		}
 	}
-	for _, m := range s.matchSrc {
-		if m == tpl {
-			return nil, fmt.Errorf("related %q is the same as a match glob, so the rule would watch a file against itself and never have an instance; forbidding edits to a file is not expressible in v3.0", tpl)
-		}
-	}
 	t := &Template{src: tpl, vars: vars}
-	s.shape = shapeRegexp(tpl, multi)
-	return t, nil
-}
-
-// shapeRegexp compiles the related shape. It is matched against a path with a
-// "/" appended, so every segment, the last included, ends in a slash.
-func shapeRegexp(tpl, multi string) *regexp.Regexp {
-	var b strings.Builder
-	b.WriteString("^")
-	for _, sg := range strings.Split(tpl, "/") {
-		if sg == "{dir}" || (multi != "" && sg == "{"+multi+"}") {
-			b.WriteString("(?:[^/]+/)*")
+	shape := newShape(tpl, multi)
+	for gi, g := range s.match {
+		ws, complete := g.witnesses(tpl)
+		if !complete || len(ws) == 0 {
+			continue // too many to decide: never reject on a guess
+		}
+		allShaped, allSelf := true, true
+		for _, w := range ws {
+			allShaped = allShaped && shape.match(w)
+			b, ok := bindGlob(g, w)
+			rel, err := t.Resolve(b)
+			allSelf = allSelf && ok && err == nil && rel == w
+		}
+		if opt.ExcludeRelated && !allShaped || !opt.ExcludeRelated && !allSelf {
 			continue
 		}
-		last := 0
-		for _, m := range varRe.FindAllStringIndex(sg, -1) {
-			b.WriteString(regexp.QuoteMeta(sg[last:m[0]]))
-			b.WriteString("[^/]+")
-			last = m[1]
+		if opt.ExcludeRelated && !allSelf {
+			return nil, fmt.Errorf("match glob %q: every path it selects has the shape of related %q, so it can never select a source; to relate a file to a path of the same shape, set excludeRelated: false", s.matchSrc[gi], tpl)
 		}
-		b.WriteString(regexp.QuoteMeta(sg[last:]))
-		b.WriteString("/")
+		return nil, fmt.Errorf("match glob %q: every path it selects is its own related path %q; a file cannot be related to itself, and forbidding edits to a file is not expressible in v3.0", s.matchSrc[gi], tpl)
 	}
-	b.WriteString("$")
-	return regexp.MustCompile(b.String())
+	s.shape = shape
+	s.excludeRelated = opt.ExcludeRelated
+	return t, nil
 }
 
 // Vars returns the distinct variables the template uses, in order of first
@@ -219,4 +250,164 @@ func (t *Template) Resolve(b Bindings) (string, error) {
 		return "", fmt.Errorf("related %q resolves to an invalid path %q: %s", t.src, out, why)
 	}
 	return out, nil
+}
+
+// shapePattern is a related template read as a pattern. Each segment is either
+// a whole-segment variable that can contain / ({dir} or the {**name} capture),
+// matching zero or more segments, or a sequence of literal text and {name}
+// variables, each variable one or more characters. A variable used more than
+// once must match the same text every time.
+type shapePattern struct {
+	segs []shapeSeg
+}
+
+type shapeSeg struct {
+	multi string      // a whole-segment variable that can contain /
+	parts []shapePart // otherwise
+}
+
+type shapePart struct {
+	lit string
+	v   string // a variable name when non-empty
+}
+
+func newShape(tpl, multi string) *shapePattern {
+	sp := &shapePattern{}
+	for _, sg := range strings.Split(tpl, "/") {
+		if sg == "{dir}" || (multi != "" && sg == "{"+multi+"}") {
+			sp.segs = append(sp.segs, shapeSeg{multi: sg[1 : len(sg)-1]})
+			continue
+		}
+		var parts []shapePart
+		last := 0
+		for _, m := range varRe.FindAllStringSubmatchIndex(sg, -1) {
+			if m[0] > last {
+				parts = append(parts, shapePart{lit: sg[last:m[0]]})
+			}
+			parts = append(parts, shapePart{v: sg[m[2]:m[3]]})
+			last = m[1]
+		}
+		if last < len(sg) {
+			parts = append(parts, shapePart{lit: sg[last:]})
+		}
+		sp.segs = append(sp.segs, shapeSeg{parts: parts})
+	}
+	return sp
+}
+
+func (sp *shapePattern) match(p string) bool {
+	return sp.matchSegs(0, strings.Split(p, "/"), map[string]string{})
+}
+
+func (sp *shapePattern) matchSegs(i int, segs []string, b map[string]string) bool {
+	if i == len(sp.segs) {
+		return len(segs) == 0
+	}
+	ts := sp.segs[i]
+	if ts.multi != "" {
+		for k := 0; k <= len(segs); k++ {
+			v := strings.Join(segs[:k], "/")
+			old, bound := b[ts.multi]
+			if bound && old != v {
+				continue
+			}
+			b[ts.multi] = v
+			if sp.matchSegs(i+1, segs[k:], b) {
+				return true
+			}
+			if !bound {
+				delete(b, ts.multi)
+			}
+		}
+		return false
+	}
+	if len(segs) == 0 {
+		return false
+	}
+	return matchParts(ts.parts, segs[0], b, func() bool { return sp.matchSegs(i+1, segs[1:], b) })
+}
+
+func matchParts(parts []shapePart, s string, b map[string]string, rest func() bool) bool {
+	if len(parts) == 0 {
+		return s == "" && rest()
+	}
+	pt := parts[0]
+	if pt.v == "" {
+		return strings.HasPrefix(s, pt.lit) && matchParts(parts[1:], s[len(pt.lit):], b, rest)
+	}
+	if old, bound := b[pt.v]; bound {
+		return strings.HasPrefix(s, old) && matchParts(parts[1:], s[len(old):], b, rest)
+	}
+	for end := 1; end <= len(s); end++ {
+		if end < len(s) && !utf8.RuneStart(s[end]) {
+			continue
+		}
+		b[pt.v] = s[:end]
+		if matchParts(parts[1:], s[end:], b, rest) {
+			return true
+		}
+	}
+	delete(b, pt.v)
+	return false
+}
+
+// witnesses returns clean paths the glob matches, built so that if the related
+// shape accepts all of them it accepts every path the glob matches: each
+// wildcard and capture is filled with its own code point that appears nowhere
+// in tpl, `*` is tried empty and non-empty, `**` and {**name} with zero, one
+// and two segments, and every alternative is tried. complete is false when
+// there would be more than a fixed number, in which case the caller decides
+// nothing.
+func (g *Glob) witnesses(tpl string) (out []string, complete bool) {
+	const limit = 4096
+	next := rune(0xE000) // private use area
+	fresh := func() string {
+		for strings.ContainsRune(tpl, next) {
+			next++
+		}
+		r := string(next)
+		next++
+		return r
+	}
+	type opts []string
+	var choices []opts
+	for _, t := range g.toks {
+		switch t.k {
+		case tLit:
+			choices = append(choices, opts{t.s})
+		case tStar:
+			choices = append(choices, opts{"", fresh()})
+		case tQ, tCap:
+			choices = append(choices, opts{fresh()})
+		case tAlt:
+			choices = append(choices, opts(t.alts))
+		case tSegs, tMCap:
+			choices = append(choices, opts{"", fresh() + "/", fresh() + "/" + fresh() + "/"})
+		case tSegsTail, tMCapTail:
+			choices = append(choices, opts{fresh(), fresh() + "/" + fresh()})
+		}
+	}
+	total := 1
+	for _, c := range choices {
+		total *= len(c)
+		if total > limit {
+			return nil, false
+		}
+	}
+	var build func(i int, acc string)
+	build = func(i int, acc string) {
+		if i == len(choices) {
+			if WhyNotClean(acc) == "" {
+				if _, ok := g.Bind(acc); ok {
+					out = append(out, acc)
+				}
+			}
+			return
+		}
+		for _, o := range choices[i] {
+			build(i+1, acc+o)
+		}
+	}
+	build(0, "")
+	return out, true
 }

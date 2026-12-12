@@ -1,9 +1,10 @@
 # v3 design notes
 
-Status: design only; nothing is implemented. This file is the condensed record
-behind the specs. The long form (decision log D1 to D80, nine independent reviews
-recorded verbatim, 17 measurement scripts, a 172-scenario simulator) is in the git
-history of PR #50 (`design/v3-config`, last full commit `3918223`).
+Status: final design; only the matcher is prototyped (`internal/globv3`). This
+file is the condensed record behind the specs. The long form (decision log D1 to
+D80, the first nine independent reviews recorded verbatim, 17 measurement
+scripts, a 172-scenario simulator) is in the git history of PR #50
+(`design/v3-config`, last full commit `3918223`).
 
 ## Measured v2 behavior (OS)
 
@@ -60,11 +61,12 @@ Observed on the shipped binary. The specs cite these ids.
   reads `git diff --name-status -z -M` (lossless); `T` counts as `modified`.
 - **Results carry a stable `reason`** beside the authored message; the preview
   prints a count per rule, zeros included, and `--fail-on-empty` applies to it.
-- **Resolve-time rules 9 and 11 run before `changeType` and `skipIf`** (D55), and
-  rule 11 (resolved path must be clean) stops the whole run.
+- **Resolve-time rules 9 to 11 run before `changeType` and `skipIf`** (D55), and
+  each stops the whole run.
 - **Rule 7 is general** (D62, D68): enumerate the four reachable (state, touched)
-  pairs, reject a rule that can never pass or never fail. Layer 1 conformance is
-  70 cells (90 less 20).
+  pairs, reject a rule that can never pass or never fail. Layer 1 conformance was
+  70 cells (90 less 20); after round 2 it covers every accepted combination, 95
+  git-mode cells.
 - **Plain-path modes follow three facts** (D60, D67): the list is the whole change
   set, all `modified`; nothing is `removed`; a listed source not on disk is dropped.
 - **One clean-path predicate** (D69, D72): blank = White_Space or Cc (Cf is not
@@ -72,7 +74,9 @@ Observed on the shipped binary. The specs cite these ids.
   glob silently never matches, a stated limit); applied to globs, `related`, input paths and resolved paths. Input
   cleaning is a stated compatibility break (D64); a bad changed path aborts the
   run only where a rule would match it or a related path resolves to it (D74,
-  narrowed by review 10), except removed paths and rename sources (D77).
+  narrowed by review 10), except removed paths and rename sources (D77), and
+  except a supplied path that is not clean and not on disk, which round 2 made a
+  typo error whether or not a rule matches.
 - **Input format is declared** (review 10, replacing D71 and D76): `--name-status`
   says a stream is status lines; without it every line is a path and a TAB line is
   an error. No sniffing, no status-token list. The report records `inputMode`.
@@ -97,8 +101,8 @@ Decisions closed after review 10 (maintainer, 2026-11-19): drop the Cf and
 Unicode-15.0-pin rule (blank is White_Space or Cc); keep list-valued `expect`;
 keep rule 7 as pair enumeration; presets are lenient with `api` as two focused
 rules; the release is a hard cutover with a loud unsupported-version error and
-release notes, no compatibility window. The report JSON field names are
-**provisional** until the maintainer has reviewed the examples in `03` §8.
+release notes, no compatibility window. (The report field names were then
+provisional; they were frozen after the round-2 reviews, below.)
 
 Recurring failure mode: "exactly N" or "complete" claims, and fixes that opened
 new gaps. The last fixes (D76 to D80) were not independently re-reviewed or
@@ -124,7 +128,8 @@ simulator built over `internal/globv3`. Not independently re-reviewed.
 - **Brackets.** `related` may contain `[` and `]`; globs still reject them, with
   a message that gives the `?` and `**` ways to reach a bracketed directory.
   A `related` identical to a `match` glob is rejected with a message naming the
-  forbid-edits limit.
+  forbid-edits limit (round 2 widened this to every glob that can only select
+  related-shaped paths).
 
 Decisions from a second independent review of `cd160e7` (2026-12-11, external;
 every claim re-verified against the specs and the prototype before being taken).
@@ -147,15 +152,71 @@ every claim re-verified against the specs and the prototype before being taken).
   an error and never an instance (two passages disagreed); two prototype tests
   that asserted nothing now assert.
 
-Raised by that review and **not** taken, left for the maintainer: the `api`
-preset matches fewer files than v2's (`handler.go` and `httphandler.go` matched
-`*handler.go`, and do not match `{name}_handler.go`), and `explain` loses
-`--fail-on-empty` without the cutover inventory listing it.
+Raised by that review and left for the maintainer then: the `api` preset
+matching fewer files than v2's, and `explain` losing `--fail-on-empty` without
+the cutover inventory listing it. Both were resolved in round 2 (below): the
+preset keeps v2's coverage, and the removal is inventoried.
+
+## Round 2: three independent reviews of `b04d37a` (2026-12-11)
+
+Three reviewers worked from the same brief, each predicting before testing,
+labelling evidence as executed, derived or unverified, and reading this file
+last. None found a P0. Two rated the related-shape set-aside and the `api`
+preset P1; one rated the Figma recipe port and Windows absolute paths P1. Every
+claim taken was re-verified against the prototype or the v2 binary. Decisions
+(maintainer, 2026-12-11), which make the design final:
+
+- **Related shape: precise and loud.** Repeated template variables must agree
+  (`src/{n}-{n}.ts` no longer sets aside `src/a-b.ts`). Rule 3 rejects a match
+  glob every path of which is related-shaped, which catches the reverse rule
+  (`**/{n}_test.go` to `{dir}/{n}.go`) and every spelling of a self-reference, not
+  only the identical one. New field `excludeRelated: false` for reverse rules,
+  with rule 10 revived for that case only. Every report lists set-aside paths
+  (`setAside`), because a production file can have the related shape
+  (`ABTest.kt` under `{name}Test.kt`).
+- **`api` preset: four rules**, keeping every file v2's `*handler.go` and
+  `*service.go` matched (`handler.go`, `userhandler.go`), so the cutover narrows
+  nothing. The compatibility table in `06` now compares source sets first.
+- **`skipIf: absent`**, allowed only with `expect: none`, so a flag can mean "the
+  file is there now" after a deletion without letting any assertion be
+  silenced. The frontend recipe and `angular-storybook` port use it.
+- **Report field names frozen**, with contracts for every output surface in `03`
+  §8, one example scenario, `ok` defined as exit 0, `summary.empty` always
+  present, `message` only on `fail` and `info`, `explain` as an envelope whose
+  results are the `check` results plus `why` and `trace`, and the complete v2-to-v3 key
+  table in `06`.
+- **Supplied paths**: on a Windows build a drive or UNC path is absolute; a path
+  that is not clean and not on disk is a typo error with the likely spelling
+  (closing the silent fall-through of `src\a.go` off Windows and padded lines,
+  which v2 accepted); a leading `"` is always rejected; duplicates are compared
+  after repair; `R100 x x` is rejected; `\` is repaired before `./` is stripped.
+  Presence and `exists` use `lstat`.
+- **Exit codes**: a non-clean matched source is exit 3 from git and 2 when
+  supplied; rules 9 to 11 are 2.
+- **Reasons** are chosen among the failed assertions (`untouched` on a listed
+  missing path reports `touched`, not `missing`).
+- **Matcher**: repeated alternatives and `{**x}` before `**` are rejected; the
+  production matcher must not enumerate parses; the reference is an oracle only
+  on bounded inputs. Template parsing no longer panics on invalid UTF-8.
+- **Conformance**: hand-written expectations checked in before implementation;
+  gates in build order (matcher, loader, grouping); the full truth table (36
+  combinations, 19 accepted, 95 git cells, 76 plain cells); fixed layer 2 rows;
+  the CI test reads the recipe from `02` itself; channel smoke tests moved to
+  the release checklist; a mutation check.
+- **Stated limits added**: following a renamed source, deletion-triggered rules,
+  production files with the related shape, the base ref being the caller's
+  choice, sparse checkouts and the presence check.
+
+One review's rule 7 finding (that `skipIf: missing` with `[untouched, absent]`
+was a missing plain-mode vacuity) was wrong: `untouched` is false on `removed`,
+so the combination is rejected outright, as the other two reviews' tables show.
 
 ## Open items
 
-1. OS7 and OS16 are fixed in v2 (PRs #51 and #52). OS11 (`api` preset) and OS12 (`PASS` above a failure count) remain in v2 and are resolved by the cutover.
-2. The `api` preset uses focused tests per source (`06`).
-3. A glob-valued `related` is deferred (D47).
-4. `docs/site/getting-started.md` teaches v2 and needs a v3 rewrite at cutover.
-5. A JSON Schema ships once the grammar freezes (D20).
+1. OS7 and OS16 are fixed in v2 (PRs #51 and #52). OS11 (`api` preset) and OS12
+   (`PASS` above a failure count) remain in v2 and are resolved by the cutover.
+2. A glob-valued `related` is deferred (D47).
+3. `docs/site/getting-started.md` teaches v2 and needs a v3 rewrite at cutover.
+4. A JSON Schema ships with the loader, CI-checked against it (D20).
+5. Before release, the set-aside measurement in `07` is run once; if production
+   files are commonly set aside, the shape is revisited then.

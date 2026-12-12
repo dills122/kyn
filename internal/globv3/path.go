@@ -9,19 +9,22 @@ import (
 
 var driveRe = regexp.MustCompile(`^[A-Za-z]:`)
 
-// WhyNotStructural returns why p cannot be a repository-relative path at all,
-// or "" when it can. These are the forms git never prints for a tracked file:
-// an empty path, an absolute path, and an empty, "." or ".." segment. Paths the
-// user supplies are checked with it before any matching (02-semantics.md §6),
-// because such a path matches no glob and would otherwise vanish silently.
-// Unusual but real names (an edge blank, a backslash, a drive-like first
-// segment) are not structural; WhyNotClean covers those where a rule matches.
-func WhyNotStructural(p string) string {
+// WhyNotStructural returns why p cannot name a file under --cwd at all, or ""
+// when it can: an empty path, an absolute path (on a Windows build also a drive
+// prefix, including drive-relative C:x; a UNC path starts with / once
+// repaired), and an empty, "." or ".." segment. Paths the user supplies are
+// checked with it before any matching (02-semantics.md §6), because such a path
+// matches no glob and would otherwise vanish silently. Off Windows an unusual
+// but real name (an edge blank, a backslash, a first segment like Q:) is not
+// structural.
+func WhyNotStructural(p string, windows bool) string {
 	switch {
 	case p == "":
 		return "it is empty"
 	case strings.HasPrefix(p, "/"):
 		return "it is absolute; paths are relative to --cwd"
+	case windows && driveRe.MatchString(p):
+		return "it starts with a drive; paths are relative to --cwd"
 	}
 	for _, sg := range strings.Split(p, "/") {
 		switch {
@@ -32,6 +35,17 @@ func WhyNotStructural(p string) string {
 		}
 	}
 	return ""
+}
+
+// LikelySpelling returns the spelling a user most likely meant for a supplied
+// path that is not clean and not on disk (02-semantics.md §6, step 6): every
+// backslash becomes a slash and blanks at segment edges are trimmed.
+func LikelySpelling(p string) string {
+	segs := strings.Split(strings.ReplaceAll(p, `\`, "/"), "/")
+	for i, sg := range segs {
+		segs[i] = strings.TrimFunc(sg, isBlank)
+	}
+	return strings.Join(segs, "/")
 }
 
 // RepairSupplied applies the only two repairs made to a path the user supplies:

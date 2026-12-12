@@ -1,6 +1,6 @@
 # Semantics
 
-Status: proposed. Current state only; history is in
+Status: final. Current state only; history is in
 [`notes.md`](notes.md). Claims about today's behavior cite an observation (OS1,
 OS2, ...) listed there.
 
@@ -41,22 +41,25 @@ either way (OS3). Renaming the test away does the same (OS8).
 The `removed` state costs nothing to compute. `git diff --name-status -M`,
 which Kyn already runs, prints `D path` and `R100 old new`; today the `D` line
 and the `old` half of a rename are parsed and discarded
-(`internal/changes/git.go:63-64` and `:48-53`). Retaining them is the whole
-change.
+(`internal/changes/git.go:45-46` and `:47-58` at `032eb93`). Retaining them is
+the whole change.
 
 Removed paths do **not** join the change set. If they did, `expect: touched`
 would pass for a file the change deleted.
 
 ## 3. `skipIf` over the three states
 
-A removal never causes a skip: each value skips on exactly the state of the same
-name, and `removed` falls through to the rule in both cases.
+A removal never skips a rule that asserts anything: `missing` and `exists` each
+skip on exactly the state of the same name, and `removed` falls through to the
+rule. `absent` skips on `missing` and `removed` and is allowed only with
+`expect: none`, which cannot fail, so skipping it silences nothing.
 
 | `skipIf` | `exists` | `removed` | `missing` |
 | --- | --- | --- | --- |
 | *(omitted)* | applies | applies | applies |
 | `missing` | applies | applies | skipped |
 | `exists` | skipped | applies | applies |
+| `absent` (`expect: none` only) | applies | skipped | skipped |
 
 For `expect: touched`:
 
@@ -81,8 +84,11 @@ but not on disk is `missing` and touched (§4), so `skipIf: missing` skips it ev
 though it is touched.
 
 v2's `if.kinMissing` fires on a file deleted in this change, because it tests
-only whether the file is on disk. `skipIf: exists` does the same, so that
-behavior is preserved.
+only whether the file is on disk. `skipIf: exists` does the same, so on a clean
+checkout that behavior is preserved. (A deleted file restored to the tree is
+`removed` in v3 and on disk for v2, so the two differ there.) v2's
+`if.kinExists` on an emit-only rule is `skipIf: absent`: the flag is raised only
+while the file is there.
 
 ## 4. `expect` over state and membership
 
@@ -128,36 +134,50 @@ exists only where removal information does not.
 | `pass` | the rule applied and every expectation was true |
 | `info` | the rule applied and `expect` is `none` |
 
-A `skipped` or `fail` result carries a stable **reason code** next to the
-message, so a custom `message` (which says what the rule is for) never hides what
-actually went wrong. A preset message such as "Component changed but its story
-did not" is the wrong advice when the story was deleted; the reason says so.
+A `skipped` or `fail` result carries a stable **reason code**, so a custom
+`message` (which says what the rule is for) never hides what actually went
+wrong. A preset message such as "Component changed but its story did not" is the
+wrong advice when the story was deleted; the reason says so.
 
 | Status | `reason` | Text shown |
 | --- | --- | --- |
 | `skipped` | `related_missing` | `related is missing` |
 | `skipped` | `related_exists` | `related exists` |
+| `skipped` | `related_absent` | `related is absent` (`skipIf: absent`; the state, `missing` or `removed`, is in `relatedState`) |
 | `skipped` | `change_type` | `no source has a listed changeType` |
-| `fail` | `removed`, `missing`, `not_touched`, `touched`, `exists` | the last column of the table below |
+| `fail` | `removed`, `missing`, `not_touched`, `touched`, `exists` | the table below |
 
-`changeType` is applied before `skipIf`, so an instance both exclude reports `change_type`. `pass` and `info` carry no reason. The text report prints the authored (or
-generated) message, then the reason text; JSON has both fields.
+`changeType` is applied before `skipIf`, so an instance both exclude reports
+`change_type`. `pass` and `info` carry no reason.
+
+`message` is present on `fail` (the authored message, else the generated one of
+§9) and on `info` when the rule has one. It is absent on `pass` and `skipped`:
+there is nothing wrong to describe, and no generated text for either. The text
+report prints `Reason:` then `Message:`
+([`03-instances-and-reports.md`](03-instances-and-reports.md) §8); JSON has both
+fields.
 
 `flags` are added whenever the rule applies, pass or fail, and never when it is
 skipped. This matches v2 (`internal/rules/evaluator.go:47`) and is why
-`skipIf: exists` exists: "flag only when the file is absent" cannot be written
-as an assertion.
+`skipIf: exists` and `skipIf: absent` exist for informational rules: "flag only
+when the file is absent" and "flag only when it is there" cannot be written as
+assertions.
 
-When a failure has several causes, the message names the most fundamental, in
-this order:
+**Reason selection.** The reason describes a **failed assertion**, never merely a
+true fact about the path. Each failed `expect` value gives one cause:
 
-| Cause | Message |
-| --- | --- |
-| the path was removed by this change | `removed by this change` |
-| the path is not there and was never there | `does not exist` |
-| the path is there but is not in the change | `not touched` |
-| the path is in the change but must not be | `was touched` |
-| the path exists but `expect: absent` | `exists but must not` |
+| Failed `expect` | Cause given | `reason` | Text |
+| --- | --- | --- | --- |
+| `touched` | `removed` if the path is removed, else `missing` if it is missing, else not in the change | `removed` / `missing` / `not_touched` | `removed by this change` / `does not exist` / `not touched` |
+| `exists` | `removed` if removed, else `missing` | `removed` / `missing` | as above |
+| `untouched` | `removed` if removed, else in the change | `removed` / `touched` | `removed by this change` / `was touched` |
+| `absent` | the path exists | `exists` | `exists but must not` |
+
+When several values fail, the result reports the cause that comes first in this
+order: `removed`, `missing`, `not_touched`, `touched`, `exists`. So `untouched`
+on a listed path that is not on disk (plain input) reports `touched`, because
+`untouched` is the only assertion and it failed for that reason; and
+`[exists, touched]` on a missing path reports `missing`.
 
 ## 6. Input modes
 
@@ -179,8 +199,8 @@ is false for `paths` ([`03-instances-and-reports.md`](03-instances-and-reports.m
 
 **Enforcement in CI uses git mode where git and Kyn run together, and otherwise
 feeds the status form**, because plain paths lose deletion protection (below).
-There is one recipe for the piped form, and every document uses it verbatim,
-flag included:
+There is one recipe for the piped form. Every other document either quotes this
+block byte for byte or links here; a docs check compares the copies:
 
 ```bash
 set -eo pipefail
@@ -194,8 +214,12 @@ which is a successful run with nothing to check. The stream form also has one
 limit git mode does not: git still quotes a name containing `"`, a tab or a
 newline in `--name-status` output, and Kyn rejects a quoted line rather than
 guess (below), so a repository with such names needs git mode (`-z`). The
-container example says so where it appears. `--files` is the quick way to try a
-rule locally. The help text and every example in the docs follow this.
+container example says so where it appears. The three-dot range needs the base
+ref and enough history for a merge base: a depth-1 clone (the
+`actions/checkout` default) makes `git diff` exit 128, which `pipefail` turns
+into a failed step, so CI fetches with `fetch-depth: 0` or fetches the base
+explicitly. `--files` is the quick way to try a rule locally. The help text and
+every example in the docs follow this.
 
 ### Git mode and the working tree
 
@@ -217,6 +241,10 @@ two checks enforce it.
    modifies, or renames to that is not in the working tree is an error naming
    the path (exit 3 for git mode, 2 for `--name-status` input): `src/a.go is
    added in base...head but is not in the working tree; check out head`.
+   "In the working tree" means a directory entry exists (`lstat`), so a tracked
+   symlink counts even when its target does not. When **no** listed path exists
+   under `--cwd`, the message says to check `--cwd` instead, since the stream was
+   most likely produced from another directory.
 
 The second check alone is not enough, and the first exists because of a measured
 case. Three commits: the oldest has a handler, the base adds its test, the head
@@ -235,15 +263,20 @@ What the two checks do not cover, stated rather than implied:
   available.
 - **A matching commit is not a pristine tree.** Uncommitted edits, untracked and
   generated files, and a sparse checkout all change what `exists` sees, and the
-  diff is commit to commit, so uncommitted work is not in the change set.
+  diff is commit to commit, so uncommitted work is not in the change set. A
+  sparse checkout also fails the presence check for a changed path outside the
+  cone but inside `--cwd`.
+- **The base is the caller's choice.** Identity is checked for `--head` only; a
+  wrong `--base` (or one equal to `HEAD`) gives a wrong or empty diff.
 
 `removed` needs neither check because the change record, not the tree, decides it
 (§2). Plain input has no change record to compare against; see below.
 
 `exists` is a working-tree fact in every sense: an untracked, ignored or
 generated file counts (a `gen/*.pb.go` that CI builds first), and a sparse
-checkout hides files. A related path whose symlink components resolve outside
-`--cwd` is a runtime error, as in v2.
+checkout hides files. Like presence, `exists` is an `lstat` fact, so a dangling
+symlink is `exists` (v2 followed links). A related path whose symlink components
+resolve outside `--cwd` is a runtime error, as in v2.
 
 ### `--name-status` format
 
@@ -269,72 +302,79 @@ is an ordinary name. If someone pipes `git status --short` into it, the lines ar
 read as names, are not on disk, and the sources are dropped (fact 3 below); the
 report's `inputMode: "paths"` and `--fail-on-empty` are the guards.
 
-Empty and whitespace-only lines are ignored, and a trailing CR is removed, so
-CRLF input works. A path that a rule matches as a source, a resolved related path
-(rule 11), and every path read from `--files` or `--files-from` that is in git's
-quoted form (a leading `"`) must be a **clean path**: the one predicate defined in
-[`04-grammar.md`](04-grammar.md) under Matching, and the run fails naming the
-path otherwise. A changed path that no rule matches is never evaluated, so it is
-not checked: a repository that tracks `Q: and A.md` or `a\b.txt` (legal on Linux
-and macOS) fails only runs where a rule would match that file
-([`06-cutover.md`](06-cutover.md)). A path that is only **removed** (a `D` path, a
-rename source) is a state key and is never matched, so it is exempt: the change
-that fixes a bad file name must be able to pass.
+### Supplied paths
 
-**Paths the user supplies get two repairs and no others.** For `--files`,
-`--files-from` and `--stdin`, in both the plain and the `--name-status` form,
-before any other check:
+Paths from `--files`, `--files-from` and `--stdin`, in both the plain and the
+`--name-status` form, go through these steps **in this order**, in `check`,
+`explain` and the preview alike, before any matching. Every error stops the run
+with exit 2, names the line and, where there is one, gives the spelling that
+would work.
 
-1. a leading `./` is removed, repeatedly (`./src/a.go` and `././src/a.go` are
-   `src/a.go`), because `find .`, shell completion and editors print it;
-2. on a Windows build, `\` becomes `/`, because there `\` is only ever a
-   separator and a user types `src\a.go`. On other systems `\` is a legal
-   character in a file name and is left alone, so the clean-path check sees it.
+1. **Lines.** Empty and whitespace-only lines are ignored (before any other
+   test, so a line of spaces and a TAB is ignored too), and a trailing CR is
+   removed, so CRLF input works. In `--files`, which is comma-separated, an item
+   that begins or ends with a blank is an error showing the trimmed spelling
+   (`--files "a.go, b.go"`); a real name with an edge blank goes through
+   `--files-from`. A path containing a comma cannot be passed with `--files`.
+2. **Format.** Without `--name-status`, a TAB is an error saying to pass
+   `--name-status`; with it, the line must be a status line (below). A path
+   (or a path field) that begins with `"` is git's quoted form and is an error
+   saying to use git mode or `git -c core.quotePath=false`; no supplied path is
+   unquoted.
+3. **Repair**, the only two, in this order: on a Windows build every `\` becomes
+   `/`, because there `\` is only ever a separator and a user types `src\a.go`;
+   then a leading `./` is removed, repeatedly (`./src/a.go`, `././src/a.go`,
+   and on Windows `.\src\a.go` are `src/a.go`), because `find .`, shell
+   completion and editors print it. Both are what v2 did, and neither can make
+   two different files look like one. Off Windows, `\` is a legal file-name
+   character and is left alone.
+4. **Structure**, for every path including `D` paths and rename sources, since
+   git prints none of these forms for any path:
 
-Both are what v2 did, and both are unambiguous: neither can make two different
-files look like one. Nothing else is repaired. Git mode gets no repair at all:
-git prints exact repository paths, and a path Kyn rewrote would be a path it may
-match differently than git does. Reports and `changedFiles` show the repaired
-path.
+   | Supplied path | Error |
+   | --- | --- |
+   | empty, or absolute: a leading `/` (which covers a repaired UNC path), and on a Windows build a drive prefix, including drive-relative `C:x` | paths are relative to `--cwd`; the message shows the relative spelling when the path is under `--cwd` |
+   | a `.` or `..` segment after repair (`src/../a.go`, `../outside.ts`) | not resolved for the user; the message shows the cleaned path when it stays inside `--cwd` |
+   | an empty segment or a trailing `/` (`src//a.go`, `src/`) | names a file, with single slashes |
 
-**Then every supplied path is checked for the forms git never prints, before
-anything else happens to it**: before matching, before the on-disk test that
-drops an absent plain-path source, in `check`, `explain` and the preview alike.
-These stop the run with exit 2, naming the line and, where there is one, the
-spelling that would work:
+   Off Windows, a first segment like `Q:` is a legal name and is not structural.
+5. **Consistency.** A path may appear on several lines only if the lines are
+   identical after repair; otherwise (`D x` and `A x`, a rename destination also
+   listed alone, `./x` and `x` with different statuses) the run fails naming the
+   path, because no order of precedence is right. A rename whose old and new
+   paths are the same after repair (`R100 x x`, `R100 ./x x`) is an error: it
+   would make one path both removed and touched. Git never emits either.
+6. **Typos.** A path that is added, modified, renamed to, or listed plain, that
+   is **not clean** ([`04-grammar.md`](04-grammar.md), Matching) **and is not on
+   disk**, is an error with the likely spelling: `/` for `\` off Windows, the
+   trimmed form for an edge blank. It cannot name a real file there, and it would
+   match nothing in silence. A non-clean path that **is** on disk is a real file
+   (a tracked `Q: and A.md`, `a\b.txt`, a name ending in a space) and passes this
+   step; it is checked only where a rule matches it. Removed paths are exempt.
+7. **Presence** (`--name-status` only): the presence check above.
+8. **Plain sources not on disk** are dropped (fact 3 below).
 
-| Supplied path | Error |
-| --- | --- |
-| empty, or absolute (`/repo/src/a.go`) | paths are relative to `--cwd`; the message shows the relative spelling when the path is under `--cwd` |
-| a `.` or `..` segment after repair (`src/../a.go`, `../outside.ts`) | not resolved for the user; the message shows the cleaned path when it stays inside `--cwd` |
-| an empty segment or a trailing `/` (`src//a.go`, `src/`) | names a file, with single slashes |
-| in `--files` only: an item that begins or ends with a blank (`--files "a.go, b.go"`) | the trimmed spelling; a real name with an edge blank goes through `--files-from` |
+A path that passes these steps and that a rule's `match` selects as a source must
+then be a **clean path**, or the run stops naming it. A path that no rule matches
+is never evaluated, so an on-disk unusual name fails only runs where a rule would
+match that file ([`06-cutover.md`](06-cutover.md)). A path that is only
+**removed** (a `D` path, a rename source) is a state key and is never matched, so
+it is exempt: the change that renames a bad file name away must be able to pass.
 
-The order matters. A path in one of these forms matches no glob, so a check that
-ran only on matched sources (the clean-path check below) would never see it: the
-run would report nothing wrong and enforce nothing. v2 cleaned these silently;
-v3 names them. This applies to every supplied line, removals and rename sources
-included, since git prints none of these forms for any path.
+Git mode gets none of steps 1 to 6: git prints exact repository paths with `-z`,
+and a path Kyn rewrote would be a path it may match differently than git does.
+Reports and `changedFiles` show the repaired path.
 
-It is deliberately narrower than the clean-path predicate. A name git *can*
-print, however unusual (an edge blank, a backslash off Windows, a first segment
-like `Q:`, a control character), is not an error here: a repository that tracks
-such a file must not fail every run that merely lists it. Those are checked only
-where a rule matches them, as follows.
-
-A path may appear on several lines only
-if the lines are identical; otherwise (`D x` and `A x`, or a rename destination
-that is also listed alone) the run fails naming the path, because no order of
-precedence is right. Git never emits such a diff.
-
-Errors in input the user supplied (`--files`, `--files-from`, `--stdin`) exit 2.
-Errors in what git printed (a bad path, a path missing from the tree) exit 3.
+**Exit codes.** Errors in input the user supplied are exit 2. Errors in what git
+printed are exit 3: a path missing from the tree, and a matched source that is
+not clean. A resolved related path that is not clean is rule 11, exit 2, in every
+mode, since it follows from the policy rather than from the input.
 
 The `git ls-files` recipe ([`04-grammar.md`](04-grammar.md)) feeds plain paths.
 Plain paths cannot carry a tab or newline, and `git -c core.quotePath=false`
 fixes non-ASCII names but still quotes a name containing `"` or `\`; those lines
-are rejected, not skipped. Git mode does not have these limits (`-z`). v2 reads
-quoted output, which is OS16; v2 now reads `-z` too, and the cutover keeps it
+are rejected by step 2, not skipped. Git mode does not have these limits (`-z`).
+v2 reads `-z` in git mode since PR #52 (OS16), and v3 keeps it
 ([`06-cutover.md`](06-cutover.md)).
 
 ### What plain-path modes lose
@@ -356,12 +396,13 @@ line, and a difference that does not follow from them is a bug in this section.
 | 1 | A related file deleted by the change and **not listed** | state `removed`: `skipIf: missing` applies, `expect: untouched` fails | state `missing`: `skipIf: missing` **skips**, `expect: untouched` **passes** |
 | 2 | A related file deleted by the change and **listed** (what `git diff --name-only` prints) | `removed`, not touched: `expect: touched` **fails**, `untouched` fails | `missing` and **touched**: `expect: touched` **passes**, `untouched` fails "was touched"; `skipIf: missing` skips |
 | 3 | Source statuses | `added`, `modified`, `renamed` | all `modified`, so `changeType: [added]` never matches |
-| 4 | A listed **source** that is not on disk | `D`, or the old name of a rename: no instance. `A`, `M` or a rename destination that is absent is an error (above) | dropped, whatever it was, because a deleted source and a typo look the same; **no instance, so no resolve-time check, runs for it** (the same config can be fine in plain mode and stop a git-mode run under rule 9 or 11) |
+| 4 | A listed **source** that is not on disk | `D`, or the old name of a rename: no instance. `A`, `M` or a rename destination that is absent is an error (above) | dropped, whatever it was, because a deleted source and a typo look the same; **no instance, so no resolve-time check, runs for it** (the same config can be fine in plain mode and stop a git-mode run under rules 9 to 11) |
 
 Row 2 reopens the delete-to-silence hole for a policy run on `--name-only`
 output: deleting the test makes `expect: touched` pass. Feed the `--name-status`
-form to close it. `skipIf: exists` and `expect: absent` behave
-the same in both. The tutorial must say so where `--files` is introduced.
+form to close it. On a clean checkout `skipIf: exists` and `expect: absent`
+behave the same in both; a deleted file restored to the tree is `removed` in git
+mode and `exists` in a plain list. The tutorial must say so where `--files` is introduced.
 Inferring deletion from "listed but not on disk" for a related path was
 considered and rejected: it would turn typos into deletions. Fact 3 applies to
 sources only, and the recipe in [`04-grammar.md`](04-grammar.md) relies on it.
@@ -376,7 +417,7 @@ if **any** of its sources was added. Instances it excludes are reported as
 `changeType` is meaningful in the first two input modes. In plain-path modes
 every source is `modified` (§6, row 3). It filters instances after the resolve-time
 checks have run, so a rule whose `changeType` excludes an instance still reports a
-broken `related` ([`04-grammar.md`](04-grammar.md), rules 9 and 11).
+broken `related` ([`04-grammar.md`](04-grammar.md), rules 9 to 11).
 
 Deleted source files never create instances: a removed source has no
 working-tree path to match or resolve from. "Delete the handler, delete its
@@ -420,3 +461,6 @@ root into review comments. The exact strings, by `reason`:
 
 An authored `message` replaces this text in the `message` field; the `reason` code
 and the reason text stay beside it.
+
+There is no generated message for `pass`, `skipped` or `info`; those results
+carry `message` only as §5 says.
