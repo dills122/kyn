@@ -1,14 +1,14 @@
-// Package globv3 is the reference matcher for the v3 configuration specified
+// Package glob is the v3 matcher specified in docs/design/v3/04-grammar.md
 // in docs/design/v3/04-grammar.md: its own glob dialect, captures,
 // longest-first binding, related templates and their shape, and the clean-path
 // predicate. It is not wired into the CLI and does not replace internal/matcher.
 //
-// Binding is defined by enumerating every way a glob can match a path, so this
-// package is the definition, not a production matcher: it is exponential on
+// Binding is defined by enumerating every way a glob can match a path. Bind computes that binding without enumerating parses; reference_test.go
+// keeps the enumerating definition as a bounded oracle. That definition is exponential on
 // adversarial globs, and 07-conformance.md uses it as an oracle only on bounded
 // inputs against a production matcher built with a different algorithm. It is
 // total only because Compile rejects a capture between two ** segments.
-package globv3
+package glob
 
 import (
 	"fmt"

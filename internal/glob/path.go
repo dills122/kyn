@@ -1,4 +1,4 @@
-package globv3
+package glob
 
 import (
 	"fmt"

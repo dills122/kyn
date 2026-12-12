@@ -18,7 +18,7 @@ test:
   ([`06-cutover.md`](06-cutover.md), order of work, step 2). The implementation
   is made to match them; they are never recorded from its output, and a test's
   update flag may only be used after a reviewed change to a contract.
-- **The enumerating reference matcher** (`internal/globv3` today) is the
+- **The enumerating reference matcher** (the enumerating reference in `internal/glob/reference_test.go`) is the
   definition of binding. It is an oracle for the production matcher only
   because the production matcher must use a different algorithm (one that does
   not enumerate every parse; [`06-cutover.md`](06-cutover.md)). Comparing the

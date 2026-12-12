@@ -1,7 +1,7 @@
 # v3 configuration design
 
 Final design for the v3, rule-centric configuration format. Only the matcher is
-prototyped (`internal/globv3`); nothing here changes shipped behavior.
+prototyped (`internal/glob`); nothing here changes shipped behavior.
 
 ```yaml
 version: 3
