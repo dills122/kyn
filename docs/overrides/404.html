@@ -1,0 +1,17 @@
+{% extends "main.html" %}
+
+{% block content %}
+<div class="kyn-404">
+  <p class="kyn-404__code">404 · not found</p>
+  <h1>This page is missing its kin.</h1>
+  <p class="kyn-404__lede">
+    The link may be old or mistyped. Search the docs from the header, or start
+    from one of these.
+  </p>
+  <div class="kyn-404__actions">
+    <a class="md-button md-button--primary" href="{{ 'getting-started/' | url }}">Get started</a>
+    <a class="md-button" href="{{ 'reference/' | url }}">CLI reference</a>
+    <a class="md-button" href="{{ base_url }}">Home</a>
+  </div>
+</div>
+{% endblock %}

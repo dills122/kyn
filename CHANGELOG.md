@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### Changed
+
+- the documentation site has a new look: a real landing page with a live `kyn check` example,
+  dark and light themes that follow the system setting, syntax-highlighted examples, and a
+  styled 404 page; page content and URLs are unchanged
+
 ### Fixed
 
 - changed files whose names contain non-ASCII or special characters (`café.go`, `日本語.go`, a name with a quote) are now read from git literally instead of as quoted, escaped strings, so they match rules and exist on disk; the piped-list examples pass `-c core.quotePath=false` for the same reason

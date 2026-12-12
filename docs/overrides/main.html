@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+
+{% block extrahead %}
+  {{ super() }}
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&display=swap">
+
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0a0c0b">
+  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#fafaf6">
+
+  {#- Link previews. No image: add og:image here if a social card is made. -#}
+  {% if page %}
+    {% if page.is_homepage %}
+      {% set share_title = config.site_name ~ " · Catch the file you forgot to change" %}
+    {% else %}
+      {% set share_title = page.title ~ " · " ~ config.site_name %}
+    {% endif %}
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="{{ config.site_name }}">
+    <meta property="og:title" content="{{ share_title }}">
+    <meta property="og:description" content="{{ (page.meta and page.meta.description) or config.site_description }}">
+    {% if page.canonical_url %}
+      <meta property="og:url" content="{{ page.canonical_url }}">
+    {% endif %}
+    <meta name="twitter:card" content="summary">
+  {% endif %}
+{% endblock %}
