@@ -1,13 +1,15 @@
-// Package glob is the v3 matcher specified in docs/design/v3/04-grammar.md
-// in docs/design/v3/04-grammar.md: its own glob dialect, captures,
-// longest-first binding, related templates and their shape, and the clean-path
-// predicate. It is not wired into the CLI and does not replace internal/matcher.
+// Package glob is the v3 matcher specified in docs/design/v3/04-grammar.md:
+// its own glob dialect, captures, longest-first binding, related templates and
+// their shape, and the clean-path predicate. It is not wired into the CLI and
+// does not replace internal/matcher.
 //
-// Binding is defined by enumerating every way a glob can match a path. Bind computes that binding without enumerating parses; reference_test.go
-// keeps the enumerating definition as a bounded oracle. That definition is exponential on
-// adversarial globs, and 07-conformance.md uses it as an oracle only on bounded
-// inputs against a production matcher built with a different algorithm. It is
-// total only because Compile rejects a capture between two ** segments.
+// Binding is defined by enumerating every way a glob can match a path. Bind
+// computes that binding without enumerating parses; reference_test.go keeps
+// the enumerating definition as a bounded oracle. That definition is
+// exponential on adversarial globs, and 07-conformance.md uses it as an oracle
+// only on bounded inputs against a production matcher built with a different
+// algorithm. It is total only because Compile rejects a capture between two **
+// segments.
 package glob
 
 import (
@@ -346,140 +348,6 @@ func edgeBlank(seg string) bool {
 	f, _ := utf8.DecodeRuneInString(seg)
 	l, _ := utf8.DecodeLastRuneInString(seg)
 	return seg != "" && (isBlank(f) || isBlank(l))
-}
-
-// parses enumerates every way the glob can match p, as the captured values.
-type capv struct {
-	s     string
-	start int
-}
-
-func (g *Glob) parses(p string) [][]capv {
-	var all [][]capv
-	g.walkParses(p, func(c []capv) { all = append(all, append([]capv(nil), c...)) })
-	return all
-}
-
-// walkParses calls visit with the captures of every way the glob matches p. The
-// slice is reused between calls; visit must copy what it keeps.
-func (g *Glob) walkParses(p string, visit func([]capv)) {
-	var caps []capv
-	var walk func(ti, pos int)
-	walk = func(ti, pos int) {
-		if ti == len(g.toks) {
-			if pos == len(p) {
-				visit(caps)
-			}
-			return
-		}
-		t := g.toks[ti]
-		switch t.k {
-		case tLit:
-			if strings.HasPrefix(p[pos:], t.s) {
-				walk(ti+1, pos+len(t.s))
-			}
-		case tStar:
-			for end := pos; ; {
-				walk(ti+1, end)
-				if end >= len(p) || p[end] == '/' {
-					break
-				}
-				_, sz := utf8.DecodeRuneInString(p[end:])
-				end += sz
-			}
-		case tQ:
-			if pos < len(p) && p[pos] != '/' {
-				_, sz := utf8.DecodeRuneInString(p[pos:])
-				walk(ti+1, pos+sz)
-			}
-		case tAlt:
-			for _, a := range t.alts {
-				if strings.HasPrefix(p[pos:], a) {
-					walk(ti+1, pos+len(a))
-				}
-			}
-		case tCap:
-			for end := pos; end < len(p) && p[end] != '/'; {
-				_, sz := utf8.DecodeRuneInString(p[end:])
-				end += sz
-				caps = append(caps, capv{p[pos:end], pos})
-				walk(ti+1, end)
-				caps = caps[:len(caps)-1]
-			}
-		case tSegs, tMCap:
-			push := func(v string) {
-				if t.k == tMCap {
-					caps = append(caps, capv{v, pos})
-				}
-			}
-			pop := func() {
-				if t.k == tMCap {
-					caps = caps[:len(caps)-1]
-				}
-			}
-			push("")
-			walk(ti+1, pos)
-			pop()
-			cur := pos
-			for {
-				idx := strings.IndexByte(p[cur:], '/')
-				if idx <= 0 {
-					break
-				}
-				cur += idx + 1
-				push(p[pos : cur-1])
-				walk(ti+1, cur)
-				pop()
-			}
-		case tSegsTail:
-			if pos < len(p) {
-				walk(ti+1, len(p))
-			}
-		case tMCapTail:
-			if pos < len(p) {
-				caps = append(caps, capv{p[pos:], pos})
-				walk(ti+1, len(p))
-				caps = caps[:len(caps)-1]
-			}
-		}
-	}
-	walk(0, 0)
-}
-
-// cmpLen compares two parses by capture length in code points, first capture
-// first: 1 if a is longer, -1 if b is, 0 if every capture is the same length.
-func cmpLen(a, b []capv) int {
-	for i := range a {
-		la, lb := utf8.RuneCountInString(a[i].s), utf8.RuneCountInString(b[i].s)
-		if la != lb {
-			if la > lb {
-				return 1
-			}
-			return -1
-		}
-	}
-	return 0
-}
-
-// Bind is the reference matcher: it enumerates every way the glob can match p
-// and returns the parse whose captures are longest, first capture first. This is
-// the normative definition of binding in 04-grammar.md; an implementation may
-// use any algorithm that returns the same answer. It is total only because
-// Compile rejects a capture between two ** segments: `-ties` checks that no
-// accepted glob has two longest parses that bind different values.
-func (g *Glob) Bind(p string) ([]string, bool) {
-	var best []capv
-	found := false
-	g.walkParses(p, func(c []capv) {
-		if !found || cmpLen(c, best) > 0 {
-			best, found = append(best[:0], c...), true
-		}
-	})
-	var out []string
-	for _, c := range best {
-		out = append(out, c.s)
-	}
-	return out, found
 }
 
 // Captures returns the variables the glob binds, in order of appearance.
