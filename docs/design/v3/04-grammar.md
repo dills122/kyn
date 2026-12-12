@@ -492,6 +492,18 @@ come from the decoder and are reported before any other rule, so a misspelled
 key (`relatd:`) is named as unknown rather than reported as a missing
 `related`.
 
+**Message format.** Every validation error is one line on stderr:
+`invalid config: <config path relative to --cwd>:<line>:<column>: rule "<id>": <field>: <text>`.
+`<line>:<column>` are those of the field's YAML key. Document-level errors
+(`version`, `rules`, top-level keys) omit `rule "<id>": ` and use the key's
+position. Rule 7 names its gate as `skipIf: <value>`, or `no skipIf` when there
+is none, and writes `<expect>` as the YAML flow list in canonical order
+(`[exists, touched]`), or the bare value when there is one:
+
+- never passes: `expect <expect> can never pass with <gate>, so the rule could only fail; change expect or skipIf`
+- never fails: `expect <expect> can never fail with <gate>, so it checks nothing; use expect: none with flags to report without failing`
+- rule 6, `skipIf: absent` on an asserting rule (field `skipIf`): `skipIf: absent is allowed only with expect: none; a removal never skips a rule that asserts something`
+
 ### At load
 
 | # | Rule |

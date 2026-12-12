@@ -308,3 +308,109 @@ func TestLayer1Pinned(t *testing.T) {
 		})
 	}
 }
+
+// ruleTableMessage builds the rule 6 or rule 7 <text> from the 04 Validation
+// message formats. It returns rule 0 and "" for an accepted combination.
+func ruleTableMessage(skipIf string, expect []string) (int, string) {
+	if accepts(skipIf, expect) {
+		return 0, ""
+	}
+	if skipIf == "absent" {
+		return 6, "skipIf: absent is allowed only with expect: none; a removal never skips a rule that asserts something"
+	}
+	exp := expect[0]
+	if len(expect) > 1 {
+		exp = "[" + strings.Join(expect, ", ") + "]"
+	}
+	gate := "no skipIf"
+	if skipIf != "" {
+		gate = "skipIf: " + skipIf
+	}
+	// Never fails: the expect is true on every pair the gate leaves.
+	for _, p := range gitPairs {
+		if skips(skipIf, p.state) {
+			continue
+		}
+		all := true
+		for _, v := range expect {
+			all = all && holds(v, p.state, p.touched)
+		}
+		if !all {
+			return 7, "expect " + exp + " can never pass with " + gate + ", so the rule could only fail; change expect or skipIf"
+		}
+	}
+	return 7, "expect " + exp + " can never fail with " + gate + ", so it checks nothing; use expect: none with flags to report without failing"
+}
+
+func TestRuleTableMatchesOracle(t *testing.T) {
+	table := RuleTable()
+	if len(table) != 36 {
+		t.Fatalf("%d combinations, want 36", len(table))
+	}
+	i, accepted, rule6, rule7 := 0, 0, 0, 0
+	for _, s := range skipIfOrder {
+		for _, e := range expectOrder {
+			got := table[i]
+			i++
+			if got.SkipIf != s || !reflect.DeepEqual(got.Expect, e) {
+				t.Fatalf("row %d: skipIf %q expect %v, want %q %v", i-1, got.SkipIf, got.Expect, s, e)
+			}
+			rule, msg := ruleTableMessage(s, e)
+			if got.Accepted != accepts(s, e) || got.Rule != rule || got.Message != msg {
+				t.Errorf("skipIf %q expect %v:\n data   accepted=%v rule=%d %q\n oracle accepted=%v rule=%d %q",
+					s, e, got.Accepted, got.Rule, got.Message, accepts(s, e), rule, msg)
+			}
+			switch {
+			case got.Accepted:
+				accepted++
+			case got.Rule == 6:
+				rule6++
+			case got.Rule == 7:
+				rule7++
+			}
+		}
+	}
+	if accepted != 19 || rule6 != 8 || rule7 != 9 {
+		t.Fatalf("accepted %d, rule 6 %d, rule 7 %d; want 19, 8, 9", accepted, rule6, rule7)
+	}
+}
+
+// TestRuleTableAcceptedSet pins WHICH combinations are accepted, read off the
+// 07 Layer 1 grid by hand, not only how many.
+func TestRuleTableAcceptedSet(t *testing.T) {
+	type pair struct{ skipIf, expect string }
+	want := []pair{
+		{"", "touched"}, {"", "untouched"}, {"", "exists"}, {"", "absent"}, {"", "none"},
+		{"", "exists,touched"}, {"", "exists,untouched"}, {"", "absent,untouched"},
+		{"missing", "touched"}, {"missing", "untouched"}, {"missing", "exists"}, {"missing", "absent"},
+		{"missing", "none"}, {"missing", "exists,touched"}, {"missing", "exists,untouched"},
+		{"exists", "untouched"}, {"exists", "none"}, {"exists", "absent,untouched"},
+		{"absent", "none"},
+	}
+	if len(want) != 19 {
+		t.Fatalf("literal list has %d pairs, want 19", len(want))
+	}
+	set := map[pair]bool{}
+	for _, p := range want {
+		set[p] = true
+	}
+	fromData, fromOracle := map[pair]bool{}, map[pair]bool{}
+	for _, c := range RuleTable() {
+		if c.Accepted {
+			fromData[pair{c.SkipIf, strings.Join(c.Expect, ",")}] = true
+		}
+	}
+	for _, s := range skipIfOrder {
+		for _, e := range expectOrder {
+			if accepts(s, e) {
+				fromOracle[pair{s, strings.Join(e, ",")}] = true
+			}
+		}
+	}
+	if !reflect.DeepEqual(fromData, set) {
+		t.Errorf("data accepted set differs from the 07 grid:\n data %v\n grid %v", fromData, set)
+	}
+	if !reflect.DeepEqual(fromOracle, set) {
+		t.Errorf("oracle accepted set differs from the 07 grid:\n oracle %v\n grid %v", fromOracle, set)
+	}
+}
