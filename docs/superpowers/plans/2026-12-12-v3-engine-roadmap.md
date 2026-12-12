@@ -42,6 +42,10 @@ Plan 2 comes before any plan that consumes its data (3 and 5). That is how
 `07`'s "hand-written expectations checked in first" is honored without
 blocking the matcher, which has its own hand-written rows (Plan 1, Task 2).
 
+## Known bounds carried forward
+
+- **From Plan 1:** `Selector.RelatedShaped` is linear unless a template repeats a variable *and* has other free variables in the same segment (`{dir}/{a}-{b}-{c}-{a}.test.ts`). That case falls back to backtracking at about n³: measured 279 ms at 400 characters and 2.2 s at 800. `Selector.Bind` runs it on every changed path. **Entry condition for Plan 5:** memoize the backtracking on (part index, offset, bound values) and add that template to `TestShapeWorkBound` at 4,096 code points under 100 ms. If memoizing cannot meet that, raise a spec change for a load-time limit instead.
+
 ## Standing rules for every plan
 
 - Go `1.22` floor (`go.mod`, and the CI test matrix runs `1.22.x`): no
