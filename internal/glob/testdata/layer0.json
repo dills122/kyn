@@ -1,0 +1,450 @@
+[
+  {
+    "name": "longest-first",
+    "match": [
+      "src/{name}.{kind}.ts"
+    ],
+    "path": "src/user.profile.component.ts",
+    "want": {
+      "name": "user.profile",
+      "kind": "component"
+    }
+  },
+  {
+    "name": "longest-first-under-**",
+    "match": [
+      "src/**/{name}.{kind}.ts"
+    ],
+    "path": "src/a/b/user.profile.component.ts",
+    "want": {
+      "name": "user.profile",
+      "kind": "component"
+    }
+  },
+  {
+    "name": "leading-dot",
+    "match": [
+      "src/{n}.go"
+    ],
+    "path": "src/.env.go",
+    "want": {
+      "n": ".env"
+    }
+  },
+  {
+    "name": "value-dot",
+    "match": [
+      "src/{n}.go"
+    ],
+    "path": "src/..go",
+    "want": {
+      "n": "."
+    }
+  },
+  {
+    "name": "lazy-star-greedy-capture",
+    "match": [
+      "src/*-{n}.go"
+    ],
+    "path": "src/a-b-c.go",
+    "want": {
+      "n": "b-c"
+    }
+  },
+  {
+    "name": "two-captures",
+    "match": [
+      "src/{m}-{n}.go"
+    ],
+    "path": "src/a-b-c.go",
+    "want": {
+      "m": "a-b",
+      "n": "c"
+    }
+  },
+  {
+    "name": "q-multibyte",
+    "match": [
+      "src/?.go"
+    ],
+    "path": "src/\u00e9.go",
+    "want": {}
+  },
+  {
+    "name": "q-two-chars",
+    "match": [
+      "src/?.go"
+    ],
+    "path": "src/ab.go",
+    "noMatch": true
+  },
+  {
+    "name": "non-ascii-literal",
+    "match": [
+      "src/日本/{n}.go"
+    ],
+    "path": "src/日本/語.go",
+    "want": {
+      "n": "語"
+    }
+  },
+  {
+    "name": "nfd-capture",
+    "match": [
+      "src/{n}.go"
+    ],
+    "path": "src/e\u0301.go",
+    "want": {
+      "n": "e\u0301"
+    }
+  },
+  {
+    "name": "nfd-vs-nfc-literal",
+    "match": [
+      "src/\u00e9.go"
+    ],
+    "path": "src/e\u0301.go",
+    "noMatch": true
+  },
+  {
+    "name": "star-leading-dot",
+    "match": [
+      "*.go"
+    ],
+    "path": ".hidden.go",
+    "want": {}
+  },
+  {
+    "name": "zero-width-literal",
+    "match": [
+      "src/{n}.go"
+    ],
+    "path": "src/a\u200b.go",
+    "want": {
+      "n": "a\u200b"
+    }
+  },
+  {
+    "name": "mcap-zero",
+    "match": [
+      "src/{**p}/{n}.py"
+    ],
+    "path": "src/app.py",
+    "want": {
+      "p": "",
+      "n": "app"
+    }
+  },
+  {
+    "name": "mcap-one",
+    "match": [
+      "src/{**p}/{n}.py"
+    ],
+    "path": "src/a/app.py",
+    "want": {
+      "p": "a",
+      "n": "app"
+    }
+  },
+  {
+    "name": "mcap-many",
+    "match": [
+      "src/{**p}/{n}.py"
+    ],
+    "path": "src/a/b/c/app.py",
+    "want": {
+      "p": "a/b/c",
+      "n": "app"
+    }
+  },
+  {
+    "name": "mcap-tail-needs-one",
+    "match": [
+      "src/{**rest}"
+    ],
+    "path": "src",
+    "noMatch": true
+  },
+  {
+    "name": "mcap-tail",
+    "match": [
+      "src/{**rest}"
+    ],
+    "path": "src/a/b",
+    "want": {
+      "rest": "a/b"
+    }
+  },
+  {
+    "name": "mcap-root",
+    "match": [
+      "{**p}/{n}.py"
+    ],
+    "path": "app.py",
+    "want": {
+      "p": "",
+      "n": "app"
+    }
+  },
+  {
+    "name": "alt-not-captured",
+    "match": [
+      "src/{n}.{ts,html}"
+    ],
+    "path": "src/a.html",
+    "want": {
+      "n": "a"
+    }
+  },
+  {
+    "name": "alt-overlap",
+    "match": [
+      "src/{n}.{ts,s.ts}"
+    ],
+    "path": "src/a.s.ts",
+    "want": {
+      "n": "a.s"
+    }
+  },
+  {
+    "name": "alt-overlap-reordered",
+    "match": [
+      "src/{n}.{s.ts,ts}"
+    ],
+    "path": "src/a.s.ts",
+    "want": {
+      "n": "a.s"
+    }
+  },
+  {
+    "name": "brace-is-capture",
+    "match": [
+      "src/{ts}.go"
+    ],
+    "path": "src/x.go",
+    "want": {
+      "ts": "x"
+    }
+  },
+  {
+    "name": "tail-star-not-dir",
+    "match": [
+      "src/**"
+    ],
+    "path": "src",
+    "noMatch": true
+  },
+  {
+    "name": "tail-star",
+    "match": [
+      "src/**"
+    ],
+    "path": "src/a",
+    "want": {}
+  },
+  {
+    "name": "star-zero-dirs",
+    "match": [
+      "**/x"
+    ],
+    "path": "x",
+    "want": {}
+  },
+  {
+    "name": "bare-star",
+    "match": [
+      "**"
+    ],
+    "path": "a/b/c",
+    "want": {}
+  },
+  {
+    "name": "several-agree",
+    "match": [
+      "src/**/{name}.component.ts",
+      "lib/**/{name}.component.ts"
+    ],
+    "path": "lib/ui/button.component.ts",
+    "want": {
+      "name": "button"
+    }
+  },
+  {
+    "name": "several-disagree",
+    "match": [
+      "src/{n}-1.go",
+      "src/{n}.go"
+    ],
+    "path": "src/a-1.go",
+    "err": "\"src/{n}-1.go\" binds n=a, \"src/{n}.go\" binds n=a-1"
+  },
+  {
+    "name": "several-disagree-reordered",
+    "match": [
+      "src/{n}.go",
+      "src/{n}-1.go"
+    ],
+    "path": "src/a-1.go",
+    "err": "\"src/{n}.go\" binds n=a-1, \"src/{n}-1.go\" binds n=a"
+  },
+  {
+    "name": "exclude-control",
+    "match": [
+      "src/**/{name}.ts"
+    ],
+    "path": "src/gen/a.ts",
+    "want": {
+      "name": "a"
+    }
+  },
+  {
+    "name": "exclude",
+    "match": [
+      "src/**/{name}.ts"
+    ],
+    "exclude": [
+      "src/gen/**"
+    ],
+    "path": "src/gen/a.ts",
+    "noMatch": true
+  },
+  {
+    "name": "shape-spec",
+    "match": [
+      "src/**/{name}.ts"
+    ],
+    "related": "{dir}/{name}.spec.ts",
+    "path": "src/a.spec.ts",
+    "setAside": true
+  },
+  {
+    "name": "shape-empty-stem",
+    "match": [
+      "src/**/{name}.ts"
+    ],
+    "related": "{dir}/{name}.spec.ts",
+    "path": "src/.spec.ts",
+    "want": {
+      "name": ".spec"
+    }
+  },
+  {
+    "name": "shape-go-empty-stem",
+    "match": [
+      "**/{name}.go"
+    ],
+    "related": "{dir}/{name}_test.go",
+    "path": "_test.go",
+    "want": {
+      "name": "_test"
+    }
+  },
+  {
+    "name": "shape-changelog",
+    "match": [
+      "packages/{pkg}/**"
+    ],
+    "related": "packages/{pkg}/CHANGELOG.md",
+    "path": "packages/ui/CHANGELOG.md",
+    "setAside": true
+  },
+  {
+    "name": "shape-changelog-nested",
+    "match": [
+      "packages/{pkg}/**"
+    ],
+    "related": "packages/{pkg}/CHANGELOG.md",
+    "path": "packages/ui/docs/CHANGELOG.md",
+    "want": {
+      "pkg": "ui"
+    }
+  },
+  {
+    "name": "shape-constant",
+    "match": [
+      "**"
+    ],
+    "related": "CHANGELOG.md",
+    "path": "CHANGELOG.md",
+    "setAside": true
+  },
+  {
+    "name": "shape-constant-nested",
+    "match": [
+      "**"
+    ],
+    "related": "CHANGELOG.md",
+    "path": "docs/CHANGELOG.md",
+    "want": {}
+  },
+  {
+    "name": "shape-repeat-equal",
+    "match": [
+      "src/{n}.ts"
+    ],
+    "related": "src/{n}-{n}.ts",
+    "path": "src/a-a.ts",
+    "setAside": true
+  },
+  {
+    "name": "shape-repeat-differ",
+    "match": [
+      "src/{n}.ts"
+    ],
+    "related": "src/{n}-{n}.ts",
+    "path": "src/a-b.ts",
+    "want": {
+      "n": "a-b"
+    }
+  },
+  {
+    "name": "shape-bracket",
+    "match": [
+      "app/**/{name}.tsx"
+    ],
+    "related": "{dir}/[tests]/{name}.test.tsx",
+    "path": "app/[tests]/page.test.tsx",
+    "setAside": true
+  },
+  {
+    "name": "shape-production-name",
+    "match": [
+      "src/{**p}/{n}.kt"
+    ],
+    "related": "src/{p}/{n}Test.kt",
+    "path": "src/exp/ABTest.kt",
+    "setAside": true
+  },
+  {
+    "name": "reverse-opt-out",
+    "match": [
+      "**/{n}_test.go"
+    ],
+    "related": "{dir}/{n}.go",
+    "excludeRelated": false,
+    "path": "src/a_test.go",
+    "want": {
+      "n": "a"
+    }
+  },
+  {
+    "name": "api-preset-underscore",
+    "match": [
+      "internal/**/{name}handler.go"
+    ],
+    "related": "{dir}/{name}handler_test.go",
+    "path": "internal/orders/order_handler.go",
+    "want": {
+      "name": "order_"
+    }
+  },
+  {
+    "name": "api-preset-bare",
+    "match": [
+      "internal/**/{name}handler.go"
+    ],
+    "related": "{dir}/{name}handler_test.go",
+    "path": "internal/orders/handler.go",
+    "noMatch": true
+  }
+]
