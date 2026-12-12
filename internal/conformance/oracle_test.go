@@ -326,7 +326,9 @@ func ruleTableMessage(skipIf string, expect []string) (int, string) {
 	if skipIf != "" {
 		gate = "skipIf: " + skipIf
 	}
-	// Never fails: the expect is true on every pair the gate leaves.
+	// Rule 7 rejected it, so it cannot both pass and fail: if the expect is
+	// false on any pair the gate leaves, it is false on all of them and can
+	// never pass; otherwise it is true on all of them and can never fail.
 	for _, p := range gitPairs {
 		if skips(skipIf, p.state) {
 			continue

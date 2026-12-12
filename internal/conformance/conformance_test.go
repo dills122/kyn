@@ -3,6 +3,7 @@ package conformance
 import (
 	"bytes"
 	"encoding/json"
+	"encoding/xml"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -525,21 +526,137 @@ func TestEmptyMatchesSpec(t *testing.T) {
 	}
 	for name, w := range args {
 		r := check(name, w.args, w.exit)
-		out := string(r.Stdout)
-		if !strings.Contains(out, "kyn/fail-on-empty") || !strings.Contains(out, "no rule produced an instance") {
-			t.Errorf("%s lacks the synthetic diagnostic", name)
-		}
-		if strings.Contains(out, "locations") || strings.Contains(out, `"location"`) {
-			t.Errorf("%s carries a location", name)
-		}
 		if name != "empty-checkstyle" {
 			var buf bytes.Buffer
-			if err := json.Indent(&buf, r.Stdout, "", "  "); err != nil || buf.String() != out {
+			if err := json.Indent(&buf, r.Stdout, "", "  "); err != nil || buf.String() != string(r.Stdout) {
 				t.Errorf("%s is not canonical two-space JSON", name)
 			}
 		}
 	}
-	if !strings.Contains(string(got["empty-checkstyle"].Stdout), `<file name="kyn.config.yaml">`) {
-		t.Error("checkstyle must file the diagnostic under kyn.config.yaml")
+	checkEmptySARIF(t, got["empty-sarif"].Stdout)
+	checkEmptyRDJSON(t, got["empty-rdjson"].Stdout)
+	checkEmptyCheckstyle(t, got["empty-checkstyle"].Stdout)
+}
+
+// The synthetic kyn/fail-on-empty diagnostic carries exactly what 03 "The
+// empty-run diagnostic" names (Ruling 11).
+const (
+	emptyRule    = "kyn/fail-on-empty"
+	emptyMessage = "no rule produced an instance"
+)
+
+func keySet(m map[string]json.RawMessage) []string {
+	var out []string
+	for k := range m {
+		out = append(out, k)
+	}
+	sort.Strings(out)
+	return out
+}
+
+func decodeJSON(t *testing.T, name string, raw []byte, v any) {
+	t.Helper()
+	if err := json.Unmarshal(raw, v); err != nil {
+		t.Fatalf("%s: %v", name, err)
+	}
+}
+
+func checkEmptySARIF(t *testing.T, out []byte) {
+	t.Helper()
+	type run struct {
+		Tool    struct{ Driver json.RawMessage } `json:"tool"`
+		Results []map[string]json.RawMessage     `json:"results"`
+	}
+	var doc struct {
+		Runs []run `json:"runs"`
+	}
+	decodeJSON(t, "empty-sarif", out, &doc)
+	if len(doc.Runs) != 1 || len(doc.Runs[0].Results) != 1 {
+		t.Fatalf("empty-sarif: want one run with one result, got %+v", doc)
+	}
+	res := doc.Runs[0].Results[0]
+	if keys := keySet(res); !reflect.DeepEqual(keys, []string{"level", "message", "ruleId"}) {
+		t.Errorf("empty-sarif result keys %v, want exactly ruleId, level, message", keys)
+	}
+	var ruleID, level string
+	var msg map[string]string
+	decodeJSON(t, "empty-sarif ruleId", res["ruleId"], &ruleID)
+	decodeJSON(t, "empty-sarif level", res["level"], &level)
+	decodeJSON(t, "empty-sarif message", res["message"], &msg)
+	if ruleID != emptyRule || level != "error" || !reflect.DeepEqual(msg, map[string]string{"text": emptyMessage}) {
+		t.Errorf("empty-sarif result: ruleId %q level %q message %v", ruleID, level, msg)
+	}
+	// The driver block lists the policy's rules exactly as the 03 section 8
+	// SARIF golden does.
+	var golden struct {
+		Runs []run `json:"runs"`
+	}
+	var sarif []byte
+	for _, r := range Renderings() {
+		if r.Name == "sarif" {
+			sarif = r.Stdout
+		}
+	}
+	decodeJSON(t, "render/sarif.out", sarif, &golden)
+	if len(golden.Runs) != 1 {
+		t.Fatalf("render/sarif.out: %d runs", len(golden.Runs))
+	}
+	var gotDriver, wantDriver any
+	decodeJSON(t, "empty-sarif driver", doc.Runs[0].Tool.Driver, &gotDriver)
+	decodeJSON(t, "render/sarif.out driver", golden.Runs[0].Tool.Driver, &wantDriver)
+	if !reflect.DeepEqual(gotDriver, wantDriver) {
+		t.Errorf("empty-sarif driver differs from render/sarif.out's\n got  %v\n want %v", gotDriver, wantDriver)
+	}
+}
+
+func checkEmptyRDJSON(t *testing.T, out []byte) {
+	t.Helper()
+	var doc struct {
+		Diagnostics []map[string]json.RawMessage `json:"diagnostics"`
+	}
+	decodeJSON(t, "empty-rdjson", out, &doc)
+	if len(doc.Diagnostics) != 1 {
+		t.Fatalf("empty-rdjson: %d diagnostics, want 1", len(doc.Diagnostics))
+	}
+	d := doc.Diagnostics[0]
+	if keys := keySet(d); !reflect.DeepEqual(keys, []string{"code", "message", "severity", "source"}) {
+		t.Errorf("empty-rdjson diagnostic keys %v, want exactly message, severity, source, code", keys)
+	}
+	var message, severity string
+	var source, code map[string]string
+	decodeJSON(t, "empty-rdjson message", d["message"], &message)
+	decodeJSON(t, "empty-rdjson severity", d["severity"], &severity)
+	decodeJSON(t, "empty-rdjson source", d["source"], &source)
+	decodeJSON(t, "empty-rdjson code", d["code"], &code)
+	if message != emptyMessage || severity != "ERROR" ||
+		!reflect.DeepEqual(source, map[string]string{"name": "kyn"}) ||
+		!reflect.DeepEqual(code, map[string]string{"value": emptyRule}) {
+		t.Errorf("empty-rdjson diagnostic: %q %q %v %v", message, severity, source, code)
+	}
+}
+
+func checkEmptyCheckstyle(t *testing.T, out []byte) {
+	t.Helper()
+	var doc struct {
+		Files []struct {
+			Name   string `xml:"name,attr"`
+			Errors []struct {
+				Attrs []xml.Attr `xml:",any,attr"`
+			} `xml:"error"`
+		} `xml:"file"`
+	}
+	if err := xml.Unmarshal(out, &doc); err != nil {
+		t.Fatalf("empty-checkstyle: %v", err)
+	}
+	if len(doc.Files) != 1 || doc.Files[0].Name != "kyn.config.yaml" || len(doc.Files[0].Errors) != 1 {
+		t.Fatalf("empty-checkstyle: want one <error> under <file name=\"kyn.config.yaml\">, got %+v", doc)
+	}
+	attrs := map[string]string{}
+	for _, a := range doc.Files[0].Errors[0].Attrs {
+		attrs[a.Name.Local] = a.Value
+	}
+	want := map[string]string{"severity": "error", "message": emptyMessage, "source": "kyn." + emptyRule}
+	if !reflect.DeepEqual(attrs, want) {
+		t.Errorf("empty-checkstyle <error> attributes %v, want exactly %v", attrs, want)
 	}
 }
