@@ -18,7 +18,7 @@ test:
   ([`06-cutover.md`](06-cutover.md), order of work, step 2). The implementation
   is made to match them; they are never recorded from its output, and a test's
   update flag may only be used after a reviewed change to a contract.
-- **The enumerating reference matcher** (`internal/globv3` today) is the
+- **The enumerating reference matcher** (`internal/glob/reference_test.go`) is the
   definition of binding. It is an oracle for the production matcher only
   because the production matcher must use a different algorithm (one that does
   not enumerate every parse; [`06-cutover.md`](06-cutover.md)). Comparing the
@@ -27,7 +27,7 @@ test:
   under a work budget; a run that exhausts the budget fails as inconclusive and
   is never read as "no match".
 - **Mutation check.** The suite must fail when a known bug is planted in the
-  production matcher: comparing capture lengths in bytes instead of code points,
+  production matcher: `?` matching one byte instead of one code point,
   choosing the first parse instead of the longest, and treating repeated
   template variables as independent in the shape. A suite that stays green under
   any of these is not accepted.
@@ -83,7 +83,7 @@ template), a path, and the expected bindings, set-aside, rejection or no-match.
 
 | Group | Cases |
 | --- | --- |
-| Binding | the longest-first rule: `{name}.{kind}.ts` on `user.profile.component.ts`; the same with a `**/` before it; length counted in code points; a capture with `**` or `{**x}` on both sides is rejected; `TestBindingIsTotal` (random accepted globs, no two longest parses that bind differently); every row also checked against the reference |
+| Binding | the longest-first rule: `{name}.{kind}.ts` on `user.profile.component.ts`; the same with a `**/` before it; a capture with `**` or `{**x}` on both sides is rejected; `TestBindingIsTotal` (random accepted globs, no two longest parses that bind differently); every row also checked against the reference. Counting capture length in bytes or code points cannot change a binding (every capture's candidates share an anchor), so it is not tested. |
 | Captures | `{name}` within a segment; leading dot; dotted values; a value of `.` or `..`; a lazy `*` next to a greedy capture (`src/*-{n}.go`) |
 | Characters | a non-ASCII literal; `?` against one multi-byte character; NFD input against an NFC glob does not match; `*` and `?` match a leading dot; a literal U+200B in a glob matches only a path with U+200B there; U+200B inside `{}` is an invalid capture name |
 | `{**name}` | zero segments; one; many; trailing form needs one or more; a file at the root |

@@ -194,8 +194,8 @@ Preset rules:
 
 ### Compatibility, by source set
 
-Measured on the v2 binary and the `globv3` prototype. Source sets are compared
-before results.
+Measured on the v2 binary and the matcher prototype (then `internal/globv3`).
+Source sets are compared before results.
 
 | v2 policy | v3 source set | Result differences |
 | --- | --- | --- |

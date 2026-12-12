@@ -2,7 +2,7 @@
 
 Status: final. This is the contract an implementation is built and tested
 against; the history of how it got here is in [`notes.md`](notes.md). Only the
-matcher is prototyped (`internal/globv3`); nothing else is implemented.
+matcher is built (`internal/glob`); nothing else is implemented.
 
 The goal is a config a developer can read aloud: *when files like this change,
 that file is expected to be touched too.*

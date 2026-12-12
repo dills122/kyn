@@ -1,6 +1,7 @@
 # v3 design notes
 
-Status: final design; only the matcher is prototyped (`internal/globv3`). This
+Status: final design; only the matcher is built (`internal/glob`), with nothing
+else implemented. This
 file is the condensed record behind the specs. The long form (decision log D1 to
 D80, the first nine independent reviews recorded verbatim, 17 measurement
 scripts, a 172-scenario simulator) is in the git history of PR #50
@@ -110,7 +111,8 @@ mutation-tested.
 
 Decisions from the ergonomics review (2026-12-11), which ran the design against
 ported e2e projects and about thirty real-repository scenarios on a throwaway
-simulator built over `internal/globv3`. Not independently re-reviewed.
+simulator built over the matcher prototype (then `internal/globv3`). Not
+independently re-reviewed.
 
 - **Related-shaped paths are not sources**, replacing rule 10. The natural rule
   (`**/{name}.go` with `{dir}/{name}_test.go`) exited 2 on the first matching

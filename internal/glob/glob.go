@@ -1,14 +1,16 @@
-// Package globv3 is the reference matcher for the v3 configuration specified
-// in docs/design/v3/04-grammar.md: its own glob dialect, captures,
-// longest-first binding, related templates and their shape, and the clean-path
-// predicate. It is not wired into the CLI and does not replace internal/matcher.
+// Package glob is the v3 matcher specified in docs/design/v3/04-grammar.md:
+// its own glob dialect, captures, longest-first binding, related templates and
+// their shape, and the clean-path predicate. It is not wired into the CLI and
+// does not replace internal/matcher.
 //
-// Binding is defined by enumerating every way a glob can match a path, so this
-// package is the definition, not a production matcher: it is exponential on
-// adversarial globs, and 07-conformance.md uses it as an oracle only on bounded
-// inputs against a production matcher built with a different algorithm. It is
-// total only because Compile rejects a capture between two ** segments.
-package globv3
+// Binding is defined by enumerating every way a glob can match a path. Bind
+// computes that binding without enumerating parses; reference_test.go keeps
+// the enumerating definition as a bounded oracle. That definition is
+// exponential on adversarial globs, and 07-conformance.md uses it as an oracle
+// only on bounded inputs against a production matcher built with a different
+// algorithm. It is total only because Compile rejects a capture between two **
+// segments.
+package glob
 
 import (
 	"fmt"
@@ -23,7 +25,7 @@ var nameRe = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
 type tokKind int
 
 const (
-	tLit      tokKind = iota // one literal character
+	tLit      tokKind = iota // literal text; Compile merges adjacent literals into one
 	tStar                    // *
 	tQ                       // ?
 	tAlt                     // {a,b}: literal alternatives
@@ -32,6 +34,11 @@ const (
 	tSegsTail                // a trailing **: one or more segments
 	tMCap                    // {**name} in the middle: zero or more directories, captured
 	tMCapTail                // a trailing {**name}: one or more segments, captured
+	// tShapeDirs never comes from Compile: it is a related template's {dir} or
+	// {**name} segment in the shape glob (template.go), matched against "/"+p.
+	// It is empty or a '/' followed by anything, which is zero or more
+	// segments, each '/' and any text without '/' (possibly empty).
+	tShapeDirs
 )
 
 type token struct {
@@ -46,9 +53,41 @@ type Capture struct {
 	Multi bool
 }
 
+// Glob is a compiled match or exclude glob. A compiled Glob is immutable and
+// safe for concurrent use, and so is a Selector once ParseTemplateWith has
+// returned.
 type Glob struct {
 	toks     []token
 	captures []Capture // in order of appearance
+	// pre and suf are the text of the leading and trailing literal tokens, and
+	// mid is the tokens between them, so every match is pre + a match of mid +
+	// suf. A glob that is one literal has pre set, suf empty and no mid.
+	pre, suf string
+	mid      []token
+}
+
+// finish merges adjacent literal tokens and splits off the fixed literal prefix
+// and suffix. Literals match exactly one way, so neither changes what matches
+// or what a capture binds.
+func (g *Glob) finish() *Glob {
+	var toks []token
+	for _, t := range g.toks {
+		if n := len(toks); t.k == tLit && n > 0 && toks[n-1].k == tLit {
+			toks[n-1].s += t.s
+			continue
+		}
+		toks = append(toks, t)
+	}
+	g.toks = toks
+	mid := toks
+	if len(mid) > 0 && mid[0].k == tLit {
+		g.pre, mid = mid[0].s, mid[1:]
+	}
+	if len(mid) > 0 && mid[len(mid)-1].k == tLit {
+		g.suf, mid = mid[len(mid)-1].s, mid[:len(mid)-1]
+	}
+	g.mid = mid
+	return g
 }
 
 func (g *Glob) multiName() string {
@@ -288,7 +327,7 @@ func Compile(g string, allowCaptures bool) (*Glob, error) {
 			return bad("capture %q sits between two ** segments, so it would bind by directory-name length; put ** or {**name} on one side only", t.s)
 		}
 	}
-	return out, nil
+	return out.finish(), nil
 }
 
 // dotSegment reports "." or ".." if a segment made only of literals and
@@ -348,140 +387,6 @@ func edgeBlank(seg string) bool {
 	return seg != "" && (isBlank(f) || isBlank(l))
 }
 
-// parses enumerates every way the glob can match p, as the captured values.
-type capv struct {
-	s     string
-	start int
-}
-
-func (g *Glob) parses(p string) [][]capv {
-	var all [][]capv
-	g.walkParses(p, func(c []capv) { all = append(all, append([]capv(nil), c...)) })
-	return all
-}
-
-// walkParses calls visit with the captures of every way the glob matches p. The
-// slice is reused between calls; visit must copy what it keeps.
-func (g *Glob) walkParses(p string, visit func([]capv)) {
-	var caps []capv
-	var walk func(ti, pos int)
-	walk = func(ti, pos int) {
-		if ti == len(g.toks) {
-			if pos == len(p) {
-				visit(caps)
-			}
-			return
-		}
-		t := g.toks[ti]
-		switch t.k {
-		case tLit:
-			if strings.HasPrefix(p[pos:], t.s) {
-				walk(ti+1, pos+len(t.s))
-			}
-		case tStar:
-			for end := pos; ; {
-				walk(ti+1, end)
-				if end >= len(p) || p[end] == '/' {
-					break
-				}
-				_, sz := utf8.DecodeRuneInString(p[end:])
-				end += sz
-			}
-		case tQ:
-			if pos < len(p) && p[pos] != '/' {
-				_, sz := utf8.DecodeRuneInString(p[pos:])
-				walk(ti+1, pos+sz)
-			}
-		case tAlt:
-			for _, a := range t.alts {
-				if strings.HasPrefix(p[pos:], a) {
-					walk(ti+1, pos+len(a))
-				}
-			}
-		case tCap:
-			for end := pos; end < len(p) && p[end] != '/'; {
-				_, sz := utf8.DecodeRuneInString(p[end:])
-				end += sz
-				caps = append(caps, capv{p[pos:end], pos})
-				walk(ti+1, end)
-				caps = caps[:len(caps)-1]
-			}
-		case tSegs, tMCap:
-			push := func(v string) {
-				if t.k == tMCap {
-					caps = append(caps, capv{v, pos})
-				}
-			}
-			pop := func() {
-				if t.k == tMCap {
-					caps = caps[:len(caps)-1]
-				}
-			}
-			push("")
-			walk(ti+1, pos)
-			pop()
-			cur := pos
-			for {
-				idx := strings.IndexByte(p[cur:], '/')
-				if idx <= 0 {
-					break
-				}
-				cur += idx + 1
-				push(p[pos : cur-1])
-				walk(ti+1, cur)
-				pop()
-			}
-		case tSegsTail:
-			if pos < len(p) {
-				walk(ti+1, len(p))
-			}
-		case tMCapTail:
-			if pos < len(p) {
-				caps = append(caps, capv{p[pos:], pos})
-				walk(ti+1, len(p))
-				caps = caps[:len(caps)-1]
-			}
-		}
-	}
-	walk(0, 0)
-}
-
-// cmpLen compares two parses by capture length in code points, first capture
-// first: 1 if a is longer, -1 if b is, 0 if every capture is the same length.
-func cmpLen(a, b []capv) int {
-	for i := range a {
-		la, lb := utf8.RuneCountInString(a[i].s), utf8.RuneCountInString(b[i].s)
-		if la != lb {
-			if la > lb {
-				return 1
-			}
-			return -1
-		}
-	}
-	return 0
-}
-
-// Bind is the reference matcher: it enumerates every way the glob can match p
-// and returns the parse whose captures are longest, first capture first. This is
-// the normative definition of binding in 04-grammar.md; an implementation may
-// use any algorithm that returns the same answer. It is total only because
-// Compile rejects a capture between two ** segments: `-ties` checks that no
-// accepted glob has two longest parses that bind different values.
-func (g *Glob) Bind(p string) ([]string, bool) {
-	var best []capv
-	found := false
-	g.walkParses(p, func(c []capv) {
-		if !found || cmpLen(c, best) > 0 {
-			best, found = append(best[:0], c...), true
-		}
-	})
-	var out []string
-	for _, c := range best {
-		out = append(out, c.s)
-	}
-	return out, found
-}
-
 // Captures returns the variables the glob binds, in order of appearance.
 func (g *Glob) Captures() []Capture { return append([]Capture(nil), g.captures...) }
 
@@ -508,6 +413,8 @@ func (g *Glob) src() string {
 			sb.WriteString("{**" + t.s + "}/")
 		case tMCapTail:
 			sb.WriteString("{**" + t.s + "}")
+		case tShapeDirs:
+			sb.WriteString("{/" + t.s + "}")
 		}
 	}
 	return sb.String()
