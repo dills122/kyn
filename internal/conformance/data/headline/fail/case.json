@@ -1,0 +1,19 @@
+{
+  "args": [
+    "-c",
+    "kyn.config.yaml",
+    "--files",
+    "a.go"
+  ],
+  "files": [
+    "a.go"
+  ],
+  "disk": [
+    "a.go",
+    "a.txt"
+  ],
+  "exit": 1,
+  "ok": false,
+  "jsonHeadline": "FAIL",
+  "textHeadline": "FAIL"
+}

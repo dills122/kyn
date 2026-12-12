@@ -12,6 +12,8 @@ import (
 	"strings"
 	"testing"
 	"testing/fstest"
+
+	"gopkg.in/yaml.v3"
 )
 
 func TestLoaders(t *testing.T) {
@@ -24,7 +26,6 @@ func TestLoaders(t *testing.T) {
 	empty := Empty()
 	_ = Scenario()
 
-	// Data lands in Tasks 2-6; each count is skipped while its data is empty.
 	counts := []struct {
 		name string
 		got  int
@@ -41,9 +42,6 @@ func TestLoaders(t *testing.T) {
 	}
 	for _, c := range counts {
 		t.Run(c.name, func(t *testing.T) {
-			if c.got == 0 {
-				t.Skip("data lands in Tasks 2–6")
-			}
 			if c.min && c.got < c.want {
 				t.Fatalf("got %d, want >= %d", c.got, c.want)
 			}
@@ -295,6 +293,35 @@ func TestRenderingsMatchSpec(t *testing.T) {
 	for _, r := range Renderings() {
 		got[r.Name] = r
 	}
+	// Args and exit, from the plan's Task 5 table.
+	base := []string{"-c", "kyn.config.yaml", "--base", "origin/main", "--head", "HEAD"}
+	argsOf := func(cmd string, extra ...string) []string {
+		return append(append([]string{cmd}, base...), extra...)
+	}
+	wantArgs := map[string]struct {
+		args []string
+		exit int
+	}{
+		"check-json":             {argsOf("check", "--format", "json"), 1},
+		"check-text":             {argsOf("check"), 1},
+		"check-text-show-passes": {argsOf("check", "--show-passes"), 1},
+		"explain-json":           {argsOf("explain", "--format", "json"), 0},
+		"explain-text":           {argsOf("explain"), 0},
+		"preview-json":           {argsOf("check", "--dry-run-resolve", "--format", "json"), 0},
+		"preview-text":           {argsOf("check", "--dry-run-resolve"), 0},
+		"sarif":                  {argsOf("check", "--format", "sarif"), 1},
+		"rdjson":                 {argsOf("check", "--format", "rdjson"), 1},
+		"checkstyle":             {argsOf("check", "--format", "checkstyle"), 1},
+	}
+	for name, w := range wantArgs {
+		r, ok := got[name]
+		if !ok {
+			continue // reported by the golden subtests below
+		}
+		if !reflect.DeepEqual(r.Args, w.args) || r.Exit != w.exit {
+			t.Errorf("%s: args %v exit %d, want args %v exit %d", name, r.Args, r.Exit, w.args, w.exit)
+		}
+	}
 	if len(got) != len(want) {
 		t.Errorf("have %d goldens, want %d", len(got), len(want))
 	}
@@ -317,5 +344,165 @@ func TestRenderingsMatchSpec(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestScenarioConfigMatchesSpec(t *testing.T) {
+	policy := specBlocks(t)["## 8"]
+	if len(policy) == 0 {
+		t.Fatal("03 section 8 has no block before its first subsection")
+	}
+	var sc struct {
+		Config string `yaml:"config"`
+	}
+	if err := yaml.Unmarshal(Scenario(), &sc); err != nil {
+		t.Fatalf("scenario.yaml: %v", err)
+	}
+	if sc.Config != policy[0]+"\n" {
+		t.Errorf("scenario config differs from the 03 section 8 policy\n--- scenario\n%s\n--- spec\n%s", sc.Config, policy[0])
+	}
+}
+
+func TestHeadlinesShape(t *testing.T) {
+	type row struct {
+		args         []string
+		files, disk  []string
+		exit         int
+		ok           bool
+		json, text   string
+		severityWarn bool
+		skipMissing  bool
+	}
+	base := []string{"-c", "kyn.config.yaml", "--files"}
+	want := map[string]row{
+		"fail":             {append(base, "a.go"), []string{"a.go"}, []string{"a.go", "a.txt"}, 1, false, "FAIL", "FAIL", false, false},
+		"fail-empty-guard": {append(base, "b.md", "--fail-on-empty"), []string{"b.md"}, []string{"a.go"}, 1, false, "FAIL", "FAIL (nothing matched: --fail-on-empty)", false, false},
+		"non-blocking":     {append(base, "a.go"), []string{"a.go"}, []string{"a.go", "a.txt"}, 0, true, "NON-BLOCKING", "NON-BLOCKING", true, false},
+		"pass":             {append(base, "a.go,a.txt"), []string{"a.go", "a.txt"}, []string{"a.go", "a.txt"}, 0, true, "PASS", "PASS", false, false},
+		"all-skipped":      {append(base, "a.go"), []string{"a.go"}, []string{"a.go"}, 0, true, "PASS", "PASS (nothing evaluated: 1 skipped)", false, true},
+		"nothing-matched":  {append(base, "b.md"), []string{"b.md"}, []string{"a.go"}, 0, true, "PASS", "PASS (nothing matched)", false, false},
+	}
+	got := Headlines()
+	if len(got) != len(want) {
+		t.Fatalf("have %d headline cases, want %d", len(got), len(want))
+	}
+	for _, h := range got {
+		t.Run(h.Name, func(t *testing.T) {
+			w, ok := want[h.Name]
+			if !ok {
+				t.Fatalf("unexpected case %q", h.Name)
+			}
+			if !reflect.DeepEqual(h.Args, w.args) || !reflect.DeepEqual(h.Files, w.files) || !reflect.DeepEqual(h.Disk, w.disk) {
+				t.Errorf("args %v files %v disk %v, want %v %v %v", h.Args, h.Files, h.Disk, w.args, w.files, w.disk)
+			}
+			if h.Exit != w.exit || h.OK != w.ok || h.JSONHeadline != w.json || h.TextHeadline != w.text {
+				t.Errorf("got exit %d ok %v %q %q, want %d %v %q %q", h.Exit, h.OK, h.JSONHeadline, h.TextHeadline, w.exit, w.ok, w.json, w.text)
+			}
+			if h.OK != (h.Exit == 0) {
+				t.Errorf("ok %v with exit %d", h.OK, h.Exit)
+			}
+			var doc struct {
+				Version int `yaml:"version"`
+				Rules   map[string]struct {
+					Match    string `yaml:"match"`
+					Related  string `yaml:"related"`
+					Expect   string `yaml:"expect"`
+					Severity string `yaml:"severity"`
+					SkipIf   string `yaml:"skipIf"`
+				} `yaml:"rules"`
+			}
+			if err := yaml.Unmarshal(h.Config, &doc); err != nil {
+				t.Fatalf("config: %v", err)
+			}
+			r, ok := doc.Rules["r"]
+			if doc.Version != 3 || len(doc.Rules) != 1 || !ok || r.Match != "{n}.go" || r.Related != "{n}.txt" || r.Expect != "touched" {
+				t.Fatalf("config is not the single rule r: %+v", doc)
+			}
+			if (r.Severity == "warn") != w.severityWarn || (r.SkipIf == "missing") != w.skipMissing ||
+				(r.Severity != "" && r.Severity != "warn") || (r.SkipIf != "" && r.SkipIf != "missing") {
+				t.Errorf("severity %q skipIf %q", r.Severity, r.SkipIf)
+			}
+		})
+	}
+}
+
+func TestEmptyMatchesSpec(t *testing.T) {
+	spec := specBlocks(t)["### `check --format json`"]
+	if len(spec) < 2 {
+		t.Fatal("03 section 8 has no empty-run block")
+	}
+	var buf bytes.Buffer
+	if err := json.Indent(&buf, []byte(spec[1]), "", "  "); err != nil {
+		t.Fatalf("indent: %v", err)
+	}
+	pass := buf.String() + "\n"
+	fail := strings.Replace(strings.Replace(pass, `"ok": true`, `"ok": false`, 1), `"headline": "PASS"`, `"headline": "FAIL"`, 1)
+	if fail == pass {
+		t.Fatal("empty-run block lacks ok/headline")
+	}
+	file := func(fmtName string, failOnEmpty bool) []string {
+		a := []string{"check", "-c", "kyn.config.yaml", "--files", "README.md", "--format", fmtName}
+		if failOnEmpty {
+			a = append(a, "--fail-on-empty")
+		}
+		return a
+	}
+	exact := map[string]struct {
+		args []string
+		exit int
+		out  string
+	}{
+		"empty-json":               {file("json", false), 0, pass},
+		"empty-fail-on-empty-json": {file("json", true), 1, fail},
+	}
+	args := map[string]struct {
+		args []string
+		exit int
+	}{
+		"empty-sarif":      {file("sarif", true), 1},
+		"empty-rdjson":     {file("rdjson", true), 1},
+		"empty-checkstyle": {file("checkstyle", true), 1},
+	}
+	got := map[string]Rendering{}
+	for _, r := range Empty() {
+		got[r.Name] = r
+	}
+	if len(got) != len(exact)+len(args) {
+		t.Fatalf("have %d empty outputs, want %d", len(got), len(exact)+len(args))
+	}
+	check := func(name string, wantArgs []string, wantExit int) Rendering {
+		r, ok := got[name]
+		if !ok {
+			t.Fatalf("%s missing", name)
+		}
+		if !reflect.DeepEqual(r.Args, wantArgs) || r.Exit != wantExit {
+			t.Errorf("%s: args %v exit %d, want %v %d", name, r.Args, r.Exit, wantArgs, wantExit)
+		}
+		return r
+	}
+	for name, w := range exact {
+		r := check(name, w.args, w.exit)
+		if string(r.Stdout) != w.out {
+			t.Errorf("%s differs from 03 section 8\n--- golden\n%s\n--- spec\n%s", name, r.Stdout, w.out)
+		}
+	}
+	for name, w := range args {
+		r := check(name, w.args, w.exit)
+		out := string(r.Stdout)
+		if !strings.Contains(out, "kyn/fail-on-empty") || !strings.Contains(out, "no rule produced an instance") {
+			t.Errorf("%s lacks the synthetic diagnostic", name)
+		}
+		if strings.Contains(out, "locations") || strings.Contains(out, `"location"`) {
+			t.Errorf("%s carries a location", name)
+		}
+		if name != "empty-checkstyle" {
+			var buf bytes.Buffer
+			if err := json.Indent(&buf, r.Stdout, "", "  "); err != nil || buf.String() != out {
+				t.Errorf("%s is not canonical two-space JSON", name)
+			}
+		}
+	}
+	if !strings.Contains(string(got["empty-checkstyle"].Stdout), `<file name="kyn.config.yaml">`) {
+		t.Error("checkstyle must file the diagnostic under kyn.config.yaml")
 	}
 }

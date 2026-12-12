@@ -1,0 +1,19 @@
+{
+  "args": [
+    "-c",
+    "kyn.config.yaml",
+    "--files",
+    "b.md",
+    "--fail-on-empty"
+  ],
+  "files": [
+    "b.md"
+  ],
+  "disk": [
+    "a.go"
+  ],
+  "exit": 1,
+  "ok": false,
+  "jsonHeadline": "FAIL",
+  "textHeadline": "FAIL (nothing matched: --fail-on-empty)"
+}

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<checkstyle version="10.0">
+  <file name="kyn.config.yaml">
+    <error severity="error" message="no rule produced an instance" source="kyn.kyn/fail-on-empty"></error>
+  </file>
+</checkstyle>

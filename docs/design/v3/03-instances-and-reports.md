@@ -197,7 +197,7 @@ key marked *absent* below is omitted, never written as `null`.
 
 JSON outputs (`check`, `explain`, preview, SARIF, RDJSON) are written with
 two-space indentation, one key per line, in the key order shown, and a trailing
-newline; the examples above are compacted for reading. Checkstyle is written
+newline; the examples below are compacted for reading. Checkstyle is written
 with two-space indentation and a trailing newline. Text outputs are exactly as
 shown, ending in a newline.
 
