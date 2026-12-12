@@ -8,6 +8,9 @@ Repository documentation for Kyn users, maintainers, and historical design work.
   documentation.
 - The published site is built only from [`docs/site/`](site). Keep installation,
   concepts, recipes, CLI reference, and troubleshooting current there.
+- The site's look lives beside the content: the landing page and theme
+  templates in [`docs/overrides/`](overrides), and styling in
+  [`docs/site/stylesheets/kyn.css`](site/stylesheets/kyn.css).
 
 ## Maintainer Guides
 

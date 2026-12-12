@@ -1,0 +1,421 @@
+{#-
+  Landing page. Selected by `template: home.html` in docs/site/index.md.
+
+  The page renders in the `hero` block and kyn.css hides the empty article
+  area that follows it. Terminal output below is real `kyn check` output from
+  e2e/projects/frontend-recipe; re-capture it if the text reporter changes.
+-#}
+{% extends "main.html" %}
+
+{% block htmltitle %}
+  <title>Kyn · Catch the file you forgot to change</title>
+{% endblock %}
+
+{% block hero %}
+{% set release = config.extra.release %}
+{% set semver = release.version | replace("v", "", 1) %}
+<div class="kyn-home" role="main">
+
+  <section class="kyn-hero">
+    <div class="kyn-wrap kyn-hero__grid">
+      <div>
+        <a class="kyn-pill" href="{{ release.notes | url }}">
+          <span class="kyn-pill__tag">{{ release.version }}</span>
+          Read the release notes <span class="kyn-arrow" aria-hidden="true">→</span>
+        </a>
+
+        <h1 class="kyn-hero__title">Catch the file you <span class="kyn-mark-text">forgot</span> to change.</h1>
+
+        <p class="kyn-hero__lede">
+          Component and story. Handler and test. Module and README.
+          <strong>Kyn turns the file relationships your team already checks in
+          review into a fast, deterministic policy</strong> for local runs and CI.
+        </p>
+
+        <div class="kyn-actions">
+          <a class="kyn-btn kyn-btn--primary" href="{{ 'getting-started/' | url }}">
+            Get started <span class="kyn-arrow" aria-hidden="true">→</span>
+          </a>
+          <a class="kyn-btn kyn-btn--ghost" href="{{ config.repo_url }}">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>
+            View on GitHub
+          </a>
+        </div>
+
+        <div class="kyn-install" data-kyn-tabs>
+          <div class="kyn-install__tabs" role="tablist" aria-label="Install method">
+            <button class="kyn-install__tab" role="tab" id="kyn-i-brew-tab" aria-controls="kyn-i-brew" aria-selected="true">Homebrew</button>
+            <button class="kyn-install__tab" role="tab" id="kyn-i-go-tab" aria-controls="kyn-i-go" aria-selected="false" tabindex="-1">Go</button>
+            <button class="kyn-install__tab" role="tab" id="kyn-i-scoop-tab" aria-controls="kyn-i-scoop" aria-selected="false" tabindex="-1">Scoop</button>
+            <button class="kyn-install__tab" role="tab" id="kyn-i-docker-tab" aria-controls="kyn-i-docker" aria-selected="false" tabindex="-1">Docker</button>
+          </div>
+          <div class="kyn-install__panel" role="tabpanel" id="kyn-i-brew" aria-labelledby="kyn-i-brew-tab">
+            <code class="kyn-install__cmd">brew tap dills122/tap &amp;&amp; brew install --cask dills122/tap/kyn</code>
+            <button class="kyn-copy" type="button" data-kyn-copy>Copy</button>
+          </div>
+          <div class="kyn-install__panel" role="tabpanel" id="kyn-i-go" aria-labelledby="kyn-i-go-tab" hidden>
+            <code class="kyn-install__cmd">go install github.com/dills122/kyn/cmd/kyn@{{ release.version }}</code>
+            <button class="kyn-copy" type="button" data-kyn-copy>Copy</button>
+          </div>
+          <div class="kyn-install__panel" role="tabpanel" id="kyn-i-scoop" aria-labelledby="kyn-i-scoop-tab" hidden>
+            <code class="kyn-install__cmd">scoop bucket add dills122 https://github.com/dills122/scoop-bucket; scoop install kyn</code>
+            <button class="kyn-copy" type="button" data-kyn-copy>Copy</button>
+          </div>
+          <div class="kyn-install__panel" role="tabpanel" id="kyn-i-docker" aria-labelledby="kyn-i-docker-tab" hidden>
+            <code class="kyn-install__cmd">docker pull ghcr.io/dills122/kyn:{{ semver }}</code>
+            <button class="kyn-copy" type="button" data-kyn-copy>Copy</button>
+          </div>
+          <p class="kyn-install__note">
+            Release archives and DEB, RPM, and APK packages too.
+            <a href="{{ 'install/' | url }}">All install options</a>
+          </p>
+        </div>
+      </div>
+
+      <div class="kyn-term" data-kyn-tabs>
+        <div class="kyn-term__bar">
+          <span class="kyn-term__dots" aria-hidden="true"><i></i><i></i><i></i></span>
+          <div class="kyn-term__tabs" role="tablist" aria-label="Example change set">
+            <button class="kyn-term__tab" role="tab" id="kyn-t-fail-tab" aria-controls="kyn-t-fail" aria-selected="true">Story left behind</button>
+            <button class="kyn-term__tab" role="tab" id="kyn-t-pass-tab" aria-controls="kyn-t-pass" aria-selected="false" tabindex="-1">Story updated</button>
+          </div>
+        </div>
+
+        <div role="tabpanel" id="kyn-t-fail" aria-labelledby="kyn-t-fail-tab">
+<pre class="kyn-term__body"><span class="t-prompt">$</span> <span class="t-cmd">kyn check -c kyn.config.yaml --files \
+    src/ui/button/button.component.ts</span>
+<span class="t-dim">kyn check</span>
+
+<span class="t-fail">FAIL</span>
+
+Rules failed: 1
+Warnings: 0
+Infos: 1
+
+<span class="t-fail">[ERROR]</span> story-sync
+<span class="t-dim">Family:</span> web-component
+<span class="t-dim">Instance:</span> src/ui/button/button
+<span class="t-dim">Status:</span> fail
+<span class="t-dim">Message:</span> Component changed but its existing story did not.
+<span class="t-dim">Changed files:</span>
+  - src/ui/button/button.component.ts
+<span class="t-dim">Expected files:</span>
+  - <span class="t-want">src/ui/button/button.stories.ts</span>
+
+<span class="t-info">[INFO]</span> design-review-signal
+<span class="t-dim">Family:</span> web-component
+<span class="t-dim">Instance:</span> src/ui/button/button
+<span class="t-dim">Status:</span> info
+<span class="t-dim">Message:</span> A component with a Figma sidecar changed.
+<span class="t-dim">Changed files:</span>
+  - src/ui/button/button.component.ts
+
+<span class="t-dim">Flags:</span>
+  - designReviewRequired</pre>
+          <div class="kyn-term__foot"><span class="kyn-dot t-fail"></span>exit 1 · rule failure</div>
+        </div>
+
+        <div role="tabpanel" id="kyn-t-pass" aria-labelledby="kyn-t-pass-tab" hidden>
+<pre class="kyn-term__body"><span class="t-prompt">$</span> <span class="t-cmd">kyn check -c kyn.config.yaml --files \
+    src/ui/button/button.component.ts,src/ui/button/button.stories.ts</span>
+<span class="t-dim">kyn check</span>
+
+<span class="t-pass">PASS</span>
+
+Rules failed: 0
+Warnings: 0
+Infos: 1
+
+<span class="t-info">[INFO]</span> design-review-signal
+<span class="t-dim">Family:</span> web-component
+<span class="t-dim">Instance:</span> src/ui/button/button
+<span class="t-dim">Status:</span> info
+<span class="t-dim">Message:</span> A component with a Figma sidecar changed.
+<span class="t-dim">Changed files:</span>
+  - src/ui/button/button.component.ts
+
+<span class="t-dim">Flags:</span>
+  - designReviewRequired</pre>
+          <div class="kyn-term__foot"><span class="kyn-dot t-pass"></span>exit 0 · policy passed</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="kyn-strip">
+    <div class="kyn-wrap kyn-strip__row">
+      <span>One executable. No daemon, no hosted service, no plugins.</span>
+      <ul class="kyn-chips" aria-label="Output formats">
+        <li class="kyn-chip">text</li>
+        <li class="kyn-chip">JSON</li>
+        <li class="kyn-chip">SARIF</li>
+        <li class="kyn-chip">RDJSON</li>
+        <li class="kyn-chip">Checkstyle</li>
+      </ul>
+    </div>
+  </div>
+
+  <section class="kyn-section">
+    <div class="kyn-wrap">
+      <p class="kyn-eyebrow">How it works</p>
+      <h2 class="kyn-h2">From diff to verdict, the same way every time.</h2>
+      <p class="kyn-lede">
+        Kyn evaluates a change set against relationships you define in YAML. It
+        does not inspect language syntax, call a service, or modify files.
+      </p>
+
+      <ol class="kyn-steps">
+        <li class="kyn-step">
+          <h3>Change set</h3>
+          <p>Changed files come from a Git diff, explicit paths, a file, or stdin.</p>
+        </li>
+        <li class="kyn-step">
+          <h3>Families</h3>
+          <p>Globs group those files into logical units: one component, one handler, one module.</p>
+        </li>
+        <li class="kyn-step">
+          <h3>Kin</h3>
+          <p>Path templates resolve each unit's related files, such as its story, test, or README.</p>
+        </li>
+        <li class="kyn-step">
+          <h3>Rules</h3>
+          <p>Each rule looks at what changed and what exists, then passes, warns, or fails.</p>
+        </li>
+        <li class="kyn-step">
+          <h3>Report</h3>
+          <p>Sorted results and a stable exit code, identical on a laptop and in CI.</p>
+        </li>
+      </ol>
+
+      <a class="kyn-link" href="{{ 'concepts/' | url }}">How Kyn works <span class="kyn-arrow" aria-hidden="true">→</span></a>
+    </div>
+  </section>
+
+  <section class="kyn-section">
+    <div class="kyn-wrap">
+      <p class="kyn-eyebrow">Policy as YAML</p>
+      <h2 class="kyn-h2">A rule you can read in a code review.</h2>
+      <p class="kyn-lede">
+        No shell scripts, no custom linters. Describe the relationship once and
+        every pull request gets the same check.
+      </p>
+
+      <div class="kyn-split">
+        <div class="kyn-code">
+          <div class="kyn-code__bar">kyn.config.yaml</div>
+<pre><span class="y-k">version</span><span class="y-p">:</span> <span class="y-n">2</span>
+
+<span class="y-k">families</span><span class="y-p">:</span>
+  <span class="y-p">-</span> <span class="y-k">id</span><span class="y-p">:</span> go-handler
+    <span class="y-k">groups</span><span class="y-p">:</span>
+      <span class="y-k">source</span><span class="y-p">:</span>
+        <span class="y-k">include</span><span class="y-p">:</span> <span class="y-p">[</span><span class="y-s">"internal/**/*_handler.go"</span><span class="y-p">]</span>
+    <span class="y-k">kin</span><span class="y-p">:</span>
+      <span class="y-k">test</span><span class="y-p">:</span> <span class="y-s">"{dir}/{name}_test.go"</span>
+
+<span class="y-k">rules</span><span class="y-p">:</span>
+  <span class="y-p">-</span> <span class="y-k">id</span><span class="y-p">:</span> handler-tests-sync
+    <span class="y-k">family</span><span class="y-p">:</span> go-handler
+    <span class="y-k">severity</span><span class="y-p">:</span> error
+    <span class="y-k">if</span><span class="y-p">:</span>
+      <span class="y-k">changedAny</span><span class="y-p">:</span> <span class="y-p">[</span>source<span class="y-p">]</span>
+      <span class="y-k">kinExists</span><span class="y-p">:</span> <span class="y-p">[</span>test<span class="y-p">]</span>
+    <span class="y-k">assert</span><span class="y-p">:</span>
+      <span class="y-k">kinChanged</span><span class="y-p">:</span> <span class="y-p">[</span>test<span class="y-p">]</span>
+    <span class="y-k">message</span><span class="y-p">:</span> <span class="y-s">"Handler changed but its existing test file did not."</span></pre>
+        </div>
+
+        <div>
+          <ol class="kyn-notes">
+            <li class="kyn-note">
+              <h3>Name the unit <code>families</code></h3>
+              <p>A family is one logical thing in your repository. Here, every handler under <code class="kyn-inline-code">internal/</code>.</p>
+            </li>
+            <li class="kyn-note">
+              <h3>Point at its kin <code>kin</code></h3>
+              <p>A path template resolves the related file. Each handler's test sits right beside it.</p>
+            </li>
+            <li class="kyn-note">
+              <h3>Scope the rule <code>if</code></h3>
+              <p>Only handlers that changed and already have a test are checked. Nothing else is noise.</p>
+            </li>
+            <li class="kyn-note">
+              <h3>State the expectation <code>assert</code></h3>
+              <p>The test has to be part of the same change set.</p>
+            </li>
+          </ol>
+
+          <div class="kyn-verdict">
+            <span class="kyn-verdict__code">exit 1</span>
+            <span>Miss it and Kyn names the exact file it expected.</span>
+          </div>
+
+          <a class="kyn-link" href="{{ 'config/' | url }}">Configure families and rules <span class="kyn-arrow" aria-hidden="true">→</span></a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="kyn-section">
+    <div class="kyn-wrap">
+      <p class="kyn-eyebrow">Recipes</p>
+      <h2 class="kyn-h2">Start with a relationship you already enforce by hand.</h2>
+      <p class="kyn-lede">
+        Each recipe is a working policy with the failing and passing commands
+        to try it.
+      </p>
+
+      <div class="kyn-cards">
+        <a class="kyn-card" href="{{ 'recipes/frontend/' | url }}">
+          <div class="kyn-pair" aria-hidden="true">
+            <span>button.component.ts</span>
+            <span class="kyn-pair__link">story</span>
+            <span class="kyn-pair__kin">button.stories.ts</span>
+          </div>
+          <h3>Frontend components</h3>
+          <p>Block component changes that leave an existing Storybook story behind.</p>
+          <span class="kyn-card__more">Read the recipe <span class="kyn-arrow" aria-hidden="true">→</span></span>
+        </a>
+        <a class="kyn-card" href="{{ 'recipes/go-api/' | url }}">
+          <div class="kyn-pair" aria-hidden="true">
+            <span>order_handler.go</span>
+            <span class="kyn-pair__link">test</span>
+            <span class="kyn-pair__kin">order_handler_test.go</span>
+          </div>
+          <h3>Go API tests</h3>
+          <p>Require the existing test when a handler or service changes.</p>
+          <span class="kyn-card__more">Read the recipe <span class="kyn-arrow" aria-hidden="true">→</span></span>
+        </a>
+        <a class="kyn-card" href="{{ 'recipes/terraform/' | url }}">
+          <div class="kyn-pair" aria-hidden="true">
+            <span>network/main.tf</span>
+            <span class="kyn-pair__link">readme</span>
+            <span class="kyn-pair__kin">network/README.md</span>
+          </div>
+          <h3>Terraform modules</h3>
+          <p>Warn when a module changes without its documentation.</p>
+          <span class="kyn-card__more">Read the recipe <span class="kyn-arrow" aria-hidden="true">→</span></span>
+        </a>
+        <a class="kyn-card" href="{{ 'ci/' | url }}">
+          <div class="kyn-pair" aria-hidden="true">
+            <span>kyn check</span>
+            <span class="kyn-pair__link">--format sarif</span>
+            <span class="kyn-pair__kin">code scanning</span>
+          </div>
+          <h3>CI adoption</h3>
+          <p>GitHub Actions, GitLab CI, containers, reviewdog, and code scanning.</p>
+          <span class="kyn-card__more">Read the guide <span class="kyn-arrow" aria-hidden="true">→</span></span>
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <section class="kyn-section">
+    <div class="kyn-wrap">
+      <p class="kyn-eyebrow">Built for CI</p>
+      <h2 class="kyn-h2">Boring where it counts.</h2>
+      <p class="kyn-lede">
+        A policy check should never be the flaky part of your pipeline.
+      </p>
+
+      <div class="kyn-bento">
+        <div class="kyn-tile">
+          <span class="kyn-tile__icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3 4 7.5v9L12 21l8-4.5v-9L12 3Z"/><path d="M4 7.5 12 12l8-4.5M12 12v9"/></svg></span>
+          <h3>Stateless</h3>
+          <p>A single executable that reads your config and a change set. Nothing to host, nothing left running.</p>
+        </div>
+        <div class="kyn-tile">
+          <span class="kyn-tile__icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 6h10M4 12h7M4 18h4M17 5v14m0 0-3-3m3 3 3-3"/></svg></span>
+          <h3>Deterministic</h3>
+          <p>Results are sorted, so the same change set produces the same report locally and in CI.</p>
+        </div>
+        <div class="kyn-tile">
+          <span class="kyn-tile__icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 19v-5m7 5V9m7 10V5"/></svg></span>
+          <h3>Adopt gradually</h3>
+          <p>Start with advisory warnings. Tighten the policy once the signal proves useful.</p>
+        </div>
+        <div class="kyn-tile kyn-tile--wide">
+          <span class="kyn-tile__icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 8 4 4-4 4M12 16h7"/></svg></span>
+          <h3>Exit codes are stable API</h3>
+          <p>CI can tell a policy failure from broken tool setup instead of treating every nonzero result the same.</p>
+          <ul class="kyn-codes">
+            <li><b>0</b>Policy passed</li>
+            <li><b>1</b>A rule blocked</li>
+            <li><b>2</b>Usage or config error</li>
+            <li><b>3</b>Runtime or provider error</li>
+          </ul>
+        </div>
+        <div class="kyn-tile">
+          <span class="kyn-tile__icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="m20 20-4.5-4.5"/></svg></span>
+          <h3>Explains itself</h3>
+          <p><code class="kyn-inline-code">kyn explain</code> reports why each applicable rule passed or failed, so nobody guesses at a red build.</p>
+        </div>
+      </div>
+
+      <a class="kyn-link" href="{{ 'reference/' | url }}">CLI and exit-code reference <span class="kyn-arrow" aria-hidden="true">→</span></a>
+    </div>
+  </section>
+
+  <section class="kyn-section kyn-cta">
+    <div class="kyn-wrap">
+      <h2 class="kyn-h2">Your first rule in five minutes.</h2>
+      <p class="kyn-lede">
+        Run <code class="kyn-inline-code">kyn init --preset web-ui</code> for a starter
+        policy, or pick <code class="kyn-inline-code">api</code>,
+        <code class="kyn-inline-code">proto</code>, or
+        <code class="kyn-inline-code">iac</code>.
+      </p>
+      <div class="kyn-actions">
+        <a class="kyn-btn kyn-btn--primary" href="{{ 'getting-started/' | url }}">
+          Get started <span class="kyn-arrow" aria-hidden="true">→</span>
+        </a>
+        <a class="kyn-btn kyn-btn--ghost" href="{{ 'presets/' | url }}">Browse presets</a>
+      </div>
+    </div>
+  </section>
+
+</div>
+
+<script>
+  (function () {
+    document.querySelectorAll("[data-kyn-tabs]").forEach(function (root) {
+      var tabs = Array.prototype.slice.call(root.querySelectorAll('[role="tab"]'));
+
+      function select(tab) {
+        tabs.forEach(function (other) {
+          var on = other === tab;
+          other.setAttribute("aria-selected", on ? "true" : "false");
+          other.tabIndex = on ? 0 : -1;
+          document.getElementById(other.getAttribute("aria-controls")).hidden = !on;
+        });
+      }
+
+      tabs.forEach(function (tab, index) {
+        tab.addEventListener("click", function () { select(tab); });
+        tab.addEventListener("keydown", function (event) {
+          var step = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
+          if (!step) return;
+          var next = tabs[(index + step + tabs.length) % tabs.length];
+          select(next);
+          next.focus();
+        });
+      });
+    });
+
+    document.querySelectorAll("[data-kyn-copy]").forEach(function (button) {
+      button.addEventListener("click", function () {
+        var text = button.parentElement.querySelector("code").textContent.trim();
+        if (!navigator.clipboard) return;
+        navigator.clipboard.writeText(text).then(function () {
+          button.textContent = "Copied";
+          button.setAttribute("data-copied", "");
+          setTimeout(function () {
+            button.textContent = "Copy";
+            button.removeAttribute("data-copied");
+          }, 1600);
+        });
+      });
+    });
+  })();
+</script>
+{% endblock %}
