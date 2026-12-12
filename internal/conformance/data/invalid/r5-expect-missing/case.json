@@ -12,5 +12,5 @@
     "a.go"
   ],
   "exit": 2,
-  "stderr": "invalid config: kyn.config.yaml:6:5: rule \"r\": expect: missing is not a value; write absent to require that the related file does not exist"
+  "stderr": "invalid config: kyn.config.yaml:6:5: rule \"r\": expect: missing is a skipIf state, not an expect value; write absent to require that the related file does not exist"
 }

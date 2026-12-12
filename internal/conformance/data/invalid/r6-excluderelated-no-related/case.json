@@ -12,5 +12,5 @@
     "a.go"
   ],
   "exit": 2,
-  "stderr": "invalid config: kyn.config.yaml:7:5: rule \"r\": excludeRelated: requires related, because it changes how related is read; add related or remove excludeRelated"
+  "stderr": "invalid config: kyn.config.yaml:7:5: rule \"r\": excludeRelated: requires related, because it decides whether paths shaped like related are set aside; add related or remove excludeRelated"
 }

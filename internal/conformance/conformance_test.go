@@ -151,6 +151,16 @@ func TestInvalidCorpusShape(t *testing.T) {
 		t.Fatalf("cases = %v, want %v", got, want)
 	}
 	prefix := regexp.MustCompile(`^invalid config: kyn\.config\.yaml:[1-9][0-9]*:[1-9][0-9]*: `)
+	fieldColon := regexp.MustCompile(`(\w+): `)
+	stutters := func(s string) string {
+		for _, m := range fieldColon.FindAllStringSubmatchIndex(s, -1) {
+			word, rest := s[m[2]:m[3]], s[m[1]:]
+			if strings.HasPrefix(rest, word+" ") || strings.HasPrefix(rest, word+":") {
+				return word + ": " + word
+			}
+		}
+		return ""
+	}
 	for _, c := range cases {
 		t.Run(c.Name, func(t *testing.T) {
 			if len(strings.TrimSpace(string(c.Config))) == 0 {
@@ -162,10 +172,14 @@ func TestInvalidCorpusShape(t *testing.T) {
 			if !prefix.MatchString(c.Stderr) || strings.Contains(c.Stderr, "\n") {
 				t.Fatalf("stderr is not one line in the validation format: %q", c.Stderr)
 			}
+			if m := stutters(c.Stderr); m != "" {
+				t.Fatalf("field prefix repeated (%q) in %q", m, c.Stderr)
+			}
 			if strings.HasPrefix(c.Name, "doc-version-") != strings.Contains(c.Stderr, "this kyn reads config version 3; ") {
 				t.Fatalf("version message mismatch for %q", c.Stderr)
 			}
-			if strings.HasPrefix(c.Name, "doc-") != !strings.Contains(c.Stderr, `rule "`) {
+			docLevel := strings.HasPrefix(c.Name, "doc-") || c.Name == "r1-duplicate-id"
+			if docLevel == strings.Contains(c.Stderr, `rule "`) {
 				t.Fatalf("rule prefix mismatch for %q", c.Stderr)
 			}
 			if len(c.Args) < 4 || c.Args[0] != "-c" || c.Args[1] != "kyn.config.yaml" || c.Args[2] != "--files" {

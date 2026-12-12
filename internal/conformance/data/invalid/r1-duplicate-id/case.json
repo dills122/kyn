@@ -12,5 +12,5 @@
     "a.go"
   ],
   "exit": 2,
-  "stderr": "invalid config: kyn.config.yaml:7:3: rule \"r\": id: duplicate rule ID; the first \"r\" is at line 3, so rename one of them"
+  "stderr": "invalid config: kyn.config.yaml:7:3: rules: rule ID \"r\" appears twice; give each rule a unique ID"
 }

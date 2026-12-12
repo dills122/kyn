@@ -1,12 +1,12 @@
 version: 2
 
 families:
-  - id: order-handler
+  - id: go-api-handler
     groups:
       source:
         include:
-          - "internal/**/*_handler.go"
-          - "internal/**/*_service.go"
+          - "internal/**/*handler.go"
+          - "internal/**/*service.go"
       tests:
         include:
           - "internal/**/*_test.go"
@@ -18,12 +18,12 @@ families:
       test: "{dir}/{name}_test.go"
 
 rules:
-  - id: handler-tests-sync
-    family: order-handler
+  - id: api-tests-sync
+    family: go-api-handler
     severity: error
     if:
       changedAny: [source]
       kinExists: [test]
     assert:
       kinChanged: [test]
-    message: "Handler or service changed but its test file did not."
+    message: "API source changed but test did not."
