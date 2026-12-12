@@ -549,6 +549,12 @@ diagnostic. It has no source, so: SARIF has no `locations`; RDJSON has no
 config path relative to `--cwd` (its base name when the config is outside
 `--cwd`), never an absolute path.
 
+The shapes are exact. The SARIF result has only `ruleId`, `level` and `message`
+(no `locations`, `relatedLocations` or `properties`). The RDJSON diagnostic has
+only `message`, `severity`, `source` and `code` (no `location`, `range` or
+`originalOutput`). The Checkstyle `<error>` has only `severity`, `message` and
+`source` (no `line` or `column`).
+
 ## 9. Resolve preview
 
 `--dry-run-resolve` runs matching, binding and resolution (rules 9 to 11
