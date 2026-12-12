@@ -12,5 +12,5 @@
     "a.go"
   ],
   "exit": 2,
-  "stderr": "invalid config: kyn.config.yaml:6:5: rule \"r\": skipIf: skipIf: absent is allowed only with expect: none; a removal never skips a rule that asserts something"
+  "stderr": "invalid config: kyn.config.yaml:6:5: rule \"r\": skipIf: absent is allowed only with expect: none; a removal never skips a rule that asserts something"
 }

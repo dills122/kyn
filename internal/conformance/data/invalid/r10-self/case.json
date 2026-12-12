@@ -12,5 +12,5 @@
     "src/main.go"
   ],
   "exit": 2,
-  "stderr": "invalid config: kyn.config.yaml:5:5: rule \"r\": related: related \"src/main.go\" resolves to \"src/main.go\" for the source \"src/main.go\", so a file would be related to itself; exclude that path from match or change related"
+  "stderr": "invalid config: kyn.config.yaml:5:5: rule \"r\": related \"src/main.go\" resolves to \"src/main.go\" for the source \"src/main.go\", so a file would be related to itself; exclude that path from match or change related"
 }

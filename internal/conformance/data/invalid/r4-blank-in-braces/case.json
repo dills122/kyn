@@ -12,5 +12,5 @@
     "a.go"
   ],
   "exit": 2,
-  "stderr": "invalid config: kyn.config.yaml:5:5: rule \"r\": related: related \"{dir}/{ name }_test.go\": whitespace inside {}: \"{ name }\""
+  "stderr": "invalid config: kyn.config.yaml:5:5: rule \"r\": related \"{dir}/{ name }_test.go\": whitespace inside {}: \"{ name }\""
 }

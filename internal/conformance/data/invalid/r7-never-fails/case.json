@@ -12,5 +12,5 @@
     "a.go"
   ],
   "exit": 2,
-  "stderr": "invalid config: kyn.config.yaml:7:5: rule \"r\": expect: expect absent can never fail with skipIf: exists, so it checks nothing; use expect: none with flags to report without failing"
+  "stderr": "invalid config: kyn.config.yaml:7:5: rule \"r\": expect absent can never fail with skipIf: exists, so it checks nothing; use expect: none with flags to report without failing"
 }

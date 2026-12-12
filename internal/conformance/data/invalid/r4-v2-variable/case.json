@@ -12,5 +12,5 @@
     "a.go"
   ],
   "exit": 2,
-  "stderr": "invalid config: kyn.config.yaml:5:5: rule \"r\": related: related uses {name} but match does not capture it; v3 variables come from match, for example src/**/{name}.component.ts captures name"
+  "stderr": "invalid config: kyn.config.yaml:5:5: rule \"r\": related uses {name} but match does not capture it; v3 variables come from match, for example src/**/{name}.component.ts captures name"
 }

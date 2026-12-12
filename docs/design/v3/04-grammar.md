@@ -494,7 +494,7 @@ key (`relatd:`) is named as unknown rather than reported as a missing
 
 **Message format.** Every validation error is one line on stderr:
 `invalid config: <config path relative to --cwd>:<line>:<column>: rule "<id>": <field>: <text>`.
-`<line>:<column>` are those of the field's YAML key. Document-level errors
+`<line>:<column>` are those of the field's YAML key. The `<field>: ` prefix is omitted when the text already begins with the field name followed by a space or a colon (`rule "r": skipIf: absent is allowed only with ...`, not `skipIf: skipIf: absent ...`). Document-level errors
 (`version`, `rules`, top-level keys) omit `rule "<id>": ` and use the key's
 position. Rule 7 errors use field `expect`, and rule 6's `skipIf: absent` error uses field `skipIf`. Rule 7 names its gate as `skipIf: <value>`, or `no skipIf` when there
 is none, and writes `<expect>` as the YAML flow list in canonical order
