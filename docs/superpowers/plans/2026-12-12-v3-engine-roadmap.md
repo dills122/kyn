@@ -1,0 +1,54 @@
+# Kyn v3 engine: build-out roadmap
+
+**Spec:** `docs/design/v3/` (merged in #50). The order follows
+`06-cutover.md`, "Order of work"; the gates follow `07-conformance.md`.
+
+The design spans six subsystems, so the build is split into seven plans. Each
+plan produces working, tested code on its own. Only the matcher plan
+(Plan 1) is written in detail now. Each later plan is written when its
+predecessors land, against the interfaces they actually ship.
+
+## Approach: build beside v2, cut over once
+
+v2 stays on `main`, shippable, until the cutover plan. Each v3 subsystem lands
+as a new package with its own tests and no CLI wiring. Plan 6 then does
+everything at once: it wires the CLI to the new packages, deletes v1 and v2,
+rewrites presets and e2e projects, and replaces the goldens. That is the one
+reviewed contract event that `06-cutover.md` asks for. Nothing user-visible
+changes before Plan 6.
+
+| v3 package | Replaces at cutover | Owns |
+| --- | --- | --- |
+| `internal/glob` (renamed from `internal/globv3` in Plan 1) | `internal/matcher` | dialect, captures, binding, templates, related shape, path predicates |
+| `internal/policy` | `internal/config` | document decode, normalized model (`03` §7), rules 1–8 |
+| `internal/changeset` | `internal/changes` | git (`--relative -z`, removals, head identity, presence), `--name-status`, supplied-path steps 1–8 |
+| `internal/engine` | `internal/family`, `internal/rules` | set aside, instances, rules 9–11, states, skipIf/expect, reasons, flags, summary, headline |
+| `internal/render` | `internal/report` | the nine renderings of `03` §8 |
+| `conformance/` (test-only data) | — | hand-written layer 1 table, report goldens, invalid corpus |
+
+## Plans
+
+| # | Plan | Depends on | Parallel with | Done when |
+| --- | --- | --- | --- | --- |
+| 1 | **Matcher** (`internal/glob`) | — | 2 | Gate A of `07` passes against the hand-written rows and the bounded reference; the mutation check is red for every planted bug; the work bound holds |
+| 2 | **Contracts as data** (`conformance/`) | — | 1, 4 | 95 git-mode and 76 plain-path cells, the nine `03` §8 renderings, the six empty/headline variants, and one invalid config per rule (with exact messages) are checked in and reviewed. No implementation yet |
+| 3 | **Policy loader** (`internal/policy`) | 1 | 4 | Gate B passes: version read first, document root, rules 1–8, the 36-combination rule 6/7 table |
+| 4 | **Change collection** (`internal/changeset`) | — | 1, 2, 3 | git, name-status and plain providers; steps 1–8 of `02` §6; head identity and presence (`lstat`); exit 2 vs 3 classification. Tested on repositories built by a fixture helper (the same helper Plan 6 needs) |
+| 5 | **Engine and renderers** (`internal/engine`, `internal/render`) | 1, 2, 3, 4 | — | Gate C plus layer 1 (95 + 76 cells) pass in-process against Plan 2's table; the nine renderings match Plan 2's goldens byte for byte |
+| 6 | **Cutover** | 5 | — | CLI wired: `--name-status` added, `explain --fail-on-empty`/`--summary-only` removed, `config migrate` deleted. v1, v2 and the old packages deleted. Presets and e2e projects rewritten. Layer 2 rows and the fixtures outside the matrix run against the real binary. The CI-recipe test reads `02` §6 from disk. The docs check compares every recipe copy. Exit criteria 1–9 of `07` pass |
+| 7 | **Docs and release** | 6 | — | Site docs, recipes and tutorial traps from `06`; changelog; release acceptance in `06`; the set-aside measurement in `07`; optional last v2 patch |
+
+Plan 2 comes before any plan that consumes its data (3 and 5). That is how
+`07`'s "hand-written expectations checked in first" is honored without
+blocking the matcher, which has its own hand-written rows (Plan 1, Task 2).
+
+## Standing rules for every plan
+
+- Go `1.22` floor (`go.mod`, and the CI test matrix runs `1.22.x`): no
+  range-over-func, no iterator packages.
+- `gofmt`, `go vet` and golangci-lint v2 (CI) clean. Staticcheck QF rules apply
+  to new code.
+- Exit codes `0` success, `1` rule failure, `2` usage/config, `3`
+  runtime/provider (`AGENTS.md`). `02` §6 says which error gets which.
+- Deterministic ordering everywhere. Slices, never maps, in any output path.
+- No CLI, config, report or golden change outside Plan 6.
