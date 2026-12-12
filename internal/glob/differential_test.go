@@ -174,7 +174,7 @@ func TestAgreesWithReference(t *testing.T) {
 	}
 	t.Logf("%d accepted globs, %d pairs, %d matched; %d layer 0 globs", accepted, pairs, matched, rows)
 
-	if tieSeen {
+	if tieSeen.Load() {
 		t.Fatal("Bind saw two longest candidates that bind different values")
 	}
 }

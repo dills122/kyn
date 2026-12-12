@@ -2,12 +2,31 @@ package glob
 
 import (
 	"strings"
+	"sync/atomic"
 	"unicode/utf8"
 )
 
 // tieSeen is a test hook: Bind sets it when two longest candidates for a
-// capture bind different values, which Compile's rules make unreachable.
-var tieSeen bool
+// capture bind different values, which Compile's rules make unreachable. Such
+// a tie would make Bind diverge from the definition (a later capture could
+// prefer the other end). It cannot happen because Compile's rules make
+// equal-length candidates for a capture share their start, so they have the
+// same value.
+var tieSeen atomic.Bool
+
+// mut plants known bugs for TestMutationsAreCaught. The zero value is the
+// correct behavior. Tests set the flags sequentially, never concurrently, and
+// restore them; production code only reads them.
+var mut struct{ qByte, shortest, shapeIndependent bool }
+
+// qNext is where a '?' at pos ends: one code point, or one byte under the
+// qByte mutation.
+func (b *binder) qNext(pos int) int {
+	if mut.qByte {
+		return pos + 1
+	}
+	return b.next[pos]
+}
 
 // Bind returns the values of the glob's captures on p, in capture order, and
 // ok=false when the glob does not match p. The values are the binding of
@@ -146,7 +165,7 @@ func (b *binder) backward() {
 			}
 		case tQ:
 			for pos := 0; pos <= n; pos++ {
-				c[pos] = b.inSeg(pos) && after[b.next[pos]]
+				c[pos] = b.inSeg(pos) && after[b.qNext(pos)]
 			}
 		case tStar, tCap:
 			// star[pos]: some end reached from pos by zero or more code points
@@ -206,7 +225,7 @@ func (b *binder) advance(cur []bool, from, to int) []bool {
 		case tQ:
 			for pos := 0; pos <= n; pos++ {
 				if cur[pos] && b.inSeg(pos) {
-					out[b.next[pos]] = true
+					out[b.qNext(pos)] = true
 				}
 			}
 		case tStar:
@@ -314,7 +333,7 @@ func (b *binder) capture(starts []bool, ci int) (string, []bool) {
 		if first[e] < 0 || !after[e] {
 			continue
 		}
-		if _, l := val(first[e], e); l > bestLen {
+		if _, l := val(first[e], e); bestLen < 0 || (mut.shortest && l < bestLen) || (!mut.shortest && l > bestLen) {
 			best, bestLen = e, l
 		}
 	}
@@ -330,7 +349,7 @@ func (b *binder) capture(starts []bool, ci int) (string, []bool) {
 		if w, l := val(first[e], e); l == bestLen {
 			ends[e] = true
 			if w != v {
-				tieSeen = true
+				tieSeen.Store(true)
 			}
 		}
 	}

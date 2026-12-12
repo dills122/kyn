@@ -308,7 +308,7 @@ func (sp *shapePattern) matchSegs(i int, segs []string, b map[string]string) boo
 		for k := 0; k <= len(segs); k++ {
 			v := strings.Join(segs[:k], "/")
 			old, bound := b[ts.multi]
-			if bound && old != v {
+			if bound && old != v && !mut.shapeIndependent {
 				continue
 			}
 			b[ts.multi] = v
@@ -335,7 +335,7 @@ func matchParts(parts []shapePart, s string, b map[string]string, rest func() bo
 	if pt.v == "" {
 		return strings.HasPrefix(s, pt.lit) && matchParts(parts[1:], s[len(pt.lit):], b, rest)
 	}
-	if old, bound := b[pt.v]; bound {
+	if old, bound := b[pt.v]; bound && !mut.shapeIndependent {
 		return strings.HasPrefix(s, old) && matchParts(parts[1:], s[len(old):], b, rest)
 	}
 	for end := 1; end <= len(s); end++ {
