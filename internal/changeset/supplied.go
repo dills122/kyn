@@ -25,8 +25,8 @@ type entry struct {
 	line   int
 }
 
-func supplied(src string, line int, path, msg string) *Error {
-	return &Error{Exit: 2, Source: src, Line: line, Path: path, Msg: msg}
+func supplied(src string, line int, p, msg string) *Error {
+	return &Error{Exit: 2, Source: src, Line: line, Path: p, Msg: msg}
 }
 
 // splitFiles is step 1 for --files: it splits on commas, rejects an item with a
@@ -82,18 +82,21 @@ func parseLine(line string, nameStatus bool, src string, n int) (entry, bool, *E
 	switch {
 	case st == "A" || st == "M" || st == "D" || st == "T":
 		e.status = st[0]
-	case st == "R":
+	case st == "R" || (strings.HasPrefix(st, "R") && !isDigits(st[1:])):
 		return entry{}, false, supplied(src, n, "", notStatusLine)
-	case st[0] == 'R' && isDigits(st[1:]):
-		score := 1 << 30
-		if len(st) <= 4 {
-			score, _ = strconv.Atoi(st[1:])
+	case strings.HasPrefix(st, "R"):
+		digits := strings.TrimLeft(st[1:], "0")
+		score := 0
+		if len(digits) > 3 {
+			score = 101
+		} else if digits != "" {
+			score, _ = strconv.Atoi(digits)
 		}
 		if score > 100 {
-			return entry{}, false, supplied(src, n, "", fmt.Sprintf("rename score %s is above 100", strings.TrimLeft(st[1:], "0")))
+			return entry{}, false, supplied(src, n, "", fmt.Sprintf("rename score %s is above 100", digits))
 		}
 		e.status, e.score, want = 'R', score, 3
-	case st[0] == 'C':
+	case strings.HasPrefix(st, "C"):
 		return entry{}, false, supplied(src, n, "", fmt.Sprintf("status %q (copy) is not supported; kyn never asks git for copies", st))
 	case st == "U":
 		return entry{}, false, supplied(src, n, "", `status "U" (unmerged): resolve the merge first`)
