@@ -143,7 +143,7 @@ func presence(es []entry, cwd, src string) *Error {
 		if missing != nil {
 			continue
 		}
-		var p, word string
+		var p, word, rename string
 		switch e.status {
 		case 'A':
 			p, word = e.paths[0], "added"
@@ -153,11 +153,16 @@ func presence(es []entry, cwd, src string) *Error {
 			p, word = e.paths[0], "modified"
 		case 'R':
 			p, word = e.paths[1], "renamed to"
+			rename = e.paths[0]
 		default:
 			continue
 		}
 		if !exists(cwd, p) {
-			missing = supplied(src, 0, p, p+" is "+word+" in the input but is not in the working tree; check out head")
+			msg := p + " is " + word + " in the input but is not in the working tree; check out head"
+			if rename != "" {
+				msg = rename + " is renamed to " + p + " in the input but " + p + " is not in the working tree; check out head"
+			}
+			missing = supplied(src, e.line, p, msg)
 		}
 	}
 	if missing == nil {

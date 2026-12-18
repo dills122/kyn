@@ -119,10 +119,10 @@ func TestFromSuppliedRenameSourceConflict(t *testing.T) {
 func TestFromSuppliedPresence(t *testing.T) {
 	cwd := writeFiles(t, "src/here.go")
 	for _, c := range []struct{ line, msg string }{
-		{"A\tsrc/x.go", "src/x.go is added in the input but is not in the working tree; check out head"},
-		{"M\tsrc/x.go", "src/x.go is modified in the input but is not in the working tree; check out head"},
-		{"T\tsrc/x.go", "src/x.go is modified in the input but is not in the working tree; check out head"},
-		{"R90\tsrc/old.go\tsrc/x.go", "src/x.go is renamed to in the input but is not in the working tree; check out head"},
+		{"A\tsrc/x.go", "stdin:1: src/x.go is added in the input but is not in the working tree; check out head"},
+		{"M\tsrc/x.go", "stdin:1: src/x.go is modified in the input but is not in the working tree; check out head"},
+		{"T\tsrc/x.go", "stdin:1: src/x.go is modified in the input but is not in the working tree; check out head"},
+		{"R90\tsrc/old.go\tsrc/x.go", "stdin:1: src/old.go is renamed to src/x.go in the input but src/x.go is not in the working tree; check out head"},
 	} {
 		wantErr(t, Input{Cwd: cwd, Stream: strings.NewReader(c.line + "\nM\tsrc/here.go\n"), Source: "stdin", NameStatus: true}, c.msg)
 	}
@@ -191,4 +191,10 @@ func TestFromSuppliedStepErrorsPropagate(t *testing.T) {
 			m := err.(*Error).Msg
 			return strings.TrimPrefix(m, "/abs: ")
 		}())
+}
+
+func TestFromSuppliedPresenceNamesListingLine(t *testing.T) {
+	cwd := writeFiles(t, "a.go")
+	wantErr(t, Input{Cwd: cwd, Stream: strings.NewReader("M\ta.go\n\nA\tgone.go\n"), Source: "stdin", NameStatus: true},
+		"stdin:3: gone.go is added in the input but is not in the working tree; check out head")
 }
