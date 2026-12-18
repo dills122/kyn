@@ -70,8 +70,9 @@ func TestValidateAuthored(t *testing.T) {
 func TestValidateOrder(t *testing.T) {
 	// A bad glob and a bad expect in one rule: the glob wins.
 	got := parseErr("version: 3\nrules:\n  r:\n    match: a/[x]\n    expect: bogus\n")
-	if !strings.Contains(got, "match: glob") {
-		t.Fatalf("glob should win: %s", got)
+	wantGlob := `4:5: rule "r": match: glob "a/[x]": v3 globs have no character classes, and [ ] cannot be written literally; use ? in place of each bracket to match a directory such as [slug]`
+	if got != wantGlob {
+		t.Fatalf("glob should win:\ngot  %s\nwant %s", got, wantGlob)
 	}
 	// touched without related, and a capture: rule 6 wins over rule 4.
 	got = parseErr("version: 3\nrules:\n  r:\n    match: src/{n}.go\n    expect: touched\n")
@@ -137,5 +138,55 @@ rules:
 	}
 	if info.Severity != "info" || info.Related != nil || info.Selector == nil {
 		t.Fatalf("%+v", info)
+	}
+}
+
+func TestOneLineMessages(t *testing.T) {
+	cases := []struct{ name, src, want string }{
+		{"escaped newline", "version: \"3\\n\"\nrules: {}\n", `the file says "3\n"`},
+		{"literal block", "version: |\n  3\nrules: {}\n", `the file says "3\n"`},
+		{"tagged str", "version: !!str 3\nrules: {}\n", `the file says !!str 3`},
+		{"tagged custom", "version: !v 3\nrules: {}\n", `the file says !v 3`},
+		{"excludeRelated tag", "version: 3\nrules:\n  r:\n    match: a\n    excludeRelated: !x true\n", `must be true or false, not !x true`},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			got := parseErr(c.src)
+			if !strings.HasSuffix(got, c.want) {
+				t.Fatalf("got %q, want suffix %q", got, c.want)
+			}
+		})
+	}
+	t.Run("top-level key", func(t *testing.T) {
+		_, err := Parse("kyn.config.yaml", []byte("version: 3\nrules: {}\n\"a\\nb\": 1\n"))
+		if err == nil {
+			t.Fatal("want error")
+		}
+		if want := `unknown top-level key`; !strings.Contains(err.Error(), want) {
+			t.Fatalf("got %q", err.Error())
+		}
+		if strings.ContainsAny(err.Error(), "\n\r") || !strings.Contains(err.Error(), `"a\nb": unknown top-level key`) {
+			t.Fatalf("got %q", err.Error())
+		}
+	})
+	t.Run("unknown rule field", func(t *testing.T) {
+		got := parseErr("version: 3\nrules:\n  r:\n    \"a\\tb\": 1\n")
+		if strings.ContainsAny(got, "\n\r\t") || !strings.Contains(got, `"a\tb": unknown field`) {
+			t.Fatalf("got %q", got)
+		}
+	})
+	t.Run("escape byte", func(t *testing.T) {
+		_, err := Parse("kyn.config.yaml", []byte("version: \"\\e[31mX\"\nrules: {}\n"))
+		if err == nil || strings.ContainsRune(err.Error(), 0x1b) {
+			t.Fatalf("got %v", err)
+		}
+	})
+}
+
+func TestEmptyChangeType(t *testing.T) {
+	got := parseErr("version: 3\nrules:\n  r:\n    match: a\n    changeType: []\n    expect: none\n    message: m\n")
+	want := `5:5: rule "r": changeType: is empty; remove the key to apply to every change type`
+	if got != want {
+		t.Fatalf("got %q\nwant %q", got, want)
 	}
 }

@@ -158,6 +158,9 @@ func (r *Rule) checkRule6() *Error {
 			return r.Errorf("skipIf", fmt.Sprintf("%q is not a skipIf value; use missing or exists, or absent with expect: none", string(r.SkipIf)))
 		}
 	}
+	if r.has("changeType") && len(r.ChangeType) == 0 {
+		return r.Errorf("changeType", "is empty; remove the key to apply to every change type")
+	}
 	for _, c := range r.ChangeType {
 		switch c {
 		case "added", "modified", "renamed":

@@ -77,7 +77,8 @@ func (r *Rule) decode(n *yaml.Node) *Error {
 		case "match", "exclude", "excludeRelated", "related", "expect", "skipIf",
 			"changeType", "severity", "message", "why", "flags":
 		default:
-			return fail(name + ": " + ruleFieldsText)
+			shown := quoteName(name)
+			return &Error{Path: r.path, Pos: pos, Rule: r.ID, Field: shown, Text: shown + ": " + ruleFieldsText}
 		}
 		if seen[name] {
 			return fail(name + ": appears twice in the rule; keep one")
@@ -185,18 +186,4 @@ func sortedSet(in []string) []string {
 	}
 	sort.Strings(out)
 	return out
-}
-
-// written shows a value as it was written: quotes included.
-func written(v *yaml.Node) string {
-	if v.Kind != yaml.ScalarNode {
-		return describeKind(v)
-	}
-	switch v.Style & (yaml.DoubleQuotedStyle | yaml.SingleQuotedStyle) {
-	case yaml.DoubleQuotedStyle:
-		return `"` + v.Value + `"`
-	case yaml.SingleQuotedStyle:
-		return "'" + v.Value + "'"
-	}
-	return v.Value
 }

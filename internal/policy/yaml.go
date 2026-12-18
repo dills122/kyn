@@ -1,6 +1,11 @@
 package policy
 
-import "gopkg.in/yaml.v3"
+import (
+	"strconv"
+	"unicode"
+
+	"gopkg.in/yaml.v3"
+)
 
 type pair struct{ key, value *yaml.Node }
 
@@ -42,15 +47,26 @@ func isMerge(k *yaml.Node) bool {
 // mappings gives an *Error with field `<<` and the merge key's position; the
 // caller fills in Path and Rule.
 func mappingPairs(n *yaml.Node) (pairs []pair, dup *yaml.Node, err *Error) {
-	return expandPairs(n, map[*yaml.Node]bool{})
+	return expandPairs(n, map[*yaml.Node]bool{}, map[*yaml.Node]*expanded{})
+}
+
+// expanded is a mapping's finished expansion, kept so a mapping reached by
+// several merges is expanded once. Only successes are kept: an error ends the
+// whole expansion, so it is never met a second time.
+type expanded struct {
+	pairs []pair
+	dup   *yaml.Node
 }
 
 // expandPairs is mappingPairs with the set of mappings being expanded, so a
 // merge that leads back to one of them is reported instead of recursing.
-func expandPairs(n *yaml.Node, active map[*yaml.Node]bool) (pairs []pair, dup *yaml.Node, err *Error) {
+func expandPairs(n *yaml.Node, active map[*yaml.Node]bool, cache map[*yaml.Node]*expanded) (pairs []pair, dup *yaml.Node, err *Error) {
 	n = resolve(n)
 	if n == nil || n.Kind != yaml.MappingNode {
 		return nil, nil, nil
+	}
+	if c, ok := cache[n]; ok {
+		return c.pairs, c.dup, nil
 	}
 	active[n] = true
 	defer delete(active, n)
@@ -94,7 +110,7 @@ func expandPairs(n *yaml.Node, active map[*yaml.Node]bool) (pairs []pair, dup *y
 					Text:  `a merge key refers to the mapping that contains it; remove the "<<" key`,
 				}
 			}
-			sub, _, serr := expandPairs(src, active)
+			sub, _, serr := expandPairs(src, active, cache)
 			if serr != nil {
 				return nil, nil, serr
 			}
@@ -108,6 +124,7 @@ func expandPairs(n *yaml.Node, active map[*yaml.Node]bool) (pairs []pair, dup *y
 			}
 		}
 	}
+	cache[n] = &expanded{pairs, dup}
 	return pairs, dup, nil
 }
 
@@ -117,4 +134,52 @@ func mergeError(k, v *yaml.Node) *Error {
 		Field: "<<",
 		Text:  "a merge key takes a mapping or a list of mappings, not " + describeKind(v),
 	}
+}
+
+// printable reports whether every rune of s can be shown on one line.
+func printable(s string) bool {
+	for _, r := range s {
+		if !unicode.IsPrint(r) {
+			return false
+		}
+	}
+	return true
+}
+
+// quoteName shows a key name; a name with a non-printable rune is quoted.
+func quoteName(s string) string {
+	if printable(s) {
+		return s
+	}
+	return strconv.Quote(s)
+}
+
+// written shows a node as it was written, on one line: quotes included, an
+// explicit tag first, a value with a non-printable rune quoted with escapes,
+// and a list or mapping by name.
+func written(n *yaml.Node) string {
+	n = resolve(n)
+	if n == nil {
+		return "null"
+	}
+	if n.Kind != yaml.ScalarNode {
+		return describeKind(n)
+	}
+	var out string
+	switch {
+	case !printable(n.Value):
+		out = strconv.Quote(n.Value)
+	case n.Tag == "!!null" && n.Value == "" && n.Style&yaml.TaggedStyle == 0:
+		out = "null"
+	case n.Style&yaml.DoubleQuotedStyle != 0:
+		out = `"` + n.Value + `"`
+	case n.Style&yaml.SingleQuotedStyle != 0:
+		out = "'" + n.Value + "'"
+	default:
+		out = n.Value
+	}
+	if n.Style&yaml.TaggedStyle != 0 {
+		out = n.Tag + " " + out
+	}
+	return out
 }

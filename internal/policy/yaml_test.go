@@ -1,8 +1,10 @@
 package policy
 
 import (
+	"fmt"
 	"strings"
 	"testing"
+	"time"
 
 	"gopkg.in/yaml.v3"
 )
@@ -81,5 +83,38 @@ func TestParseMergeEdges(t *testing.T) {
 				t.Fatalf("got %v\nwant %s", err, c.want)
 			}
 		})
+	}
+}
+
+// A chain whose every level merges the previous one four times is exponential
+// without memoization.
+func TestMergeChainIsLinear(t *testing.T) {
+	var b strings.Builder
+	b.WriteString("version: 3\nrules:\n  l0: &l0\n    match: src/**\n    expect: none\n    message: deep\n")
+	for i := 1; i <= 30; i++ {
+		p := fmt.Sprintf("*l%d", i-1)
+		fmt.Fprintf(&b, "  l%d: &l%d\n    <<: [%s, %s, %s, %s]\n", i, i, p, p, p, p)
+	}
+	start := time.Now()
+	pol, err := Parse("kyn.config.yaml", []byte(b.String()))
+	elapsed := time.Since(start)
+	t.Logf("depth 30 parsed in %s", elapsed)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if elapsed > 2*time.Second {
+		t.Fatalf("took %s", elapsed)
+	}
+	if len(pol.Rules) != 31 {
+		t.Fatalf("rules %d", len(pol.Rules))
+	}
+	last := pol.Rules[len(pol.Rules)-1]
+	for _, r := range pol.Rules {
+		if r.ID == "l9" {
+			last = r
+		}
+	}
+	if last.ID != "l9" || len(last.Match) != 1 || last.Match[0] != "src/**" || last.Message != "deep" || len(last.Expect) != 1 || last.Expect[0] != "none" {
+		t.Fatalf("merged rule %+v", last)
 	}
 }

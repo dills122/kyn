@@ -151,7 +151,7 @@ func parse(path string, src []byte) (*Policy, *Error) {
 			}
 			rulesKey, rulesVal = p.key, p.value
 		default:
-			return nil, &Error{Path: path, Pos: at(p.key), Field: name,
+			return nil, &Error{Path: path, Pos: at(p.key), Field: quoteName(name),
 				Text: "unknown top-level key; a config has only version and rules"}
 		}
 	}
@@ -216,30 +216,15 @@ func checkVersion(path string, key, val *yaml.Node) *Error {
 			return nil
 		}
 	}
-	text := "this kyn reads config version 3; the file says "
-	switch {
-	case v == nil || v.Kind != yaml.ScalarNode:
-		text += describeKind(v)
-	case v.Tag == "!!null" && v.Value == "":
-		text += "null"
-	default:
-		switch v.Style & (yaml.DoubleQuotedStyle | yaml.SingleQuotedStyle) {
-		case yaml.DoubleQuotedStyle:
-			text += `"` + v.Value + `"`
-		case yaml.SingleQuotedStyle:
-			text += "'" + v.Value + "'"
-		default:
-			text += v.Value
-		}
-		if v.Tag == "!!int" {
-			var n int
-			if err := v.Decode(&n); err == nil {
-				switch {
-				case n == 1 || n == 2:
-					text += "; run a kyn release that reads version " + v.Value
-				case n > 3:
-					text += "; upgrade to a kyn release that reads version " + v.Value
-				}
+	text := "this kyn reads config version 3; the file says " + written(v)
+	if v != nil && v.Kind == yaml.ScalarNode && v.Tag == "!!int" {
+		var n int
+		if err := v.Decode(&n); err == nil {
+			switch {
+			case n == 1 || n == 2:
+				text += "; run a kyn release that reads version " + v.Value
+			case n > 3:
+				text += "; upgrade to a kyn release that reads version " + v.Value
 			}
 		}
 	}

@@ -163,6 +163,24 @@ func TestValidConfigs(t *testing.T) {
 			if len(p.Rules) == 0 {
 				t.Fatal("no rules")
 			}
+			byID := map[string]*Rule{}
+			for _, r := range p.Rules {
+				byID[r.ID] = r
+			}
+			switch name {
+			case "spec/needs-story":
+				r := byID["needs-story"]
+				if r == nil || len(r.Expect) != 1 || r.Expect[0] != "none" || r.SkipIf != "exists" ||
+					r.Severity != "info" || len(r.Flags) != 1 || r.Flags[0] != "needsStory" || r.Related == nil {
+					t.Fatalf("needs-story: %+v", r)
+				}
+			case "spec/test-source":
+				r := byID["test-source"]
+				if r == nil || r.ExcludeRelated || len(r.Expect) != 1 || r.Expect[0] != "exists" ||
+					r.SkipIf != "never" || r.Severity != "error" {
+					t.Fatalf("test-source: %+v", r)
+				}
+			}
 		})
 	}
 }
