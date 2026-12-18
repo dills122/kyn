@@ -33,20 +33,29 @@ func supplied(src string, line int, p, msg string) *Error {
 // leading or trailing blank, and ignores blank items (a trailing comma). Error
 // Line is the 1-based position of the item among all comma-separated items.
 func splitFiles(csv string) ([]string, *Error) {
+	items, _, err := splitFilesIndexed(csv)
+	return items, err
+}
+
+// splitFilesIndexed is splitFiles that also returns each kept item's original
+// 1-based position in the comma list.
+func splitFilesIndexed(csv string) ([]string, []int, *Error) {
 	var out []string
+	var idx []int
 	for i, item := range strings.Split(csv, ",") {
 		trimmed := strings.TrimSpace(item)
 		if trimmed == "" {
 			continue
 		}
 		if trimmed != item {
-			return nil, supplied("--files", i+1, item, fmt.Sprintf(
+			return nil, nil, supplied("--files", i+1, item, fmt.Sprintf(
 				"--files item %q has leading or trailing whitespace; did you mean %q? (a real name with an edge blank goes through --files-from)",
 				item, trimmed))
 		}
 		out = append(out, item)
+		idx = append(idx, i+1)
 	}
-	return out, nil
+	return out, idx, nil
 }
 
 func quotedForm(src string, n int, p string) *Error {
