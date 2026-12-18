@@ -228,7 +228,7 @@ func TestFromGitHeadIdentity(t *testing.T) {
 func TestFromGitHeadCheckedBeforeBase(t *testing.T) {
 	r, oldest, _, head := threeCommits(t)
 	r.Checkout(oldest)
-	wantGitErr(t, r.Dir(), "no-such-base", head, "but the working tree is at")
+	_ = wantGitErr(t, r.Dir(), "no-such-base", head, "but the working tree is at")
 }
 
 func TestFromGitBadRefs(t *testing.T) {
@@ -237,14 +237,14 @@ func TestFromGitBadRefs(t *testing.T) {
 	if strings.HasSuffix(ce.Msg, " ") || strings.Contains(ce.Msg, "\n\n") {
 		t.Errorf("stderr not trimmed: %q", ce.Msg)
 	}
-	wantGitErr(t, r.Dir(), base, "no-such-head", "cannot resolve --head no-such-head: ")
-	wantGitErr(t, r.Dir(), "-x", "HEAD", `cannot resolve --base -x: a ref cannot begin with "-"`)
-	wantGitErr(t, r.Dir(), base, "-x", `cannot resolve --head -x: a ref cannot begin with "-"`)
+	_ = wantGitErr(t, r.Dir(), base, "no-such-head", "cannot resolve --head no-such-head: ")
+	_ = wantGitErr(t, r.Dir(), "-x", "HEAD", `cannot resolve --base -x: a ref cannot begin with "-"`)
+	_ = wantGitErr(t, r.Dir(), base, "-x", `cannot resolve --head -x: a ref cannot begin with "-"`)
 }
 
 func TestFromGitUnbornHead(t *testing.T) {
 	r := testrepo.New(t)
-	wantGitErr(t, r.Dir(), "HEAD", "HEAD", "cannot resolve --head HEAD: ")
+	_ = wantGitErr(t, r.Dir(), "HEAD", "HEAD", "cannot resolve --head HEAD: ")
 }
 
 func TestFromGitRestoredRemovalStillRemoved(t *testing.T) {

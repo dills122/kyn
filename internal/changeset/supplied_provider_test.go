@@ -156,7 +156,11 @@ func TestFromSuppliedStdinAndFileIdentical(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer fh.Close()
+	defer func() {
+		if err := fh.Close(); err != nil {
+			t.Error(err)
+		}
+	}()
 	a := mustSet(t, Input{Cwd: cwd, Stream: strings.NewReader(body), Source: "stdin", NameStatus: true})
 	b := mustSet(t, Input{Cwd: cwd, Stream: fh, Source: "--files-from " + f, NameStatus: true})
 	if !reflect.DeepEqual(a, b) {
