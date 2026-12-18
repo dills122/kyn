@@ -1,0 +1,206 @@
+// Package policy loads and validates a v3 kyn config.
+package policy
+
+import (
+	"bytes"
+	"errors"
+	"fmt"
+	"io"
+	"regexp"
+	"sort"
+	"strconv"
+
+	"gopkg.in/yaml.v3"
+)
+
+// Policy is the normalized config.
+type Policy struct{ Rules []*Rule } // sorted by ID
+
+// Rule is one rule. Task 2 adds the decoded fields.
+type Rule struct {
+	ID     string
+	Origin Position // the rule ID key
+}
+
+var ruleIDPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]*$`)
+
+var syntaxErrPattern = regexp.MustCompile(`^yaml: (?:unmarshal errors:\n\s*)?line (\d+): (.*)`)
+
+// Parse reads a config file. path is used in error messages only. The error,
+// when not nil, is always an *Error.
+func Parse(path string, src []byte) (*Policy, error) {
+	p, err := parse(path, src)
+	if err != nil {
+		if err.Path == "" {
+			err.Path = path
+		}
+		return nil, err
+	}
+	return p, nil
+}
+
+func syntaxError(path string, err error) *Error {
+	msg := err.Error()
+	if m := syntaxErrPattern.FindStringSubmatch(msg); m != nil {
+		line, _ := strconv.Atoi(m[1])
+		return &Error{Path: path, Pos: Position{line, 1}, Text: m[2]}
+	}
+	return &Error{Path: path, Pos: Position{1, 1}, Text: trimYAMLPrefix(msg)}
+}
+
+func trimYAMLPrefix(s string) string {
+	const prefix = "yaml: "
+	if len(s) > len(prefix) && s[:len(prefix)] == prefix {
+		return s[len(prefix):]
+	}
+	return s
+}
+
+func at(n *yaml.Node) Position { return Position{n.Line, n.Column} }
+
+func parse(path string, src []byte) (*Policy, *Error) {
+	dec := yaml.NewDecoder(bytes.NewReader(src))
+	var doc yaml.Node
+	if err := dec.Decode(&doc); err != nil && !errors.Is(err, io.EOF) {
+		return nil, syntaxError(path, err)
+	}
+	var second yaml.Node
+	if err := dec.Decode(&second); err == nil {
+		pos := Position{1, 1}
+		if len(second.Content) > 0 {
+			pos = at(second.Content[0])
+		} else if second.Line > 0 {
+			pos = at(&second)
+		}
+		return nil, &Error{Path: path, Pos: pos,
+			Text: `a config file holds one YAML document; remove the "---" separator and what follows`}
+	} else if !errors.Is(err, io.EOF) {
+		return nil, syntaxError(path, err)
+	}
+
+	var root *yaml.Node
+	if doc.Kind == yaml.DocumentNode && len(doc.Content) > 0 {
+		root = resolve(doc.Content[0])
+	}
+	var pairs []pair
+	if root != nil && root.Kind == yaml.MappingNode {
+		var perr *Error
+		pairs, _, perr = mappingPairs(root)
+		if perr != nil {
+			perr.Path = path
+			return nil, perr
+		}
+	}
+
+	// version is read first.
+	var versionKey, versionVal *yaml.Node
+	for _, p := range pairs {
+		if resolve(p.key).Value == "version" {
+			versionKey, versionVal = p.key, p.value
+			break
+		}
+	}
+	if versionKey == nil {
+		return nil, &Error{Path: path, Pos: Position{1, 1}, Text: "this kyn reads config version 3; the file has no version"}
+	}
+	if verr := checkVersion(path, versionKey, versionVal); verr != nil {
+		return nil, verr
+	}
+
+	// Top-level keys, in document order.
+	var rulesKey, rulesVal *yaml.Node
+	seenVersion := false
+	for _, p := range pairs {
+		name := resolve(p.key).Value
+		switch name {
+		case "version":
+			if seenVersion {
+				return nil, &Error{Path: path, Pos: at(p.key), Field: "version", Text: "version: appears twice; keep one"}
+			}
+			seenVersion = true
+		case "rules":
+			if rulesKey != nil {
+				return nil, &Error{Path: path, Pos: at(p.key), Field: "rules", Text: "rules: appears twice; keep one"}
+			}
+			rulesKey, rulesVal = p.key, p.value
+		default:
+			return nil, &Error{Path: path, Pos: at(p.key), Field: name,
+				Text: "unknown top-level key; a config has only version and rules"}
+		}
+	}
+
+	if rulesKey == nil {
+		return nil, &Error{Path: path, Pos: Position{1, 1}, Field: "rules",
+			Text: "rules: is required; write a non-empty mapping of rule IDs to rules"}
+	}
+	rv := resolve(rulesVal)
+	if rv == nil || rv.Kind != yaml.MappingNode || len(rv.Content) == 0 {
+		kind := describeKind(rv)
+		if rv != nil && rv.Kind == yaml.MappingNode {
+			kind = "an empty mapping"
+		}
+		return nil, &Error{Path: path, Pos: at(rulesKey), Field: "rules",
+			Text: "rules: must be a non-empty mapping of rule IDs to rules, not " + kind}
+	}
+	rulePairs, _, perr := mappingPairs(rv)
+	if perr != nil {
+		perr.Path = path
+		return nil, perr
+	}
+
+	seen := map[string]bool{}
+	var rules []*Rule
+	for _, p := range rulePairs {
+		id := resolve(p.key).Value
+		if !ruleIDPattern.MatchString(id) {
+			return nil, &Error{Path: path, Pos: at(p.key), Field: "rules",
+				Text: fmt.Sprintf(`rules: rule ID %q is not allowed; use ASCII letters, digits, ".", "_" and "-", starting with a letter or digit`, id)}
+		}
+		if seen[id] {
+			return nil, &Error{Path: path, Pos: at(p.key), Field: "rules",
+				Text: fmt.Sprintf(`rules: rule ID %q appears twice; give each rule a unique ID`, id)}
+		}
+		seen[id] = true
+		rules = append(rules, &Rule{ID: id, Origin: at(p.key)})
+	}
+	sort.Slice(rules, func(i, j int) bool { return rules[i].ID < rules[j].ID })
+	return &Policy{Rules: rules}, nil
+}
+
+func checkVersion(path string, key, val *yaml.Node) *Error {
+	v := resolve(val)
+	if v != nil && v.Kind == yaml.ScalarNode && v.Tag == "!!int" {
+		var n int
+		if err := v.Decode(&n); err == nil && n == 3 {
+			return nil
+		}
+	}
+	text := "this kyn reads config version 3; the file says "
+	switch {
+	case v == nil || v.Kind != yaml.ScalarNode:
+		text += describeKind(v)
+	case v.Tag == "!!null" && v.Value == "":
+		text += "null"
+	default:
+		switch v.Style & (yaml.DoubleQuotedStyle | yaml.SingleQuotedStyle) {
+		case yaml.DoubleQuotedStyle:
+			text += `"` + v.Value + `"`
+		case yaml.SingleQuotedStyle:
+			text += "'" + v.Value + "'"
+		default:
+			text += v.Value
+		}
+		if v.Tag == "!!int" {
+			var n int
+			if err := v.Decode(&n); err == nil {
+				switch {
+				case n == 1 || n == 2:
+					text += "; run a kyn release that reads version " + v.Value
+				case n > 3:
+					text += "; upgrade to a kyn release that reads version " + v.Value
+				}
+			}
+		}
+	}
+	return &Error{Path: path, Pos: at(key), Text: text}
+}
