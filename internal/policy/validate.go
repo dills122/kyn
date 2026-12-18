@@ -87,7 +87,10 @@ func validate(r *Rule) *Error {
 		}
 	}
 
-	// Rule 7 is checked here (Task 4), after rules 3 and 4 and before rule 8.
+	// Rule 7: reachable states.
+	if e := r.checkRule7(); e != nil {
+		return e
+	}
 
 	// Rule 8: informational rules.
 	if r.isNone() {
