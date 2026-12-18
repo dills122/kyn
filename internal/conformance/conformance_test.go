@@ -234,7 +234,8 @@ func TestInvalidCorpusShape(t *testing.T) {
 
 // specBlocks returns the fenced blocks of 03 section 8, keyed by the heading
 // that precedes them ("## 8" for the blocks before the first "###"), in order.
-func specBlocks(t *testing.T) map[string][]string {
+// repoRoot returns the directory holding go.mod, above the package directory.
+func repoRoot(t *testing.T) string {
 	t.Helper()
 	dir, err := os.Getwd()
 	if err != nil {
@@ -250,7 +251,12 @@ func specBlocks(t *testing.T) map[string][]string {
 		}
 		dir = parent
 	}
-	raw, err := os.ReadFile(filepath.Join(dir, "docs/design/v3/03-instances-and-reports.md"))
+	return dir
+}
+
+func specBlocks(t *testing.T) map[string][]string {
+	t.Helper()
+	raw, err := os.ReadFile(filepath.Join(repoRoot(t), "docs/design/v3/03-instances-and-reports.md"))
 	if err != nil {
 		t.Fatalf("read 03: %v", err)
 	}
@@ -283,6 +289,36 @@ func specBlocks(t *testing.T) map[string][]string {
 	}
 	t.Fatal("03 section 8 not terminated by section 9")
 	return nil
+}
+
+// TestSpecAndDataUseLF fails with a clear cause when a checkout converts line
+// endings (core.autocrlf on Windows): the spec comparisons below would
+// otherwise fail as missing blocks or differing configs.
+func TestSpecAndDataUseLF(t *testing.T) {
+	const fix = "has CRLF line endings; .gitattributes must keep docs/design/v3 and internal/conformance/data LF"
+	raw, err := os.ReadFile(filepath.Join(repoRoot(t), "docs/design/v3/03-instances-and-reports.md"))
+	if err != nil {
+		t.Fatalf("read 03: %v", err)
+	}
+	if bytes.Contains(raw, []byte("\r\n")) {
+		t.Errorf("docs/design/v3/03-instances-and-reports.md %s", fix)
+	}
+	err = fs.WalkDir(embedded, "data", func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		b, err := fs.ReadFile(embedded, p)
+		if err != nil {
+			return err
+		}
+		if bytes.Contains(b, []byte("\r\n")) {
+			t.Errorf("internal/conformance/%s %s", p, fix)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
 }
 
 func TestRenderingsMatchSpec(t *testing.T) {

@@ -1,0 +1,5 @@
+# The v3 spec text and the conformance data are compared byte for byte by
+# tests in internal/conformance, so they keep LF line endings on every OS,
+# whatever core.autocrlf says.
+docs/design/v3/** text eol=lf
+internal/conformance/data/** text eol=lf
