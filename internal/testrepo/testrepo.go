@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -60,8 +61,8 @@ func (r *Repo) Rename(from, to string) {
 }
 
 // Symlink creates a symlink at path pointing to target (which may not exist).
-// The test is skipped when the OS refuses to create symlinks (for example
-// Windows without the privilege).
+// On Windows the test is skipped when symlinks are unavailable (no privilege);
+// elsewhere a failure ends the test.
 func (r *Repo) Symlink(path, target string) {
 	r.t.Helper()
 	full := filepath.Join(r.dir, filepath.FromSlash(path))
@@ -69,7 +70,10 @@ func (r *Repo) Symlink(path, target string) {
 		r.t.Fatalf("testrepo: mkdir for %s: %v", path, err)
 	}
 	if err := os.Symlink(target, full); err != nil {
-		r.t.Skipf("testrepo: symlinks unavailable: %v", err)
+		if runtime.GOOS == "windows" {
+			r.t.Skipf("testrepo: symlinks unavailable: %v", err)
+		}
+		r.t.Fatalf("testrepo: symlink %s: %v", path, err)
 	}
 }
 

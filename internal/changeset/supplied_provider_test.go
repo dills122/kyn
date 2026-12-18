@@ -186,11 +186,29 @@ func TestFromSuppliedReadErrorAndBadInput(t *testing.T) {
 
 func TestFromSuppliedStepErrorsPropagate(t *testing.T) {
 	wantErr(t, Input{Cwd: t.TempDir(), Stream: strings.NewReader("ok\n/abs\n"), Source: "stdin"},
-		"stdin:2: /abs: "+func() string {
-			_, err := FromSupplied(Input{Cwd: t.TempDir(), Stream: strings.NewReader("/abs\n"), Source: "stdin"})
-			m := err.(*Error).Msg
-			return strings.TrimPrefix(m, "/abs: ")
-		}())
+		"stdin:2: /abs: it is absolute; paths are relative to --cwd")
+}
+
+func TestFromSuppliedFilesWithNameStatus(t *testing.T) {
+	wantErr(t, Input{Cwd: t.TempDir(), Files: "a.go", Source: "--files", NameStatus: true},
+		"internal: --name-status applies only to --files-from and --stdin")
+}
+
+func TestFromSuppliedBOM(t *testing.T) {
+	const msg = "--files-from x:1: line starts with a byte order mark (U+FEFF); save the list without one"
+	wantErr(t, Input{Cwd: t.TempDir(), Stream: strings.NewReader("\ufeffsrc/a.go\n"), Source: "--files-from x"}, msg)
+	wantErr(t, Input{Cwd: t.TempDir(), Stream: strings.NewReader("\ufeffM\tsrc/a.go\n"), Source: "--files-from x", NameStatus: true}, msg)
+}
+
+func TestFromSuppliedEmptyPathField(t *testing.T) {
+	wantErr(t, Input{Cwd: t.TempDir(), Stream: strings.NewReader("M\t\n"), Source: "f", NameStatus: true},
+		"f:1: a path field is empty")
+}
+
+func TestFromSuppliedPresenceRemovedExistsAddedMissing(t *testing.T) {
+	cwd := writeFiles(t, "gone.go")
+	wantErr(t, Input{Cwd: cwd, Stream: strings.NewReader("D\tgone.go\nA\tnew.go\n"), Source: "stdin", NameStatus: true},
+		"stdin:2: new.go is added in the input but is not in the working tree; check out head")
 }
 
 func TestFromSuppliedPresenceNamesListingLine(t *testing.T) {

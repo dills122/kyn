@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"testing"
 )
 
@@ -146,6 +147,8 @@ func TestStructure(t *testing.T) {
 			`f:2: ../x: a segment is ".."`},
 		{"rename source", entry{status: 'R', paths: []string{"../x", "b"}, line: 2}, "/r", false,
 			`f:2: ../x: a segment is ".."`},
+		{"relative cwd dot", entry{status: 'M', paths: []string{"src/../a.go"}, line: 2}, ".", false,
+			`f:2: src/../a.go: a segment is ".."; did you mean "a.go"?`},
 		{"clean", entry{status: 'M', paths: []string{"src/a.go"}, line: 2}, "/r", false, ""},
 	}
 	for _, c := range cases {
@@ -211,9 +214,6 @@ func repairAll(es []entry) []entry {
 
 func TestTypos(t *testing.T) {
 	dir := t.TempDir()
-	if err := os.WriteFile(filepath.Join(dir, `real\name.txt`), nil, 0o644); err != nil {
-		t.Skip("cannot create a backslash name here:", err)
-	}
 	if err := os.Symlink("nowhere", filepath.Join(dir, " dangling ")); err != nil {
 		t.Logf("symlink unsupported: %v", err)
 	}
@@ -224,7 +224,6 @@ func TestTypos(t *testing.T) {
 		err  string
 	}{
 		{"backslash not on disk", m(1, `src\a.go`), `f:1: src\a.go is not a clean path (it contains a backslash, a path separator on Windows) and is not on disk; did you mean "src/a.go"?`},
-		{"backslash on disk", m(1, `real\name.txt`), ""},
 		{"edge blank not on disk", m(2, " a.go "), `f:2: ` + ` a.go ` + ` is not a clean path (segment " a.go " has leading or trailing whitespace) and is not on disk; did you mean "a.go"?`},
 		{"D edge blank exempt", entry{status: 'D', score: -1, paths: []string{" a.go "}, line: 3}, ""},
 		{"rename source exempt", entry{status: 'R', score: 100, paths: []string{" a.go ", "b.go"}, line: 3}, ""},
@@ -242,6 +241,18 @@ func TestTypos(t *testing.T) {
 			}
 		})
 	}
+	t.Run("backslash on disk", func(t *testing.T) {
+		if runtime.GOOS == "windows" {
+			t.Skip("a backslash is a path separator on Windows")
+		}
+		d := t.TempDir()
+		if err := os.WriteFile(filepath.Join(d, `real\name.txt`), nil, 0o644); err != nil {
+			t.Skip("cannot create a backslash name here:", err)
+		}
+		if err := typos([]entry{m(1, `real\name.txt`)}, d, "f"); err != nil {
+			t.Errorf("on-disk backslash name should pass: %v", err)
+		}
+	})
 	if _, err := os.Lstat(filepath.Join(dir, " dangling ")); err == nil {
 		if err := typos([]entry{m(1, " dangling ")}, dir, "f"); err != nil {
 			t.Errorf("dangling symlink should count as on disk: %v", err)

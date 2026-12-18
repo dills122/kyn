@@ -50,7 +50,7 @@ type Set struct {
 // error itself, with exit 3 when Set.Mode == ModeGit and 2 otherwise.
 type Error struct {
 	Exit   int
-	Source string // "--files", "--files-from", "--stdin", ...
+	Source string // "--files", "--files-from <path>", "stdin", ...
 	Line   int    // 1-based line (or --files item) number; 0 when not line-specific
 	Path   string // the offending path, when the error is path-specific
 	Msg    string

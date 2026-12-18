@@ -11,7 +11,7 @@ import (
 
 // Input is one supplied-path request (--files, --files-from or --stdin).
 type Input struct {
-	Cwd        string
+	Cwd        string    // must be an absolute path
 	Files      string    // --files (comma-separated); "" if unused
 	Stream     io.Reader // --files-from / --stdin; nil if unused
 	Source     string    // "--files", "--files-from <path>" or "stdin", for messages
@@ -26,6 +26,10 @@ func FromSupplied(in Input) (Set, error) {
 	src := in.Source
 	if (in.Files != "") == (in.Stream != nil) {
 		return Set{}, supplied(src, 0, "", "internal: exactly one of --files or a stream must be given")
+	}
+
+	if in.Files != "" && in.NameStatus {
+		return Set{}, supplied(src, 0, "", "internal: --name-status applies only to --files-from and --stdin")
 	}
 
 	var es []entry
@@ -133,11 +137,11 @@ func exists(cwd, p string) bool {
 // is a wrong --cwd.
 func presence(es []entry, cwd, src string) *Error {
 	var missing *Error
-	any := false
+	anyExists := false
 	for _, e := range es {
 		for _, p := range e.paths {
 			if exists(cwd, p) {
-				any = true
+				anyExists = true
 			}
 		}
 		if missing != nil {
@@ -168,7 +172,7 @@ func presence(es []entry, cwd, src string) *Error {
 	if missing == nil {
 		return nil
 	}
-	if !any {
+	if !anyExists {
 		return supplied(src, 0, "", "none of the listed paths exists under --cwd "+cwd+"; was the list produced from another directory?")
 	}
 	return missing

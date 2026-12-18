@@ -46,7 +46,6 @@ func skipOnWindows(t *testing.T) {
 }
 
 func TestParseGitZMixedStream(t *testing.T) {
-	skipOnWindows(t)
 	stream := strings.Join([]string{
 		"M", "a\tb.go",
 		"D", "q\"uote.go",
@@ -239,7 +238,8 @@ func TestFromGitBadRefs(t *testing.T) {
 		t.Errorf("stderr not trimmed: %q", ce.Msg)
 	}
 	wantGitErr(t, r.Dir(), base, "no-such-head", "cannot resolve --head no-such-head: ")
-	wantGitErr(t, r.Dir(), "-x", "HEAD", "cannot resolve --base -x: ")
+	wantGitErr(t, r.Dir(), "-x", "HEAD", `cannot resolve --base -x: a ref cannot begin with "-"`)
+	wantGitErr(t, r.Dir(), base, "-x", `cannot resolve --head -x: a ref cannot begin with "-"`)
 }
 
 func TestFromGitUnbornHead(t *testing.T) {
@@ -310,23 +310,51 @@ func TestFromGitSubdirectory(t *testing.T) {
 	}
 }
 
-func TestFromGitShallowClone(t *testing.T) {
-	r, _, base, _ := threeCommits(t)
+func shallowClone(t *testing.T, r *testrepo.Repo) string {
+	t.Helper()
 	src := filepath.ToSlash(r.Dir())
 	if !strings.HasPrefix(src, "/") {
 		src = "/" + src
 	}
 	dest := filepath.Join(t.TempDir(), "clone")
 	home := t.TempDir()
+	env := append(os.Environ(), "HOME="+home, "USERPROFILE="+home, "XDG_CONFIG_HOME="+home, "GIT_CONFIG_NOSYSTEM=1")
 	cmd := exec.Command("git", "clone", "-q", "--depth", "1", "file://"+src, dest)
-	cmd.Env = append(os.Environ(), "HOME="+home, "USERPROFILE="+home, "XDG_CONFIG_HOME="+home, "GIT_CONFIG_NOSYSTEM=1")
+	cmd.Env = env
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("clone: %v\n%s", err, out)
 	}
+	return dest
+}
+
+func TestFromGitShallowCloneNoMergeBase(t *testing.T) {
+	r, _, base, _ := threeCommits(t)
+	dest := shallowClone(t, r)
+	home := t.TempDir()
+	cmd := exec.Command("git", "-C", dest, "fetch", "-q", "--depth", "1", "origin", base)
+	cmd.Env = append(os.Environ(), "HOME="+home, "USERPROFILE="+home, "XDG_CONFIG_HOME="+home, "GIT_CONFIG_NOSYSTEM=1")
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("fetch: %v\n%s", err, out)
+	}
 	_, err := FromGit(dest, base, "HEAD")
 	var ce *Error
-	if !errors.As(err, &ce) || ce.Exit != 3 ||
-		!(strings.Contains(ce.Msg, "git diff failed") || strings.Contains(ce.Msg, "cannot resolve --base")) {
-		t.Fatalf("got %v", err)
+	if !errors.As(err, &ce) || ce.Exit != 3 {
+		t.Fatalf("want exit 3 *Error, got %v", err)
+	}
+	if !strings.HasPrefix(ce.Msg, "git diff failed: ") || !strings.Contains(ce.Msg, "no merge base") {
+		t.Errorf("got %q", ce.Msg)
+	}
+}
+
+func TestFromGitShallowCloneBaseNotFetched(t *testing.T) {
+	r, _, base, _ := threeCommits(t)
+	dest := shallowClone(t, r)
+	_, err := FromGit(dest, base, "HEAD")
+	var ce *Error
+	if !errors.As(err, &ce) || ce.Exit != 3 {
+		t.Fatalf("want exit 3 *Error, got %v", err)
+	}
+	if !strings.HasPrefix(ce.Msg, "cannot resolve --base ") {
+		t.Errorf("got %q", ce.Msg)
 	}
 }

@@ -12,10 +12,10 @@ import (
 	"time"
 )
 
-const (
-	gitCommandTimeout = 30 * time.Second
-	gitOutputLimit    = 16 * 1024 * 1024
-)
+const gitCommandTimeout = 30 * time.Second
+
+// gitOutputLimit is a variable only so a test can lower it.
+var gitOutputLimit = 16 * 1024 * 1024
 
 var (
 	errGitCommandTimeout = errors.New("git command timed out")

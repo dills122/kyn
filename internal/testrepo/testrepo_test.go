@@ -3,6 +3,7 @@ package testrepo
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -70,7 +71,7 @@ func TestRepoSymlink(t *testing.T) {
 	if fi.Mode()&os.ModeSymlink == 0 {
 		t.Fatalf("not a symlink: %v", fi.Mode())
 	}
-	if got := r.Git("ls-files", "-s", "link"); got[:6] != "120000" {
-		t.Fatalf("link not tracked as symlink: %q", got)
+	if got := r.Git("ls-files", "-s", "link"); !strings.HasPrefix(got, "120000") {
+		t.Fatalf("link not tracked as symlink (want mode 120000): %q", got)
 	}
 }

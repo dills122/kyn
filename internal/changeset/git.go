@@ -31,10 +31,17 @@ func short(sha string) string {
 }
 
 // FromGit collects the change set from git (02-semantics.md §6, Git mode).
-// It runs `git diff --relative --name-status -z -M <base>...<head>` from cwd
-// and applies no repair. Errors are *Error with Exit 3.
+// It runs `git diff --relative --name-status -z -M <baseSHA>...<headSHA>` from
+// cwd and applies no repair. cwd must be an absolute path. Errors are *Error
+// with Exit 3.
 func FromGit(cwd, base, head string) (Set, error) {
-	headSHA, stderr, err := runGit(cwd, "rev-parse", "--verify", "--end-of-options", head+"^{commit}")
+	if strings.HasPrefix(head, "-") {
+		return Set{}, gitErr("", `cannot resolve --head `+head+`: a ref cannot begin with "-"`)
+	}
+	if strings.HasPrefix(base, "-") {
+		return Set{}, gitErr("", `cannot resolve --base `+base+`: a ref cannot begin with "-"`)
+	}
+	headSHA, stderr, err := runGit(cwd, "rev-parse", "--verify", head+"^{commit}")
 	if err != nil {
 		return Set{}, gitErr("", "cannot resolve --head "+head+": "+failDetail(stderr, err))
 	}
@@ -46,11 +53,13 @@ func FromGit(cwd, base, head string) (Set, error) {
 	if headSHA != cur {
 		return Set{}, gitErr("", "--head "+head+" is "+short(headSHA)+" but the working tree is at "+short(cur)+"; check out the head, or pass --head HEAD")
 	}
-	if _, stderr, err = runGit(cwd, "rev-parse", "--verify", "--end-of-options", base+"^{commit}"); err != nil {
+	baseSHA, stderr, err := runGit(cwd, "rev-parse", "--verify", base+"^{commit}")
+	if err != nil {
 		return Set{}, gitErr("", "cannot resolve --base "+base+": "+failDetail(stderr, err))
 	}
+	baseSHA = strings.TrimSpace(baseSHA)
 
-	out, stderr, err := runGit(cwd, "diff", "--relative", "--name-status", "-z", "-M", base+"..."+head)
+	out, stderr, err := runGit(cwd, "diff", "--relative", "--name-status", "-z", "-M", baseSHA+"..."+headSHA)
 	if err != nil {
 		return Set{}, gitErr("", "git diff failed: "+failDetail(stderr, err))
 	}

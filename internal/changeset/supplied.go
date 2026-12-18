@@ -71,6 +71,9 @@ func parseLine(line string, nameStatus bool, src string, n int) (entry, bool, *E
 	if strings.TrimSpace(line) == "" {
 		return entry{}, false, nil
 	}
+	if strings.HasPrefix(line, "\ufeff") {
+		return entry{}, false, supplied(src, n, "", "line starts with a byte order mark (U+FEFF); save the list without one")
+	}
 	if strings.HasPrefix(line, `"`) {
 		return entry{}, false, quotedForm(src, n, line)
 	}
@@ -121,6 +124,11 @@ func parseLine(line string, nameStatus bool, src string, n int) (entry, bool, *E
 		}
 	}
 	e.paths = fields[1:]
+	for _, p := range e.paths {
+		if p == "" {
+			return entry{}, false, supplied(src, n, "", "a path field is empty")
+		}
+	}
 	return e, true, nil
 }
 
@@ -172,6 +180,14 @@ func suggest(p, cwd string, windows bool) string {
 	}
 	base := strings.TrimSuffix(filepath.ToSlash(cwd), "/")
 	var c string
+	isAbs := strings.HasPrefix(p, "/") || (windows && driveRe.MatchString(p))
+	if !isAbs {
+		c = path.Clean(p)
+		if c == "." || c == ".." || strings.HasPrefix(c, "../") {
+			return ""
+		}
+		return c
+	}
 	switch {
 	case strings.HasPrefix(p, "/"):
 		c = path.Clean(p)
