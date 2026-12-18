@@ -70,12 +70,12 @@ func TestDocumentEdges(t *testing.T) {
 }
 
 func TestParseValid(t *testing.T) {
-	src := "version: 3\nrules:\n  b:\n    match: x\n  a:\n    match: x\n"
+	src := "version: 3\nrules:\n  b:\n    match: x\n    related: y\n    expect: touched\n  a:\n    match: x\n    related: y\n    expect: touched\n"
 	pol, err := Parse("kyn.config.yaml", []byte(src))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(pol.Rules) != 2 || pol.Rules[0].ID != "a" || pol.Rules[0].Origin != (Position{5, 3}) || pol.Rules[1].ID != "b" {
+	if len(pol.Rules) != 2 || pol.Rules[0].ID != "a" || pol.Rules[0].Origin != (Position{7, 3}) || pol.Rules[1].ID != "b" {
 		t.Fatalf("unexpected rules: %+v", pol.Rules)
 	}
 }

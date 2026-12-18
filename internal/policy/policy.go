@@ -199,6 +199,12 @@ func parse(path string, src []byte) (*Policy, *Error) {
 			return nil, derr
 		}
 	}
+	// Pass 2: rules 2 to 8, in ID order.
+	for _, r := range rules {
+		if verr := validate(r); verr != nil {
+			return nil, verr
+		}
+	}
 	return &Policy{Rules: rules}, nil
 }
 
