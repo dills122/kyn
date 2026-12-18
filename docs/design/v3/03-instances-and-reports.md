@@ -187,6 +187,8 @@ type Rule struct {
 }
 ```
 
+The block is a sketch; the authoritative model is `internal/policy` (`Policy`, `Rule`), which keeps `match` as written plus a compiled `glob.Selector`, uses its own `ChangeType` strings (`added`, `modified`, `renamed`), and carries field positions for errors.
+
 ## 8. Report contracts
 
 The examples below are the contract; golden fixtures are written from them by
