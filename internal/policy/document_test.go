@@ -70,7 +70,7 @@ func TestDocumentEdges(t *testing.T) {
 }
 
 func TestParseValid(t *testing.T) {
-	src := "version: 3\nrules:\n  b:\n    x: 1\n  a:\n    x: 1\n"
+	src := "version: 3\nrules:\n  b:\n    match: x\n  a:\n    match: x\n"
 	pol, err := Parse("kyn.config.yaml", []byte(src))
 	if err != nil {
 		t.Fatal(err)

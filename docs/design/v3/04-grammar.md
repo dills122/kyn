@@ -614,6 +614,9 @@ rules:
     expect: touched
 ```
 
+Merge keys (`<<: *defaults`) work too, and a key written in the rule overrides a
+merged one.
+
 ## What v3 cannot express
 
 Limits found so far, by the reviews recorded in [`notes.md`](notes.md) and the

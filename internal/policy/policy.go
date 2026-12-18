@@ -10,16 +10,34 @@ import (
 	"sort"
 	"strconv"
 
+	"github.com/dills122/kyn/internal/glob"
 	"gopkg.in/yaml.v3"
 )
 
 // Policy is the normalized config.
 type Policy struct{ Rules []*Rule } // sorted by ID
 
-// Rule is one rule. Task 2 adds the decoded fields.
+// Rule is one normalized rule.
 type Rule struct {
-	ID     string
-	Origin Position // the rule ID key
+	ID             string
+	Match          []string       // authored order, as written
+	Exclude        []string       // sorted, de-duplicated
+	Selector       *glob.Selector // set by the rule checks, not by decoding
+	Related        *glob.Template // nil when the rule has no related
+	RelatedText    string
+	ExcludeRelated bool        // default true
+	Expect         []Assertion // sorted, de-duplicated; exactly [none] for an informational rule
+	SkipIf         Gate        // default "never"
+	ChangeType     []ChangeType
+	Severity       Severity // default error, or info with expect: none
+	Message, Why   string
+	Flags          []string // sorted, de-duplicated
+
+	Origin               Position // the rule ID key
+	MatchPos, RelatedPos Position // the field keys; zero when absent
+
+	path   string
+	fields []fieldPos
 }
 
 var ruleIDPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]*$`)
@@ -158,6 +176,7 @@ func parse(path string, src []byte) (*Policy, *Error) {
 	}
 	seen := map[string]bool{}
 	var rules []*Rule
+	nodes := map[*Rule]*yaml.Node{}
 	for _, p := range rulePairs {
 		id := resolve(p.key).Value
 		if !ruleIDPattern.MatchString(id) {
@@ -169,9 +188,17 @@ func parse(path string, src []byte) (*Policy, *Error) {
 				Text: fmt.Sprintf(`rules: rule ID %q appears twice; give each rule a unique ID`, id)}
 		}
 		seen[id] = true
-		rules = append(rules, &Rule{ID: id, Origin: at(p.key)})
+		r := &Rule{ID: id, Origin: at(p.key), path: path}
+		nodes[r] = p.value
+		rules = append(rules, r)
 	}
 	sort.Slice(rules, func(i, j int) bool { return rules[i].ID < rules[j].ID })
+	// Pass 1: decode every rule's fields, in ID order.
+	for _, r := range rules {
+		if derr := r.decode(nodes[r]); derr != nil {
+			return nil, derr
+		}
+	}
 	return &Policy{Rules: rules}, nil
 }
 
