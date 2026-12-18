@@ -42,10 +42,18 @@ func isMerge(k *yaml.Node) bool {
 // mappings gives an *Error with field `<<` and the merge key's position; the
 // caller fills in Path and Rule.
 func mappingPairs(n *yaml.Node) (pairs []pair, dup *yaml.Node, err *Error) {
+	return expandPairs(n, map[*yaml.Node]bool{})
+}
+
+// expandPairs is mappingPairs with the set of mappings being expanded, so a
+// merge that leads back to one of them is reported instead of recursing.
+func expandPairs(n *yaml.Node, active map[*yaml.Node]bool) (pairs []pair, dup *yaml.Node, err *Error) {
 	n = resolve(n)
 	if n == nil || n.Kind != yaml.MappingNode {
 		return nil, nil, nil
 	}
+	active[n] = true
+	defer delete(active, n)
 	seen := map[string]bool{}
 	var merges []*yaml.Node
 	for i := 0; i+1 < len(n.Content); i += 2 {
@@ -79,7 +87,14 @@ func mappingPairs(n *yaml.Node) (pairs []pair, dup *yaml.Node, err *Error) {
 			return nil, nil, mergeError(k, v)
 		}
 		for _, src := range sources {
-			sub, _, serr := mappingPairs(src)
+			if active[src] {
+				return nil, nil, &Error{
+					Pos:   Position{k.Line, k.Column},
+					Field: "<<",
+					Text:  `a merge key refers to the mapping that contains it; remove the "<<" key`,
+				}
+			}
+			sub, _, serr := expandPairs(src, active)
 			if serr != nil {
 				return nil, nil, serr
 			}

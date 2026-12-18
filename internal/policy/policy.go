@@ -82,22 +82,25 @@ func parse(path string, src []byte) (*Policy, *Error) {
 	if doc.Kind == yaml.DocumentNode && len(doc.Content) > 0 {
 		root = resolve(doc.Content[0])
 	}
-	var pairs []pair
-	if root != nil && root.Kind == yaml.MappingNode {
-		var perr *Error
-		pairs, _, perr = mappingPairs(root)
-		if perr != nil {
-			perr.Path = path
-			return nil, perr
-		}
-	}
-
-	// version is read first.
+	// version is read first: from the root's explicit keys, then, if it is
+	// not there, from merged keys. A bad merge is reported after the version.
 	var versionKey, versionVal *yaml.Node
-	for _, p := range pairs {
-		if resolve(p.key).Value == "version" {
-			versionKey, versionVal = p.key, p.value
-			break
+	if root != nil && root.Kind == yaml.MappingNode {
+		for i := 0; i+1 < len(root.Content); i += 2 {
+			if k := resolve(root.Content[i]); !isMerge(k) && k.Value == "version" {
+				versionKey, versionVal = root.Content[i], root.Content[i+1]
+				break
+			}
+		}
+		if versionKey == nil {
+			if merged, _, merr := mappingPairs(root); merr == nil {
+				for _, p := range merged {
+					if resolve(p.key).Value == "version" {
+						versionKey, versionVal = p.key, p.value
+						break
+					}
+				}
+			}
 		}
 	}
 	if versionKey == nil {
@@ -105,6 +108,12 @@ func parse(path string, src []byte) (*Policy, *Error) {
 	}
 	if verr := checkVersion(path, versionKey, versionVal); verr != nil {
 		return nil, verr
+	}
+
+	pairs, _, perr := mappingPairs(root)
+	if perr != nil {
+		perr.Path = path
+		return nil, perr
 	}
 
 	// Top-level keys, in document order.
@@ -134,7 +143,12 @@ func parse(path string, src []byte) (*Policy, *Error) {
 			Text: "rules: is required; write a non-empty mapping of rule IDs to rules"}
 	}
 	rv := resolve(rulesVal)
-	if rv == nil || rv.Kind != yaml.MappingNode || len(rv.Content) == 0 {
+	rulePairs, _, perr := mappingPairs(rv)
+	if perr != nil {
+		perr.Path = path
+		return nil, perr
+	}
+	if rv == nil || rv.Kind != yaml.MappingNode || len(rulePairs) == 0 {
 		kind := describeKind(rv)
 		if rv != nil && rv.Kind == yaml.MappingNode {
 			kind = "an empty mapping"
@@ -142,12 +156,6 @@ func parse(path string, src []byte) (*Policy, *Error) {
 		return nil, &Error{Path: path, Pos: at(rulesKey), Field: "rules",
 			Text: "rules: must be a non-empty mapping of rule IDs to rules, not " + kind}
 	}
-	rulePairs, _, perr := mappingPairs(rv)
-	if perr != nil {
-		perr.Path = path
-		return nil, perr
-	}
-
 	seen := map[string]bool{}
 	var rules []*Rule
 	for _, p := range rulePairs {
