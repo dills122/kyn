@@ -1,0 +1,5 @@
+version: 3
+rules:
+  r:
+    expect: none
+    message: "m"

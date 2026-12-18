@@ -1,0 +1,8 @@
+version: 3
+rules:
+  go-test:
+    match:
+      - "internal/**/{name}_{handler,service}.go"
+      - "internal/**/{name}.go"
+    related: "{dir}/{name}_test.go"
+    expect: exists

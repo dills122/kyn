@@ -1,0 +1,6 @@
+version: 3
+rules:
+  r:
+    match: "src/{n}x.go"
+    related: "{n}/{n}/x.txt"
+    expect: exists

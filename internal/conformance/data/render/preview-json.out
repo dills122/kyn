@@ -1,0 +1,55 @@
+{
+  "inputMode": "git",
+  "removalInfo": true,
+  "changedCount": 3,
+  "changedFiles": [
+    "internal/orders/order_handler.go",
+    "internal/orders/refund_handler_test.go",
+    "src/ui/button.component.ts"
+  ],
+  "removedFiles": [
+    "internal/orders/order_handler_test.go"
+  ],
+  "droppedFiles": [],
+  "matchedInstances": 2,
+  "rules": [
+    {
+      "ruleId": "changelog",
+      "matchedInstances": 0,
+      "setAside": [],
+      "instances": []
+    },
+    {
+      "ruleId": "go-test",
+      "matchedInstances": 1,
+      "setAside": [
+        "internal/orders/refund_handler_test.go"
+      ],
+      "instances": [
+        {
+          "instanceName": "internal/orders/order_handler",
+          "sources": [
+            "internal/orders/order_handler.go"
+          ],
+          "related": "internal/orders/order_handler_test.go",
+          "relatedState": "removed"
+        }
+      ]
+    },
+    {
+      "ruleId": "story-sync",
+      "matchedInstances": 1,
+      "setAside": [],
+      "instances": [
+        {
+          "instanceName": "src/ui/button",
+          "sources": [
+            "src/ui/button.component.ts"
+          ],
+          "related": "src/ui/button.stories.ts",
+          "relatedState": "missing"
+        }
+      ]
+    }
+  ]
+}

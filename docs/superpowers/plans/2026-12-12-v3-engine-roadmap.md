@@ -4,8 +4,7 @@
 `06-cutover.md`, "Order of work"; the gates follow `07-conformance.md`.
 
 The design spans six subsystems, so the build is split into seven plans. Each
-plan produces working, tested code on its own. Only the matcher plan
-(Plan 1) is written in detail now. Each later plan is written when its
+plan produces working, tested code on its own. Plans 1 (matcher), 2 (contracts) and 4 (change collection) are written in detail. Each later plan is written when its
 predecessors land, against the interfaces they actually ship.
 
 ## Approach: build beside v2, cut over once
@@ -24,16 +23,16 @@ changes before Plan 6.
 | `internal/changeset` | `internal/changes` | git (`--relative -z`, removals, head identity, presence), `--name-status`, supplied-path steps 1–8 |
 | `internal/engine` | `internal/family`, `internal/rules` | set aside, instances, rules 9–11, states, skipIf/expect, reasons, flags, summary, headline |
 | `internal/render` | `internal/report` | the nine renderings of `03` §8 |
-| `conformance/` (test-only data) | — | hand-written layer 1 table, report goldens, invalid corpus |
+| `internal/conformance` (test-only data) | — | hand-written layer 1 table, rule 6/7 table, report goldens, headline variants, invalid corpus |
 
 ## Plans
 
 | # | Plan | Depends on | Parallel with | Done when |
 | --- | --- | --- | --- | --- |
 | 1 | **Matcher** (`internal/glob`) | — | 2 | Gate A of `07` passes against the hand-written rows and the bounded reference; the mutation check is red for every planted bug; the work bound holds |
-| 2 | **Contracts as data** (`conformance/`) | — | 1, 4 | 95 git-mode and 76 plain-path cells, the nine `03` §8 renderings, the six empty/headline variants, and one invalid config per rule (with exact messages) are checked in and reviewed. No implementation yet |
+| 2 | **Contracts as data** (`internal/conformance`) | — | 1, 3, 4 | 95 git-mode and 76 plain-path cells, the nine `03` §8 renderings, the six empty/headline variants, and one invalid config per rule (with exact messages) are checked in and reviewed. No implementation yet |
 | 3 | **Policy loader** (`internal/policy`) | 1 | 4 | Gate B passes: version read first, document root, rules 1–8, the 36-combination rule 6/7 table |
-| 4 | **Change collection** (`internal/changeset`) | — | 1, 2, 3 | git, name-status and plain providers; steps 1–8 of `02` §6; head identity and presence (`lstat`); exit 2 vs 3 classification. Tested on repositories built by a fixture helper (the same helper Plan 6 needs) |
+| 4 | **Change collection** (`internal/changeset`) | 1 (path helpers only) | 2, 3 | git, name-status and plain providers; steps 1–8 of `02` §6; head identity and presence (`lstat`); exit 2 vs 3 classification. Tested on repositories built by a fixture helper (the same helper Plan 6 needs) |
 | 5 | **Engine and renderers** (`internal/engine`, `internal/render`) | 1, 2, 3, 4 | — | Gate C plus layer 1 (95 + 76 cells) pass in-process against Plan 2's table; the nine renderings match Plan 2's goldens byte for byte |
 | 6 | **Cutover** | 5 | — | CLI wired: `--name-status` added, `explain --fail-on-empty`/`--summary-only` removed, `config migrate` deleted. v1, v2 and the old packages deleted. Presets and e2e projects rewritten. Layer 2 rows and the fixtures outside the matrix run against the real binary. The CI-recipe test reads `02` §6 from disk. The docs check compares every recipe copy. Exit criteria 1–9 of `07` pass |
 | 7 | **Docs and release** | 6 | — | Site docs, recipes and tutorial traps from `06`; changelog; release acceptance in `06`; the set-aside measurement in `07`; optional last v2 patch |

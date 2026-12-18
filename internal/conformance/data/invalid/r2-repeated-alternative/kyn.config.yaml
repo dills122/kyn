@@ -1,0 +1,6 @@
+version: 3
+rules:
+  r:
+    match: "src/x.{a,a}"
+    expect: none
+    message: "m"

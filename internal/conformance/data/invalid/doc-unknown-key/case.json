@@ -1,0 +1,17 @@
+{
+  "args": [
+    "check",
+    "-c",
+    "kyn.config.yaml",
+    "--files",
+    "a.go"
+  ],
+  "files": [
+    "a.go"
+  ],
+  "disk": [
+    "a.go"
+  ],
+  "exit": 2,
+  "stderr": "invalid config: kyn.config.yaml:2:1: families: unknown top-level key; a config has only version and rules"
+}

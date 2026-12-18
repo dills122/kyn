@@ -1,0 +1,29 @@
+version: 2
+
+families:
+  - id: go-api-handler
+    groups:
+      source:
+        include:
+          - "internal/**/*handler.go"
+          - "internal/**/*service.go"
+      tests:
+        include:
+          - "internal/**/*_test.go"
+    baseName:
+      stripSuffixes:
+        - "_handler"
+        - "_service"
+    kin:
+      test: "{dir}/{name}_test.go"
+
+rules:
+  - id: api-tests-sync
+    family: go-api-handler
+    severity: error
+    if:
+      changedAny: [source]
+      kinExists: [test]
+    assert:
+      kinChanged: [test]
+    message: "API source changed but test did not."

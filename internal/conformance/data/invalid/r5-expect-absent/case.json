@@ -1,0 +1,17 @@
+{
+  "args": [
+    "check",
+    "-c",
+    "kyn.config.yaml",
+    "--files",
+    "a.go"
+  ],
+  "files": [
+    "a.go"
+  ],
+  "disk": [
+    "a.go"
+  ],
+  "exit": 2,
+  "stderr": "invalid config: kyn.config.yaml:3:3: rule \"r\": expect: is required; write what must be true of the related file (touched, untouched, exists or absent), or none for a rule that only reports"
+}

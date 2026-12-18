@@ -1,0 +1,7 @@
+version: 3
+families: []
+rules:
+  r:
+    match: "a.go"
+    expect: none
+    message: "m"

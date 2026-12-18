@@ -1,0 +1,1 @@
+{"args": ["check", "-c", "kyn.config.yaml", "--files", "README.md", "--format", "json"], "exit": 0}

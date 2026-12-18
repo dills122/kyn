@@ -43,6 +43,10 @@ A config is a YAML mapping with exactly two top-level keys.
 | `version` | required; must be the integer `3`. It is read **before** anything else in the file is decoded, so a v2 file (whose `rules` is a list) gets the version message, not a shape error. Any other value, including the string `"3"`, a float or an absent key, is an error naming the version this binary reads (`this kyn reads config version 3; the file says 2`) and, for a lower one, saying to run a kyn release that reads it |
 | `rules` | required; a non-empty mapping. Absent, `null`, `{}`, a list or a scalar is an error, so a file holding only `version: 3` is rejected instead of passing with nothing checked |
 
+The version message shows the value as the YAML scalar is written in the file
+(`the file says 3.0`, `the file says "3"`), and says `the file has no version`
+when the key is absent.
+
 Any other top-level key is an error. A rule ID, the key under `rules`, matches
 `[A-Za-z0-9][A-Za-z0-9._-]*`: it is printed in reports, sorted byte-wise, and
 used in SARIF, so it carries no spaces or control characters. Duplicate IDs are
@@ -492,6 +496,32 @@ come from the decoder and are reported before any other rule, so a misspelled
 key (`relatd:`) is named as unknown rather than reported as a missing
 `related`.
 
+**Message format.** Every validation error is one line on stderr:
+`invalid config: <config path relative to --cwd>:<line>:<column>: rule "<id>": <field>: <text>`.
+`<line>:<column>` are those of the field's YAML key. An absent document-level
+key (`version`, `rules`) reports `1:1`; an absent rule field reports the
+position of the rule's ID key. The `<field>: ` prefix is omitted when the text
+already begins with the field name followed by a space or a colon
+(`rule "r": skipIf: absent is allowed only with ...`, not
+`skipIf: skipIf: absent ...`). Document-level errors (`version`, `rules`,
+top-level keys, bad and duplicate rule IDs) omit `rule "<id>": `, use the key's
+position, and the version error has no `<field>: ` prefix at all. A bad or
+duplicate rule ID uses field `rules` and the position of the offending rule-ID
+key. Rule 3's coverage and self errors and rule 9 use field `match` at the
+`match` key; rules 10 and 11 use field `related` at the `related` key; rule 7
+errors use field `expect`. Rule 7 names its gate as `skipIf: <value>`, or
+`no skipIf` when there is none, and writes `<expect>` as
+the YAML flow list in canonical order (`[exists, touched]`), or the bare value
+when there is one:
+
+- never passes: `expect <expect> can never pass with <gate>, so the rule could only fail; change expect or skipIf`
+- never fails: `expect <expect> can never fail with <gate>, so it checks nothing; use expect: none with flags to report without failing`
+- rule 6, `skipIf: absent` on an asserting rule (field `skipIf`, so the prefix is omitted): `skipIf: absent is allowed only with expect: none; a removal never skips a rule that asserts something`
+
+The example messages elsewhere in this document show only the tail after
+`invalid config: <path>:<line>:<column>: `, wrapped for reading; the real
+message is that one line.
+
 ### At load
 
 | # | Rule |
@@ -499,7 +529,7 @@ key (`relatd:`) is named as unknown rather than reported as a missing
 | 1 | Unknown fields are rejected, and so are duplicate rule IDs, by the YAML decoder with line numbers |
 | 2 | `match` has at least one glob, and every `match` and `exclude` glob is in the dialect above: nothing from the rejected table, `**` only as a whole segment, alternatives literal, non-empty and unable to spell `.` or `..`, no alternative repeated. Captures: valid names, unique within a glob, not `dir`; `{**name}` fills a whole segment, at most one per glob; a `{name}` capture does not touch another capture, `*`, `?` or an alternation; no capture has `**` or `{**name}` on both sides; no `{**name}` directly followed by `**`; no captures in `exclude`; an `exclude` is not identical to a `match` glob |
 | 3 | Every glob binds the same capture names, each of the same kind (`{x}` or `{**x}`). `related` is valid UTF-8, non-empty and relative, has no empty or `.`/`..` segment, `\`, trailing `/` or wildcard (`*`, `?`), uses only `{dir}` and captured names, has no two adjacent variables, and uses at most one distinct variable that can contain `/`, and gives `{dir}` and `{**name}` a whole segment each with at least one other segment present. **No `match` glob may be unable to contribute a source:** with the default `excludeRelated: true`, a glob every path of which is related-shaped is rejected; with `excludeRelated: false`, a glob every path of which resolves to itself is rejected. Both messages name the glob and the template. The first names `excludeRelated: false`, unless every path of the glob would also resolve to itself (`db/{name}.sql` with `{dir}/{name}.sql`); then, like the second, it names the forbid-edits limit, since the opt-out cannot help. A list-valued `related` is an error saying `related` names exactly one path and that either-or rules are a stated limit |
-| 4 | Every capture is used in `related`; a rule with no `related` therefore has no captures. This also catches `{ts}` written where `{ts,html}` was meant. A `related` that uses `{name}`, `{base}`, `{ext}` or `{file}` without `match` capturing it gets a message saying v3 variables come from `match` (`write src/**/{name}.component.ts to capture name`); a `{}` holding a blank is reported as whitespace inside `{}` |
+| 4 | Every capture is used in `related`; a rule with no `related` therefore has no captures. This also catches `{ts}` written where `{ts,html}` was meant. A `related` that uses `{name}`, `{base}`, `{ext}` or `{file}` without `match` capturing it gets a message saying v3 variables come from `match` (`for example src/**/{name}.component.ts captures name`); a `{}` holding a blank is reported as whitespace inside `{}` |
 | 5 | `expect` is required with valid values. `none` stands alone. `touched` with `untouched`, and `exists` with `absent`, contradict and are rejected. `expect: missing` is rejected with a message saying to write `absent` |
 | 6 | `related` is required unless `expect: none`. `skipIf` requires `related`. `skipIf` and `changeType` take only their listed values. `skipIf: absent` requires `expect: none`; on any other rule the message says a removal never skips an assertion. `skipIf: removed` is rejected with the same message. `excludeRelated` requires `related` |
 | 7 | The rule must be able to pass and able to fail in a state that can really occur, unless it is informational. Kyn enumerates the four reachable (state, touched) pairs of [`02-semantics.md`](02-semantics.md) §4, drops the pairs `skipIf` skips, and rejects a rule whose `expect` is false on every remaining pair (it can never pass) or true on every remaining pair (it can never fail). `expect: none` is exempt: it is true on every pair by design. Examples: `skipIf: exists` with `exists` or `touched` (never passes) or with `absent` (never fails; use `none` with `flags`); `skipIf: missing` with `[touched, absent]` or `[untouched, absent]` (never passes); an unconditional `[touched, absent]` (never passes). In plain modes nothing is `removed` and a listed related file need not be on disk, so two accepted combinations are vacuous there: `skipIf: missing` with `expect: absent` can never pass, and `skipIf: missing` with `expect: exists` can never fail. Git mode needs both, so they are not rejected |
@@ -529,7 +559,7 @@ The rule 9 message names the path, both globs and what each bound, in the order
 the globs are written:
 
 ```text
-rule "go-test": "internal/order_handler.go" matches two match globs with
+rule "go-test": match: "internal/order_handler.go" matches two match globs with
 different bindings: "internal/**/{name}_{handler,service}.go" binds name=order,
 "internal/**/{name}.go" binds name=order_handler; make the globs not overlap
 ```

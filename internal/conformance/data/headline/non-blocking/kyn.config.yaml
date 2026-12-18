@@ -1,0 +1,7 @@
+version: 3
+rules:
+  r:
+    match: "{n}.go"
+    related: "{n}.txt"
+    expect: touched
+    severity: warn

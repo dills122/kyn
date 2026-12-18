@@ -1,0 +1,17 @@
+{
+  "args": [
+    "check",
+    "-c",
+    "kyn.config.yaml",
+    "--files",
+    "a.go"
+  ],
+  "files": [
+    "a.go"
+  ],
+  "disk": [
+    "a.go"
+  ],
+  "exit": 2,
+  "stderr": "invalid config: kyn.config.yaml:5:5: rule \"r\": related names exactly one path; either-or rules are a stated limit of v3.0; to require every path, write one rule for each"
+}

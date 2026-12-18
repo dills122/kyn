@@ -1,0 +1,17 @@
+{
+  "args": [
+    "check",
+    "-c",
+    "kyn.config.yaml",
+    "--files",
+    "internal/order_handler.go"
+  ],
+  "files": [
+    "internal/order_handler.go"
+  ],
+  "disk": [
+    "internal/order_handler.go"
+  ],
+  "exit": 2,
+  "stderr": "invalid config: kyn.config.yaml:4:5: rule \"go-test\": match: \"internal/order_handler.go\" matches two match globs with different bindings: \"internal/**/{name}_{handler,service}.go\" binds name=order, \"internal/**/{name}.go\" binds name=order_handler; make the globs not overlap"
+}

@@ -1,0 +1,89 @@
+{
+  "version": "2.1.0",
+  "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "kyn",
+          "informationUri": "https://github.com/dills122/kyn",
+          "rules": [
+            {
+              "id": "changelog",
+              "shortDescription": {
+                "text": "changelog"
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              }
+            },
+            {
+              "id": "go-test",
+              "shortDescription": {
+                "text": "Go file changed but its test did not."
+              },
+              "fullDescription": {
+                "text": "Tests document behavior; change them together."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              }
+            },
+            {
+              "id": "story-sync",
+              "shortDescription": {
+                "text": "story-sync"
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              }
+            }
+          ]
+        }
+      },
+      "results": [
+        {
+          "ruleId": "go-test",
+          "level": "error",
+          "message": {
+            "text": "Go file changed but its test did not. (instance: internal/orders/order_handler, removed by this change)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "internal/orders/order_handler.go"
+                }
+              },
+              "message": {
+                "text": "source"
+              }
+            }
+          ],
+          "relatedLocations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "internal/orders/order_handler_test.go"
+                }
+              },
+              "message": {
+                "text": "related file (removed)"
+              }
+            }
+          ],
+          "properties": {
+            "instanceName": "internal/orders/order_handler",
+            "reason": "removed",
+            "relatedState": "removed",
+            "related": "internal/orders/order_handler_test.go",
+            "sources": [
+              "internal/orders/order_handler.go"
+            ],
+            "severity": "error"
+          }
+        }
+      ]
+    }
+  ]
+}

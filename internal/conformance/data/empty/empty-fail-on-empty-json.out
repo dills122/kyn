@@ -1,0 +1,24 @@
+{
+  "ok": false,
+  "headline": "FAIL",
+  "inputMode": "paths",
+  "removalInfo": false,
+  "summary": {
+    "evaluated": 0,
+    "passed": 0,
+    "failed": 0,
+    "info": 0,
+    "skipped": 0,
+    "errors": 0,
+    "warnings": 0,
+    "empty": true
+  },
+  "flags": [],
+  "rulesWithoutInstances": [
+    "changelog",
+    "go-test",
+    "story-sync"
+  ],
+  "setAside": [],
+  "results": []
+}

@@ -1,0 +1,6 @@
+version: 3
+rules:
+  r:
+    match: "src/**/*.component.ts"
+    related: "{dir}/{name}.stories.ts"
+    expect: exists

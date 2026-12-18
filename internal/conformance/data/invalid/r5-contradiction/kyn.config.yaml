@@ -1,0 +1,6 @@
+version: 3
+rules:
+  r:
+    match: "a.go"
+    related: "docs/a.md"
+    expect: [touched, untouched]

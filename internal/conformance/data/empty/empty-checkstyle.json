@@ -1,0 +1,1 @@
+{"args": ["check", "-c", "kyn.config.yaml", "--files", "README.md", "--format", "checkstyle", "--fail-on-empty"], "exit": 1}

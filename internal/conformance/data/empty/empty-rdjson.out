@@ -1,0 +1,17 @@
+{
+  "source": {
+    "name": "kyn"
+  },
+  "diagnostics": [
+    {
+      "message": "no rule produced an instance",
+      "severity": "ERROR",
+      "source": {
+        "name": "kyn"
+      },
+      "code": {
+        "value": "kyn/fail-on-empty"
+      }
+    }
+  ]
+}

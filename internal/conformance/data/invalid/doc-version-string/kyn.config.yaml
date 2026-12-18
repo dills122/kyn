@@ -1,0 +1,6 @@
+version: "3"
+rules:
+  r:
+    match: "a.go"
+    expect: none
+    message: "m"

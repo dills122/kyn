@@ -1,0 +1,70 @@
+{
+  "inputMode": "git",
+  "removalInfo": true,
+  "rulesWithoutInstances": [
+    "changelog"
+  ],
+  "setAside": [
+    {
+      "ruleId": "go-test",
+      "path": "internal/orders/refund_handler_test.go",
+      "template": "{dir}/{name}_test.go"
+    }
+  ],
+  "results": [
+    {
+      "ruleId": "go-test",
+      "instanceName": "internal/orders/order_handler",
+      "status": "fail",
+      "severity": "error",
+      "message": "Go file changed but its test did not.",
+      "reason": "removed",
+      "sources": [
+        "internal/orders/order_handler.go"
+      ],
+      "related": "internal/orders/order_handler_test.go",
+      "relatedState": "removed",
+      "touched": false,
+      "flags": [],
+      "why": "Tests document behavior; change them together.",
+      "trace": {
+        "skipIf": {
+          "value": "missing",
+          "relatedState": "removed",
+          "skipped": false,
+          "clause": "skipIf.missing"
+        },
+        "expect": [
+          {
+            "value": "touched",
+            "passed": false,
+            "clause": "expect.touched"
+          }
+        ]
+      }
+    },
+    {
+      "ruleId": "story-sync",
+      "instanceName": "src/ui/button",
+      "status": "skipped",
+      "severity": "error",
+      "reason": "related_missing",
+      "sources": [
+        "src/ui/button.component.ts"
+      ],
+      "related": "src/ui/button.stories.ts",
+      "relatedState": "missing",
+      "touched": false,
+      "flags": [],
+      "trace": {
+        "skipIf": {
+          "value": "missing",
+          "relatedState": "missing",
+          "skipped": true,
+          "clause": "skipIf.missing"
+        },
+        "expect": []
+      }
+    }
+  ]
+}

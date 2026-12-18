@@ -1,0 +1,6 @@
+version: 3
+rules:
+  r:
+    match: "src/**/{name}.go"
+    related: "{dir}/{ name }_test.go"
+    expect: exists

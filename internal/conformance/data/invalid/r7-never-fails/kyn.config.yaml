@@ -1,0 +1,7 @@
+version: 3
+rules:
+  r:
+    match: "a.go"
+    related: "docs/a.md"
+    skipIf: exists
+    expect: absent

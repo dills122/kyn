@@ -1,0 +1,17 @@
+{
+  "args": [
+    "check",
+    "-c",
+    "kyn.config.yaml",
+    "--files",
+    "a.go"
+  ],
+  "files": [
+    "a.go"
+  ],
+  "disk": [
+    "a.go"
+  ],
+  "exit": 2,
+  "stderr": "invalid config: kyn.config.yaml:4:5: rule \"r\": match glob \"**/{name}_test.go\": every path it selects has the shape of related \"{dir}/{name}.go\", so it can never select a source; to relate a file to a path of the same shape, set excludeRelated: false"
+}

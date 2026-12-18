@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<checkstyle version="10.0">
+  <file name="internal/orders/order_handler.go">
+    <error line="1" column="1" severity="error" message="Go file changed but its test did not. (instance: internal/orders/order_handler, removed by this change) Related: internal/orders/order_handler_test.go" source="kyn.go-test"></error>
+  </file>
+</checkstyle>

@@ -1,0 +1,41 @@
+{
+  "source": {
+    "name": "kyn"
+  },
+  "diagnostics": [
+    {
+      "message": "Go file changed but its test did not. (instance: internal/orders/order_handler, removed by this change)",
+      "location": {
+        "path": "internal/orders/order_handler.go",
+        "range": {
+          "start": {
+            "line": 1,
+            "column": 1
+          }
+        }
+      },
+      "severity": "ERROR",
+      "source": {
+        "name": "kyn"
+      },
+      "code": {
+        "value": "go-test"
+      },
+      "originalOutput": "internal/orders/order_handler.go:1:1: [go-test] Go file changed but its test did not.",
+      "relatedLocations": [
+        {
+          "message": "related file (removed)",
+          "location": {
+            "path": "internal/orders/order_handler_test.go",
+            "range": {
+              "start": {
+                "line": 1,
+                "column": 1
+              }
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
