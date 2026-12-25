@@ -2,7 +2,9 @@ package render
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
+	"io"
 	"sort"
 	"strings"
 	"testing"
@@ -89,6 +91,10 @@ func scenarioRun(t *testing.T, opt goldenOpt) (*engine.Run, *engine.Preview) {
 	return engine.Evaluate(res, eo), engine.NewPreview(res, eo)
 }
 
+// errNoRenderer is dispatch's error for an argument combination no renderer
+// writes.
+var errNoRenderer = errors.New("no renderer")
+
 // render writes the output the arguments select and returns it with the
 // exit the command would have: Run.Exit for check, Preview.Exit for the
 // preview, 0 for explain.
@@ -100,27 +106,38 @@ func render(t *testing.T, args []string) (out []byte, exit int) {
 	}
 	run, pv := scenarioRun(t, opt)
 	var buf bytes.Buffer
-	text := opt.Format == "" || opt.Format == "text"
-	switch {
-	case opt.Command == "explain" && text:
-		err = ExplainText(&buf, run)
-	case opt.Command == "check" && opt.DryRun && text:
-		err, exit = PreviewText(&buf, pv, false), pv.Exit
-	case opt.Command == "check" && !opt.DryRun && text:
-		err, exit = CheckText(&buf, run, opt.ShowPasses), run.Exit
-	case opt.Command == "explain" && opt.Format == "json":
-		err = ExplainJSON(&buf, run)
-	case opt.Command == "check" && opt.DryRun && opt.Format == "json":
-		err, exit = PreviewJSON(&buf, pv), pv.Exit
-	case opt.Command == "check" && !opt.DryRun && opt.Format == "json":
-		err, exit = CheckJSON(&buf, run, false), run.Exit
-	default:
-		t.Fatalf("no renderer for %q", args)
-	}
+	exit, err = dispatch(&buf, opt, run, pv)
 	if err != nil {
 		t.Fatalf("render %q: %v", args, err)
 	}
 	return buf.Bytes(), exit
+}
+
+// dispatch writes the rendering opt selects and returns the command's exit.
+// An argument combination no renderer writes gives errNoRenderer.
+func dispatch(w io.Writer, opt goldenOpt, run *engine.Run, pv *engine.Preview) (exit int, err error) {
+	text := opt.Format == "" || opt.Format == "text"
+	switch {
+	case opt.Command == "explain" && text && !opt.DryRun:
+		return 0, ExplainText(w, run)
+	case opt.Command == "check" && opt.DryRun && text:
+		return pv.Exit, PreviewText(w, pv, false)
+	case opt.Command == "check" && !opt.DryRun && text:
+		return run.Exit, CheckText(w, run, opt.ShowPasses)
+	case opt.Command == "explain" && opt.Format == "json" && !opt.DryRun:
+		return 0, ExplainJSON(w, run)
+	case opt.Command == "check" && opt.DryRun && opt.Format == "json":
+		return pv.Exit, PreviewJSON(w, pv)
+	case opt.Command == "check" && !opt.DryRun && opt.Format == "json":
+		return run.Exit, CheckJSON(w, run, false)
+	case opt.Command == "check" && !opt.DryRun && opt.Format == "sarif":
+		return run.Exit, SARIF(w, run)
+	case opt.Command == "check" && !opt.DryRun && opt.Format == "rdjson":
+		return run.Exit, RDJSON(w, run)
+	case opt.Command == "check" && !opt.DryRun && opt.Format == "checkstyle":
+		return run.Exit, Checkstyle(w, run, opt.Config)
+	}
+	return 0, fmt.Errorf("%w for %+v", errNoRenderer, opt)
 }
 
 // goldens returns the named renderings from Renderings() and Empty(),
@@ -294,4 +311,48 @@ func scenarioSet(t *testing.T) (*policy.Policy, changeset.Set, func(string) (boo
 		}
 	}
 	return parse(t, sc.Config), gitSet(touched, removed), diskSet(disk...)
+}
+
+// TestEveryGoldenCovered checks that every Renderings() and Empty() entry
+// dispatches to a renderer, and that an argument combination no renderer
+// writes is refused rather than silently rendered.
+func TestEveryGoldenCovered(t *testing.T) {
+	renderings, empty := conformance.Renderings(), conformance.Empty()
+	if len(renderings) != 10 {
+		t.Errorf("Renderings() has %d entries, want 10", len(renderings))
+	}
+	if len(empty) != 5 {
+		t.Errorf("Empty() has %d entries, want 5", len(empty))
+	}
+	for _, g := range append(renderings, empty...) {
+		opt, err := goldenOpts(g.Args)
+		if err != nil {
+			t.Errorf("%s: goldenOpts(%q): %v", g.Name, g.Args, err)
+			continue
+		}
+		run, pv := scenarioRun(t, opt)
+		if _, err := dispatch(io.Discard, opt, run, pv); err != nil {
+			t.Errorf("%s: %v", g.Name, err)
+		}
+	}
+
+	for _, args := range [][]string{
+		{"explain", "--format", "sarif"},
+		{"explain", "--format", "rdjson"},
+		{"explain", "--format", "checkstyle"},
+		{"check", "--dry-run-resolve", "--format", "sarif"},
+		{"check", "--dry-run-resolve", "--format", "rdjson"},
+		{"check", "--dry-run-resolve", "--format", "checkstyle"},
+		{"explain", "--dry-run-resolve"},
+		{"check", "--format", "xml"},
+	} {
+		opt, err := goldenOpts(args)
+		if err != nil {
+			t.Fatalf("goldenOpts(%q): %v", args, err)
+		}
+		run, pv := scenarioRun(t, opt)
+		if _, err := dispatch(io.Discard, opt, run, pv); !errors.Is(err, errNoRenderer) {
+			t.Errorf("dispatch(%q) = %v, want errNoRenderer", args, err)
+		}
+	}
 }
