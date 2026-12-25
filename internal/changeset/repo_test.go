@@ -17,6 +17,7 @@ func TestIsGitRepository(t *testing.T) {
 		cwd     func(t *testing.T) string
 		want    bool
 		wantErr bool
+		detail  string // git's own words, which the message must carry
 	}{
 		{name: "repository root", cwd: repo, want: true},
 		{name: "subdirectory", want: true, cwd: func(t *testing.T) string {
@@ -32,8 +33,9 @@ func TestIsGitRepository(t *testing.T) {
 			}
 			return dir
 		}},
-		{name: "git rejects its environment", wantErr: true, cwd: func(t *testing.T) string {
+		{name: "git rejects its environment", wantErr: true, detail: "bogus count", cwd: func(t *testing.T) string {
 			dir := repo(t)
+			t.Setenv("LC_ALL", "C")
 			t.Setenv("GIT_CONFIG_COUNT", "not-a-number")
 			return dir
 		}},
@@ -62,6 +64,9 @@ func TestIsGitRepository(t *testing.T) {
 			const prefix = "cannot inspect the git repository: "
 			if ce.Exit != 3 || !strings.HasPrefix(ce.Msg, prefix) || len(ce.Msg) == len(prefix) {
 				t.Errorf("want exit 3 and %q with a detail; got %+v", prefix, ce)
+			}
+			if !strings.Contains(ce.Msg, tc.detail) {
+				t.Errorf("message = %q, want git's %q", ce.Msg, tc.detail)
 			}
 		})
 	}

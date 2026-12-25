@@ -824,7 +824,17 @@ func l2Headlines(t *testing.T) {
 		t.Fatalf("%d headline cases, want 6", len(cases))
 	}
 	runs := l2HeadlineRuns()
+	// Counted from the cases, not from the subtests that ran, so that -run can
+	// select one. The --fail-on-empty case has no nine renderings.
 	full := 0
+	for _, c := range cases {
+		if !slices.Contains(c.Args, "--fail-on-empty") {
+			full++
+		}
+	}
+	if full != 5 {
+		t.Fatalf("%d cases run the nine renderings, want 5", full)
+	}
 	for _, c := range cases {
 		t.Run(c.Name, func(t *testing.T) {
 			dir := t.TempDir()
@@ -849,12 +859,8 @@ func l2Headlines(t *testing.T) {
 			if !ok {
 				t.Fatalf("no expected run for headline case %q", c.Name)
 			}
-			full++
 			assertNineRenderings(t, dir, c.Args[1:], "", want)
 		})
-	}
-	if full != 5 {
-		t.Errorf("%d cases ran the nine renderings, want 5", full)
 	}
 }
 

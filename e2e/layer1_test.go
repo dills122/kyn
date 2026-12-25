@@ -4,7 +4,6 @@ import (
 	"reflect"
 	"slices"
 	"strings"
-	"sync/atomic"
 	"testing"
 
 	"github.com/dills122/kyn/internal/conformance"
@@ -114,13 +113,11 @@ func runLayer1(
 	removalInfo bool,
 ) {
 	t.Helper()
-	var ran atomic.Int32
-	// Runs after the parallel cells have finished.
-	t.Cleanup(func() {
-		if n := int(ran.Load()); n != want {
-			t.Errorf("ran %d cells, want %d", n, want)
-		}
-	})
+	// Counted from the data, not from the subtests that ran, so that -run can
+	// select one.
+	if len(cells) != want {
+		t.Fatalf("%d cells, want %d", len(cells), want)
+	}
 
 	for _, c := range cells {
 		row, ok := rows[c.Row]
@@ -130,8 +127,6 @@ func runLayer1(
 		name := "skipIf=" + c.SkipIf + "/expect=" + strings.Join(c.Expect, ",") + "/" + c.Row
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			ran.Add(1)
-
 			fields := []string{
 				`match: "{n}.go"`,
 				`related: "{n}.txt"`,

@@ -4,9 +4,9 @@
 // Unlike the unit tests under internal/*, these tests build the real
 // cmd/kyn binary and invoke it as a subprocess against on-disk fixture
 // repos, asserting exit codes and rendered output. This catches
-// regressions in flag wiring, file-system behavior (kinExists is a real
-// os.Stat), and documented workflows (presets) that in-process unit tests
-// can miss.
+// regressions in flag wiring, file-system behavior (related-path presence is
+// read from the real file system with lstat), and documented workflows
+// (presets) that in-process unit tests can miss.
 //
 // Goldens are written by hand from the report contract in
 // docs/design/v3/03-instances-and-reports.md section 8, never recorded
