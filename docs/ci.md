@@ -1,5 +1,11 @@
 # Kyn in CI (DevOps Guide)
 
+> **Historical guide:** These are earlier CI examples, written for the v2 CLI.
+> Do not copy them: some pipe plain paths, which give no deletion protection.
+> Use the
+> [current documentation site](https://dills122.github.io/kyn/) and
+> `kyn <command> --help` for the shipped CLI contract.
+
 This guide focuses on predictable CI integration, clear failure behavior, and low-friction setup.
 
 ## Canonical CI Command

@@ -1,5 +1,10 @@
 # Kyn MVP Task Backlog
 
+> **Historical planning document:** This is the original MVP backlog. It does
+> not describe the current CLI. Use the
+> [current documentation site](https://dills122.github.io/kyn/) and
+> `kyn <command> --help` for the shipped CLI contract.
+
 ## Ticket Backlog
 
 | ID | Task | Est. | Depends On |

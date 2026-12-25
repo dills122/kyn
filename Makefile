@@ -17,7 +17,7 @@ test:
 	go test ./cmd/... ./internal/...
 
 e2e:
-	go test ./e2e/... -v
+	go test ./e2e/... ./scripts/... -v
 
 vet:
 	go vet ./...

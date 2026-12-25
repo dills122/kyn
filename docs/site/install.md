@@ -10,13 +10,18 @@ environment already manages tools.
 | macOS | Homebrew | Native upgrades and both Apple Silicon and Intel support |
 | Linux with Homebrew | Homebrew | Native upgrades on `amd64` and `arm64` |
 | Linux with Go 1.22+ | Pinned `go install` | Simple, reproducible, and does not add a repository |
-| Windows | Scoop | Available now for x64 and ARM64; WinGet review is still pending |
+| Windows | Scoop or WinGet | Native upgrades; Scoop usually has a new release first |
 | Container CI | Pinned GHCR image | No host installation and an immutable version tag |
 | Locked-down environment | Checksummed GitHub Release | Inspect and verify the exact artifact before installation |
 
 !!! tip "Pin releases in CI"
-    Examples below use v0.1.3, the release verified on 2026-09-05. Replace it when you
-    intentionally upgrade. Avoid `latest` in reproducible jobs.
+    Examples below use v0.2.0. Replace it when you intentionally upgrade. Avoid `latest`
+    in reproducible jobs.
+
+!!! warning "Upgrading from an older release"
+    v0.2.0 reads only `version: 3` configs and exits 2 on an older one. Before you
+    upgrade, read [Upgrade to v0.2.0](upgrade.md). It also says how to stay on the older
+    release in each channel.
 
 ## Homebrew
 
@@ -42,7 +47,7 @@ Kyn's tap contains release archives for macOS and Linux on both `amd64` and
 With Go 1.22 or newer:
 
 ```bash
-go install github.com/dills122/kyn/cmd/kyn@v0.1.3
+go install github.com/dills122/kyn/cmd/kyn@v0.2.0
 kyn --version
 ```
 
@@ -52,7 +57,7 @@ want the newest release.
 
 ## Windows
 
-### Scoop — recommended today
+### Scoop
 
 ```powershell
 scoop bucket add dills122 https://github.com/dills122/scoop-bucket
@@ -62,19 +67,19 @@ kyn --version
 
 Upgrade with `scoop update kyn`.
 
-### WinGet — catalog review pending
+### WinGet
 
-Kyn's permanent package ID is `DylanSteele.Kyn`. Its
-[current community-catalog submission](https://github.com/microsoft/winget-pkgs/pull/430084)
-is under Microsoft review. After that PR is admitted:
+Kyn is in the WinGet community catalog as `DylanSteele.Kyn`:
 
 ```powershell
 winget install --id DylanSteele.Kyn --exact
-winget upgrade --id DylanSteele.Kyn --exact
 kyn --version
 ```
 
-Until the catalog entry is live, use Scoop or a Windows zip from GitHub Releases.
+Upgrade with `winget upgrade --id DylanSteele.Kyn --exact`. Microsoft reviews
+each new version before it appears in the catalog, so WinGet can lag behind a
+release. If you need the new version sooner, use Scoop or a Windows zip from
+GitHub Releases.
 
 ## Container image (GitHub Packages / GHCR)
 
@@ -82,25 +87,33 @@ Until the catalog entry is live, use Scoop or a Windows zip from GitHub Releases
 publishes Linux images for `amd64` and `arm64`:
 
 ```bash
-docker pull ghcr.io/dills122/kyn:0.1.3
-docker run --rm ghcr.io/dills122/kyn:0.1.3 --version
+docker pull ghcr.io/dills122/kyn:0.2.0
+docker run --rm ghcr.io/dills122/kyn:0.2.0 --version
 ```
 
-To check the current repository, compute the diff on the host and pipe the paths
-to Kyn:
+The image is deliberately minimal and does not contain Git. To check a
+repository, run Git on the host, pipe its status lines to Kyn, and mount the
+repository so that Kyn can read the config and see which files exist. Run this
+from the repository root:
 
 ```bash
-git -c core.quotePath=false diff --name-only origin/main...HEAD \
-  | docker run --rm -i \
-  -v "$PWD:/work" \
-  -w /work \
-  ghcr.io/dills122/kyn:0.1.3 \
-  check -c kyn.config.yaml --stdin
+set -eo pipefail
+git -c core.quotePath=false diff --relative --name-status -M origin/main...HEAD |
+  docker run --rm -i \
+    -v "$PWD:/work:ro" \
+    -w /work \
+    ghcr.io/dills122/kyn:0.2.0 \
+    check -c kyn.config.yaml --stdin --name-status
 ```
 
-The image is deliberately minimal and does not contain Git. Mount the repository
-for config and kin existence checks, then use stdin, `--files`, or a mounted
-`--files-from` list.
+- A file name containing `"` needs [Git mode](ci.md#4-check-out-the-head-with-history),
+  with Git and Kyn installed together: Git quotes the name in its status lines,
+  and Kyn rejects a quoted name.
+- The checkout needs the base with history. In CI, use `fetch-depth: 0`.
+
+Keep `set -eo pipefail`, `-i` and both `--name-status` flags. The
+[container job](ci.md#container-job) in the CI guide explains what each one
+protects.
 
 ## GitHub Release archives
 
@@ -114,7 +127,7 @@ Every [GitHub Release](https://github.com/dills122/kyn/releases/latest) includes
 Download the archive and `checksums.txt`, then verify the exact filename:
 
 ```bash
-VERSION=0.1.3
+VERSION=0.2.0
 OS=darwin
 ARCH=arm64
 ARCHIVE="kyn_${VERSION}_${OS}_${ARCH}.tar.gz"

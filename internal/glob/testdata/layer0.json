@@ -398,6 +398,26 @@
     }
   },
   {
+    "name": "shape-repeat-across-segments-equal",
+    "match": [
+      "src/**/{name}.ts"
+    ],
+    "related": "{dir}/{name}/{name}.test.ts",
+    "path": "src/a/b/b.test.ts",
+    "setAside": true
+  },
+  {
+    "name": "shape-repeat-across-segments-differ",
+    "match": [
+      "src/**/{name}.ts"
+    ],
+    "related": "{dir}/{name}/{name}.test.ts",
+    "path": "src/a/b/c.test.ts",
+    "want": {
+      "name": "c.test"
+    }
+  },
+  {
     "name": "shape-bracket",
     "match": [
       "app/**/{name}.tsx"

@@ -134,7 +134,7 @@ var invalidCaseNames = []string{
 	"doc-unknown-key", "doc-bad-rule-id",
 	"r1-unknown-field", "r1-duplicate-id",
 	"r2-bracket", "r2-repeated-alternative", "r2-capture-between-stars", "r2-match-absent",
-	"r3-coverage", "r3-self", "r3-list-related",
+	"r3-coverage", "r3-self", "r3-list-related", "r3-repeated-variable",
 	"r4-unused-capture", "r4-v2-variable", "r4-blank-in-braces", "r4-capture-without-related",
 	"r5-contradiction", "r5-expect-missing", "r5-expect-absent",
 	"r6-skipif-no-related", "r6-skipif-absent-asserting", "r6-skipif-removed", "r6-excluderelated-no-related",

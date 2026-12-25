@@ -1,0 +1,19 @@
+version: 3
+rules:
+  # The mirrored tree of 04-grammar.md. The two trees do not overlap, so this
+  # rule can never set a path aside.
+  py-mirrored:
+    match: "src/{**pkg}/{name}.py"
+    related: "tests/{pkg}/test_{name}.py"
+    expect: touched
+    skipIf: missing
+  py-beside:
+    match: "**/{name}.py"
+    related: "{dir}/test_{name}.py"
+    expect: touched
+    skipIf: missing
+  py-flat:
+    match: "**/{name}.py"
+    related: "tests/test_{name}.py"
+    expect: touched
+    skipIf: missing

@@ -407,7 +407,7 @@ func firstRunCheck(t *testing.T, r *testrepo.Repo, wantExit int, headline string
 func firstRunFails(t *testing.T, r *testrepo.Repo, p firstRun, state, reason string) {
 	t.Helper()
 	block := "Instance: " + p.rule + " " + p.instance + "\n" +
-		"  Status:   fail (" + p.severity + ")\n" +
+		"  Status:   fail (severity: " + p.severity + ")\n" +
 		"  Source:   " + p.source + "\n" +
 		"  Related:  " + p.related + " (" + state + ")\n" +
 		"  Expected: touched\n" +
@@ -597,15 +597,15 @@ rules:
 		}
 		for _, want := range []string{
 			"FAIL\n",
-			"Instance: notes-index (all)\n  Status:   pass (error)\n",
+			"Instance: notes-index (all)\n  Status:   pass (severity: error)\n",
 			"Instance: test-has-source src/a\n" +
-				"  Status:   fail (error)\n" +
+				"  Status:   fail (severity: error)\n" +
 				"  Source:   src/a_test.go\n" +
 				"  Related:  src/a.go (missing)\n" +
 				"  Expected: exists\n" +
 				"  Reason:   does not exist\n" +
 				"  Message:  test-has-source: src/a.go does not exist\n",
-			"\nRules: 2 evaluated, 1 passed, 1 failed, 0 info; Skipped: 0\n",
+			"\nInstances: 2 evaluated, 1 passed, 1 failed, 0 info; Skipped: 0\n",
 		} {
 			if !strings.Contains(stdout, want) {
 				t.Errorf("stdout lacks %q:\n%s", want, stdout)

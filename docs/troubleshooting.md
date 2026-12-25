@@ -1,5 +1,10 @@
 # Troubleshooting
 
+> **Historical guide:** These notes were written for the v2 CLI. Messages and
+> fixes below may no longer apply. Use the
+> [current documentation site](https://dills122.github.io/kyn/) and
+> `kyn <command> --help` for the shipped CLI contract.
+
 ## No Input Mode Selected
 
 Error example:

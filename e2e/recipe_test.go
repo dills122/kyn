@@ -5,6 +5,7 @@ package e2e
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"io/fs"
 	"os"
@@ -14,6 +15,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/dills122/kyn/internal/testrepo"
 )
@@ -24,39 +26,14 @@ const (
 	recipeRelated = "internal/orders/order_handler_test.go"
 )
 
-// recipeBashBlocks returns the content of every fenced bash block in markdown,
-// in order, without the indentation of its fence.
+// recipeBashBlocks returns the content of every closed fenced bash block in
+// markdown, in order, without the indentation of its fence.
 func recipeBashBlocks(markdown string) []string {
-	var (
-		blocks []string
-		block  strings.Builder
-		fence  string // the opening run of backticks or tildes; "" outside
-		indent int
-		bash   bool
-	)
-	for _, line := range strings.Split(normalizeGoldenText(markdown), "\n") {
-		trimmed := strings.TrimLeft(line, " ")
-		if fence == "" {
-			if !strings.HasPrefix(trimmed, "```") && !strings.HasPrefix(trimmed, "~~~") {
-				continue
-			}
-			info := strings.TrimLeft(trimmed, trimmed[:1])
-			fence = trimmed[:len(trimmed)-len(info)]
-			indent = len(line) - len(trimmed)
-			words := strings.Fields(info)
-			bash = len(words) > 0 && words[0] == "bash"
-			block.Reset()
-			continue
+	var blocks []string
+	for _, b := range docsParseMarkdown("", markdown).blocks {
+		if b.lang == "bash" && b.closed {
+			blocks = append(blocks, b.content())
 		}
-		if rest := strings.TrimRight(trimmed, " "); strings.HasPrefix(rest, fence) && strings.Trim(rest, fence[:1]) == "" {
-			if bash {
-				blocks = append(blocks, block.String())
-			}
-			fence = ""
-			continue
-		}
-		cut := min(indent, len(line)-len(trimmed))
-		block.WriteString(line[cut:] + "\n")
 	}
 	return blocks
 }
@@ -186,15 +163,22 @@ func recipeEnv(t *testing.T) []string {
 // recipeRun runs script with bash -c in dir.
 func recipeRun(t *testing.T, dir, script string) (stdout, stderr string, exitCode int) {
 	t.Helper()
-	cmd := exec.Command("bash", "-c", script)
+	return docsExec(t, context.Background(), dir, recipeEnv(t), "bash", "-c", script)
+}
+
+// docsExec runs a program in dir with env and no input.
+func docsExec(t *testing.T, ctx context.Context, dir string, env []string, name string, args ...string) (stdout, stderr string, exitCode int) {
+	t.Helper()
+	cmd := exec.CommandContext(ctx, name, args...)
 	cmd.Dir = dir
-	cmd.Env = recipeEnv(t)
+	cmd.Env = env
+	cmd.WaitDelay = time.Second
 	var outBuf, errBuf bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &outBuf, &errBuf
 	if err := cmd.Run(); err != nil {
 		var ee *exec.ExitError
-		if !errors.As(err, &ee) {
-			t.Fatalf("bash -c: %v", err)
+		if !errors.As(err, &ee) || ctx.Err() != nil {
+			t.Fatalf("%s %q: %v %v", name, args, err, ctx.Err())
 		}
 		exitCode = ee.ExitCode()
 	}

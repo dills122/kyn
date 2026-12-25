@@ -251,13 +251,13 @@ func TestPropTextCountsEqualJSON(t *testing.T) {
 				fail("headline line %q, want %q", first, pc.run.HeadlineText)
 			}
 
-			if counts := propLines(out.b, "Rules: "); len(counts) != 1 {
-				fail("%d Rules: lines", len(counts))
+			if counts := propLines(out.b, "Instances: "); len(counts) != 1 {
+				fail("%d Instances: lines", len(counts))
 			} else {
 				var got summaryJSON
-				if _, err := fmt.Sscanf(counts[0], "Rules: %d evaluated, %d passed, %d failed, %d info; Skipped: %d",
+				if _, err := fmt.Sscanf(counts[0], "Instances: %d evaluated, %d passed, %d failed, %d info; Skipped: %d",
 					&got.Evaluated, &got.Passed, &got.Failed, &got.Info, &got.Skipped); err != nil {
-					fail("Rules: line %q: %v", counts[0], err)
+					fail("Instances: line %q: %v", counts[0], err)
 				}
 				want := summaryJSON{Evaluated: s.Evaluated, Passed: s.Passed, Failed: s.Failed, Info: s.Info, Skipped: s.Skipped}
 				if got != want {

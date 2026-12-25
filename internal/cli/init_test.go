@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -50,6 +51,69 @@ func TestExecuteInitExistingWithoutForceFails(t *testing.T) {
 		t.Fatalf("--force: exit = %d, stderr = %q", code, stderr)
 	}
 	checkPreset(t, target, "web-ui")
+}
+
+// A dangling link is an existing entry: following it would create a file the
+// command line does not name.
+func TestExecuteInitDanglingSymlinkFails(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("creating a symlink needs a privilege on Windows")
+	}
+	dir := t.TempDir()
+	target := filepath.Join(dir, "kyn.config.yaml")
+	linked := filepath.Join(dir, "elsewhere.yaml")
+	if err := os.Symlink(linked, target); err != nil {
+		t.Fatal(err)
+	}
+
+	wantUsage(t, []string{"init", "--cwd", dir}, "config already exists at "+target+" (use --force to overwrite)")
+	if _, err := os.Lstat(linked); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("link target: %v, want it not created", err)
+	}
+}
+
+// The config is an ordinary repository file, which a container that runs as
+// another user must be able to read. --force leaves a file's mode alone.
+func TestExecuteInitFileMode(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows has no permission bits")
+	}
+	dir := t.TempDir()
+	mode := func(name string) os.FileMode {
+		t.Helper()
+		info, err := os.Stat(filepath.Join(dir, name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return info.Mode().Perm()
+	}
+	// What the umask leaves of 0644.
+	writeTree(t, dir, map[string]string{"reference": ""})
+
+	for _, args := range [][]string{
+		{"init", "--cwd", dir},
+		{"init", "--cwd", dir, "--config", "forced.yaml", "--force"},
+	} {
+		if code, _, stderr := runKyn(t, "", args...); code != ExitOK {
+			t.Fatalf("%q: exit = %d, stderr = %q", args, code, stderr)
+		}
+	}
+	for _, name := range []string{"kyn.config.yaml", "forced.yaml"} {
+		if got, want := mode(name), mode("reference"); got != want {
+			t.Errorf("%s: mode = %o, want %o", name, got, want)
+		}
+	}
+
+	if err := os.Chmod(filepath.Join(dir, "kyn.config.yaml"), 0o640); err != nil {
+		t.Fatal(err)
+	}
+	if code, _, stderr := runKyn(t, "", "init", "--cwd", dir, "--force", "--preset", "api"); code != ExitOK {
+		t.Fatalf("--force: exit = %d, stderr = %q", code, stderr)
+	}
+	if got := mode("kyn.config.yaml"); got != 0o640 {
+		t.Errorf("--force: mode = %o, want 640", got)
+	}
+	checkPreset(t, filepath.Join(dir, "kyn.config.yaml"), "api")
 }
 
 func TestExecuteInitSupportedPresets(t *testing.T) {

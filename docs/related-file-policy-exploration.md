@@ -1,5 +1,11 @@
 # Related-File Policy Feature Exploration
 
+> **Historical design document:** This exploration was written against v0.1.2.
+> The v3 design superseded it, and its candidates and example syntax are not a
+> roadmap. Use the
+> [current documentation site](https://dills122.github.io/kyn/) and
+> `kyn <command> --help` for the shipped CLI contract.
+
 ## Status
 
 - Status: exploratory; not approved for implementation

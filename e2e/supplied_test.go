@@ -224,7 +224,12 @@ func TestSuppliedPaths(t *testing.T) {
 		"--files:1: /abs/a.go: it is absolute; paths are relative to --cwd")
 	exactly(t, "empty segment", files("src//a.go"), "",
 		`--files:1: src//a.go: it has an empty segment; did you mean "src/a.go"?`)
-	exactly(t, "second item", files("src/a.go,../x.go"), "", `--files:2: ../x.go: a segment is ".."`)
+	// The same three beside a path that matches.
+	exactly(t, "second item dot-dot", files("src/a.go,../x.go"), "", `--files:2: ../x.go: a segment is ".."`)
+	exactly(t, "second item absolute", files("src/a.go,/abs/a.go"), "",
+		"--files:2: /abs/a.go: it is absolute; paths are relative to --cwd")
+	exactly(t, "second item empty segment", files("src/a.go,src//b.go"), "",
+		`--files:2: src//b.go: it has an empty segment; did you mean "src/b.go"?`)
 	exactly(t, "dot-dot on a D line", status, "D\t../z.go\n", `stdin:1: ../z.go: a segment is ".."`)
 	exactly(t, "absolute rename source", status, "R100\t/x\tsrc/a.go\n",
 		"stdin:1: /x: it is absolute; paths are relative to --cwd")
@@ -245,6 +250,8 @@ func TestSuppliedPaths(t *testing.T) {
 		}
 		containing(t, "backslash not on disk", files(`src\a.go`), "", `did you mean "src/a.go"?`)
 		containing(t, "edge blanks not on disk", stream, " src/a.go \n", `did you mean "src/a.go"?`)
+		containing(t, "edge blanks in a --files-from file",
+			[]string{"--files-from", l2ListFile(t, " src/a.go \n")}, "", `did you mean "src/a.go"?`)
 	})
 	t.Run("removed path with an edge blank", func(t *testing.T) {
 		if runtime.GOOS == "windows" {

@@ -116,7 +116,29 @@ jobs:
           go-version-file: go.mod
 
       - name: Run e2e project fixtures
-        run: go test ./e2e/... -v
+        run: go test ./e2e/... ./scripts/... -v
+
+  container-acceptance:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      # The test builds the linux binary and the image itself. The grep fails
+      # the job if the test was skipped or renamed.
+      - name: Run the documented container job against a real image
+        shell: bash
+        env:
+          KYN_CONTAINER_TEST: "1"
+        run: |
+          set -o pipefail
+          go test ./e2e -run '^TestContainerRecipe$' -count=1 -v | tee container.log
+          grep -q '^--- PASS: TestContainerRecipe ' container.log
 
   windows-onboarding-e2e:
     runs-on: windows-latest
@@ -131,6 +153,12 @@ jobs:
 
       - name: Run Windows E2E
         run: go test ./e2e -run 'TestInitGuidanceRunsInDeclaredShell|TestWindowsSuppliedPaths' -count=1 -v
+
+      - name: Smoke-test a version 2 config
+        shell: powershell
+        run: |
+          go build -o bin/kyn.exe ./cmd/kyn
+          ./scripts/smoke-v2-config.ps1 ./bin/kyn.exe
 
   coverage:
     runs-on: ubuntu-latest
@@ -238,3 +266,12 @@ jobs:
             -v "$PWD/bin/kyn:/usr/local/bin/kyn:ro" \
             ${{ matrix.image }} \
             /usr/local/bin/kyn --help
+
+      - name: Smoke-test a version 2 config
+        run: |
+          docker run --rm \
+            --platform=${{ matrix.platform }} \
+            -v "$PWD/bin/kyn:/usr/local/bin/kyn:ro" \
+            -v "$PWD/scripts:/scripts:ro" \
+            ${{ matrix.image }} \
+            sh /scripts/smoke-v2-config.sh /usr/local/bin/kyn

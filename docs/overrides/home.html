@@ -3,7 +3,8 @@
 
   The page renders in the `hero` block and kyn.css hides the empty article
   area that follows it. Terminal output below is real `kyn check` output from
-  e2e/projects/frontend-recipe; re-capture it if the text reporter changes.
+  e2e/projects/frontend-recipe. TestDocsLandingPage runs each terminal's
+  command there, compares the output, and loads the YAML panel's config.
 -#}
 {% extends "main.html" %}
 
@@ -84,58 +85,28 @@
         <div role="tabpanel" id="kyn-t-fail" aria-labelledby="kyn-t-fail-tab">
 <pre class="kyn-term__body"><span class="t-prompt">$</span> <span class="t-cmd">kyn check -c kyn.config.yaml --files \
     src/ui/button/button.component.ts</span>
-<span class="t-dim">kyn check</span>
-
 <span class="t-fail">FAIL</span>
+<span class="t-dim">Instance:</span> story-sync src/ui/button/button
+<span class="t-dim">  Status:</span>   fail (severity: error)
+<span class="t-dim">  Source:</span>   src/ui/button/button.component.ts
+<span class="t-dim">  Related:</span>  <span class="t-want">src/ui/button/button.stories.ts</span> (exists)
+<span class="t-dim">  Expected:</span> touched
+<span class="t-dim">  Reason:</span>   not touched
+<span class="t-dim">  Message:</span>  Component changed but its existing story did not.
 
-Rules failed: 1
-Warnings: 0
-Infos: 1
-
-<span class="t-fail">[ERROR]</span> story-sync
-<span class="t-dim">Family:</span> web-component
-<span class="t-dim">Instance:</span> src/ui/button/button
-<span class="t-dim">Status:</span> fail
-<span class="t-dim">Message:</span> Component changed but its existing story did not.
-<span class="t-dim">Changed files:</span>
-  - src/ui/button/button.component.ts
-<span class="t-dim">Expected files:</span>
-  - <span class="t-want">src/ui/button/button.stories.ts</span>
-
-<span class="t-info">[INFO]</span> design-review-signal
-<span class="t-dim">Family:</span> web-component
-<span class="t-dim">Instance:</span> src/ui/button/button
-<span class="t-dim">Status:</span> info
-<span class="t-dim">Message:</span> A component with a Figma sidecar changed.
-<span class="t-dim">Changed files:</span>
-  - src/ui/button/button.component.ts
-
-<span class="t-dim">Flags:</span>
-  - designReviewRequired</pre>
+<span class="t-dim">Instances:</span> 2 evaluated, 0 passed, 1 failed, 1 info; Skipped: 0
+<span class="t-info">Flags:</span> designReviewRequired
+<span class="t-dim">Input:</span> paths (no removal information)</pre>
           <div class="kyn-term__foot"><span class="kyn-dot t-fail"></span>exit 1 · rule failure</div>
         </div>
 
         <div role="tabpanel" id="kyn-t-pass" aria-labelledby="kyn-t-pass-tab" hidden>
 <pre class="kyn-term__body"><span class="t-prompt">$</span> <span class="t-cmd">kyn check -c kyn.config.yaml --files \
     src/ui/button/button.component.ts,src/ui/button/button.stories.ts</span>
-<span class="t-dim">kyn check</span>
-
 <span class="t-pass">PASS</span>
-
-Rules failed: 0
-Warnings: 0
-Infos: 1
-
-<span class="t-info">[INFO]</span> design-review-signal
-<span class="t-dim">Family:</span> web-component
-<span class="t-dim">Instance:</span> src/ui/button/button
-<span class="t-dim">Status:</span> info
-<span class="t-dim">Message:</span> A component with a Figma sidecar changed.
-<span class="t-dim">Changed files:</span>
-  - src/ui/button/button.component.ts
-
-<span class="t-dim">Flags:</span>
-  - designReviewRequired</pre>
+<span class="t-dim">Instances:</span> 2 evaluated, 1 passed, 0 failed, 1 info; Skipped: 0
+<span class="t-info">Flags:</span> designReviewRequired
+<span class="t-dim">Input:</span> paths (no removal information)</pre>
           <div class="kyn-term__foot"><span class="kyn-dot t-pass"></span>exit 0 · policy passed</div>
         </div>
       </div>
@@ -170,16 +141,16 @@ Infos: 1
           <p>Changed files come from a Git diff, explicit paths, a file, or stdin.</p>
         </li>
         <li class="kyn-step">
-          <h3>Families</h3>
-          <p>Globs group those files into logical units: one component, one handler, one module.</p>
+          <h3>Match</h3>
+          <p>Each rule's glob picks its source files and captures parts of their paths.</p>
         </li>
         <li class="kyn-step">
-          <h3>Kin</h3>
-          <p>Path templates resolve each unit's related files, such as its story, test, or README.</p>
+          <h3>Related file</h3>
+          <p>A path template turns those captures into the story, test, or README that belongs to each source.</p>
         </li>
         <li class="kyn-step">
-          <h3>Rules</h3>
-          <p>Each rule looks at what changed and what exists, then passes, warns, or fails.</p>
+          <h3>Rule</h3>
+          <p>The rule states what to expect of that file, then passes, fails, or is skipped.</p>
         </li>
         <li class="kyn-step">
           <h3>Report</h3>
@@ -203,45 +174,34 @@ Infos: 1
       <div class="kyn-split">
         <div class="kyn-code">
           <div class="kyn-code__bar">kyn.config.yaml</div>
-<pre><span class="y-k">version</span><span class="y-p">:</span> <span class="y-n">2</span>
-
-<span class="y-k">families</span><span class="y-p">:</span>
-  <span class="y-p">-</span> <span class="y-k">id</span><span class="y-p">:</span> go-handler
-    <span class="y-k">groups</span><span class="y-p">:</span>
-      <span class="y-k">source</span><span class="y-p">:</span>
-        <span class="y-k">include</span><span class="y-p">:</span> <span class="y-p">[</span><span class="y-s">"internal/**/*_handler.go"</span><span class="y-p">]</span>
-    <span class="y-k">kin</span><span class="y-p">:</span>
-      <span class="y-k">test</span><span class="y-p">:</span> <span class="y-s">"{dir}/{name}_test.go"</span>
+<pre><span class="y-k">version</span><span class="y-p">:</span> <span class="y-n">3</span>
 
 <span class="y-k">rules</span><span class="y-p">:</span>
-  <span class="y-p">-</span> <span class="y-k">id</span><span class="y-p">:</span> handler-tests-sync
-    <span class="y-k">family</span><span class="y-p">:</span> go-handler
-    <span class="y-k">severity</span><span class="y-p">:</span> error
-    <span class="y-k">if</span><span class="y-p">:</span>
-      <span class="y-k">changedAny</span><span class="y-p">:</span> <span class="y-p">[</span>source<span class="y-p">]</span>
-      <span class="y-k">kinExists</span><span class="y-p">:</span> <span class="y-p">[</span>test<span class="y-p">]</span>
-    <span class="y-k">assert</span><span class="y-p">:</span>
-      <span class="y-k">kinChanged</span><span class="y-p">:</span> <span class="y-p">[</span>test<span class="y-p">]</span>
-    <span class="y-k">message</span><span class="y-p">:</span> <span class="y-s">"Handler changed but its existing test file did not."</span></pre>
+  <span class="y-k">handler-tests-sync</span><span class="y-p">:</span>
+    <span class="y-k">match</span><span class="y-p">:</span> <span class="y-s">"internal/**/{name}_handler.go"</span>
+    <span class="y-k">related</span><span class="y-p">:</span> <span class="y-s">"{dir}/{name}_handler_test.go"</span>
+    <span class="y-k">expect</span><span class="y-p">:</span> touched
+    <span class="y-k">skipIf</span><span class="y-p">:</span> missing
+    <span class="y-k">message</span><span class="y-p">:</span> <span class="y-s">"Handler changed but its test file did not."</span></pre>
         </div>
 
         <div>
           <ol class="kyn-notes">
             <li class="kyn-note">
-              <h3>Name the unit <code>families</code></h3>
-              <p>A family is one logical thing in your repository. Here, every handler under <code class="kyn-inline-code">internal/</code>.</p>
+              <h3>Pick the source <code>match</code></h3>
+              <p>A glob selects the files the rule is about. Here, every handler under <code class="kyn-inline-code">internal/</code>.</p>
             </li>
             <li class="kyn-note">
-              <h3>Point at its kin <code>kin</code></h3>
-              <p>A path template resolves the related file. Each handler's test sits right beside it.</p>
+              <h3>Name its related file <code>related</code></h3>
+              <p>A path template built from the captures. Each handler's test sits right beside it.</p>
             </li>
             <li class="kyn-note">
-              <h3>Scope the rule <code>if</code></h3>
-              <p>Only handlers that changed and already have a test are checked. Nothing else is noise.</p>
+              <h3>State the expectation <code>expect</code></h3>
+              <p><code class="kyn-inline-code">touched</code> means the test has to be part of the same change.</p>
             </li>
             <li class="kyn-note">
-              <h3>State the expectation <code>assert</code></h3>
-              <p>The test has to be part of the same change set.</p>
+              <h3>Say when to skip <code>skipIf</code></h3>
+              <p>A handler with no test is skipped. In Git mode, changing a handler and deleting its test still fails.</p>
             </li>
           </ol>
 
@@ -250,7 +210,7 @@ Infos: 1
             <span>Miss it and Kyn names the exact file it expected.</span>
           </div>
 
-          <a class="kyn-link" href="{{ 'config/' | url }}">Configure families and rules <span class="kyn-arrow" aria-hidden="true">→</span></a>
+          <a class="kyn-link" href="{{ 'config/' | url }}">Configure rules <span class="kyn-arrow" aria-hidden="true">→</span></a>
         </div>
       </div>
     </div>
@@ -339,16 +299,16 @@ Infos: 1
           <h3>Exit codes are stable API</h3>
           <p>CI can tell a policy failure from broken tool setup instead of treating every nonzero result the same.</p>
           <ul class="kyn-codes">
-            <li><b>0</b>Policy passed</li>
-            <li><b>1</b>A rule blocked</li>
-            <li><b>2</b>Usage or config error</li>
-            <li><b>3</b>Runtime or provider error</li>
+            <li><b>0</b>No rule blocked</li>
+            <li><b>1</b>A rule blocked, or nothing matched under <code class="kyn-inline-code">--fail-on-empty</code></li>
+            <li><b>2</b>Usage, config, or input error</li>
+            <li><b>3</b>Git or runtime error</li>
           </ul>
         </div>
         <div class="kyn-tile">
           <span class="kyn-tile__icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="m20 20-4.5-4.5"/></svg></span>
           <h3>Explains itself</h3>
-          <p><code class="kyn-inline-code">kyn explain</code> reports why each applicable rule passed or failed, so nobody guesses at a red build.</p>
+          <p><code class="kyn-inline-code">kyn explain</code> reports why each rule passed, failed, or was skipped, so nobody guesses at a red build.</p>
         </div>
       </div>
 

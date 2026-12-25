@@ -68,19 +68,14 @@ run 'kyn check' quickly and then adapt the rules to their repo.
 			}
 			target = filepath.Clean(target)
 
-			if !opts.Force {
-				if _, err := os.Stat(target); err == nil {
-					return usageError("config already exists at %s (use --force to overwrite)", target)
-				} else if !errors.Is(err, os.ErrNotExist) {
-					return runtimeError("unable to access %s: %v", target, err)
-				}
-			}
-
 			if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
 				return runtimeError("unable to create config directory: %v", err)
 			}
 
-			if err := os.WriteFile(target, content, 0o600); err != nil {
+			if err := writeConfig(target, content, opts.Force); err != nil {
+				if !opts.Force && errors.Is(err, os.ErrExist) {
+					return usageError("config already exists at %s (use --force to overwrite)", target)
+				}
 				return runtimeError("unable to write config: %v", err)
 			}
 
@@ -102,12 +97,32 @@ run 'kyn check' quickly and then adapt the rules to their repo.
 	}
 	cmd.SilenceUsage = true
 
-	singleVar(cmd, &opts.ConfigPath, "config", "c", "kyn.config.yaml", "Path to write config file")
-	singleVar(cmd, &opts.Cwd, "cwd", "", ".", "Working directory")
+	cmd.Flags().StringVarP(&opts.ConfigPath, "config", "c", "kyn.config.yaml", "Path to write config file")
+	cmd.Flags().StringVar(&opts.Cwd, "cwd", ".", "Working directory")
 	cmd.Flags().BoolVar(&opts.Force, "force", false, "Overwrite config file if it already exists")
 	cmd.Flags().StringVar(&opts.Preset, "preset", "web-ui", "Starter preset template: web-ui|api|proto|iac")
+	makeSingleUse(cmd)
 
 	return cmd
+}
+
+// writeConfig writes content to target. Without force it creates the file and
+// refuses any existing entry, a dangling link included. A file that force
+// overwrites keeps its mode.
+func writeConfig(target string, content []byte, force bool) error {
+	flags := os.O_WRONLY | os.O_CREATE | os.O_EXCL
+	if force {
+		flags = os.O_WRONLY | os.O_CREATE | os.O_TRUNC
+	}
+	f, err := os.OpenFile(target, flags, 0o644)
+	if err != nil {
+		return err
+	}
+	_, err = f.Write(content)
+	if closeErr := f.Close(); err == nil {
+		err = closeErr
+	}
+	return err
 }
 
 func quoteCommandArg(value string) string {

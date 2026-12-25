@@ -44,8 +44,8 @@ extra_css:
 extra:
   # Shown on the landing page. Bump both values when a release ships.
   release:
-    version: v0.1.3
-    notes: releases/v0.1.3/
+    version: v0.2.0
+    notes: releases/v0.2.0/
 markdown_extensions:
   - admonition
   - attr_list
@@ -60,11 +60,13 @@ nav:
   - Install:
       - Choose an install method: install.md
       - Getting started: getting-started.md
+      - Upgrade to v0.2.0: upgrade.md
   - Learn:
       - How Kyn works: concepts.md
-      - Configure families and rules: config.md
+      - Configure rules: config.md
       - Presets: presets.md
   - Recipes:
+      - Rule patterns: recipes/patterns.md
       - Frontend components: recipes/frontend.md
       - Go API tests: recipes/go-api.md
       - Terraform module docs: recipes/terraform.md
@@ -73,5 +75,6 @@ nav:
       - CLI and exit codes: reference.md
       - Troubleshooting: troubleshooting.md
       - Release notes:
+          - v0.2.0: releases/v0.2.0.md
           - v0.1.3: releases/v0.1.3.md
       - Release operations: release.md

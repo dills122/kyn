@@ -11,6 +11,8 @@ Without this, releases degrade into noisy raw commit lists.
 
 ## Preferred commit prefixes
 
+A commit subject is `type: summary` or `type(scope): summary`. The type decides the section:
+
 - `feat:` user-visible capability improvements
 - `fix:` bug fixes and behavior corrections
 - `docs:` documentation updates
@@ -18,17 +20,38 @@ Without this, releases degrade into noisy raw commit lists.
 - `ci:` pipeline or automation updates
 - `refactor:` internal restructuring without behavior change
 
+`feat`, `fix`, and `docs` have their own sections; `build`, `ci`, and `refactor` share "Build
+and CI". A subject with none of these prefixes lands under "Other".
+
+## Breaking changes: the `!` marker
+
+Put `!` directly before the colon when a user must change something to upgrade: a config,
+a command line, a script that reads Kyn's output, or an expectation about an exit code.
+
+- `feat(cli)!: read only version 3 configs`
+- `fix(cli)!: reject a flag given twice`
+
+The `!` works with any type and scope. It moves the commit to "Breaking changes", the first
+section of the notes, and it is never filtered out, so `chore!:` is listed although `chore:`
+is not. Only the subject counts: a `BREAKING CHANGE:` footer in the commit body has no
+effect. When a pull request is squash-merged, its title becomes the subject, so the title
+needs the `!`.
+
+A breaking change also needs an entry at the top of the version's section in `CHANGELOG.md`
+and a place on the release page that says what to do about it.
+
 ## Examples
 
-- `feat(cli): add clearer auto input-mode diagnostics`
-- `fix(report): keep deterministic order for expected files`
+- `feat(policy): let a rule select sources by changeType`
+- `fix(render): keep related files in a fixed order`
+- `feat(glob)!: reject a repeated variable beside another variable`
 - `docs(ci): add reviewdog example for rdjson output`
 - `build(release): tighten linux artifact naming`
 - `ci: add strict docs build job`
 
 ## PR checklist for release quality
 
-1. Use a commit prefix that matches user impact.
+1. Use a commit prefix that matches user impact, with `!` if the change breaks an upgrade.
 2. Include at least one user-facing sentence in PR description.
 3. If behavior changed, update `CHANGELOG.md` under the current unreleased version.
 4. Keep wording concrete: what changed, why it matters.
@@ -39,9 +62,14 @@ Without this, releases degrade into noisy raw commit lists.
 2. Add `docs/site/releases/vX.Y.Z.md` and include it in `mkdocs.yml`.
 3. Describe behavior changes, upgrade action, stable contracts, and intentionally unchanged
    scope. Do not make users reconstruct compatibility impact from commit titles.
-4. Record live package-channel limitations, such as a catalog review still being pending.
-5. Update pinned install and CI examples to the candidate version in the release-preparation PR.
-6. Run the pre-tag and post-release checks in `docs/release.md`.
+4. Record live package-channel limitations, such as WinGet lagging while Microsoft reviews the
+   new version.
+5. Update `extra.release` in `mkdocs.yml` and the pinned install and CI examples to the
+   candidate version in the release-preparation PR. `TestDocsVersionPins` finds a pin that
+   was missed.
+6. Check that the release header in `.goreleaser.yml` fits this release. It is the first thing
+   on the GitHub release page, so a release that breaks upgrades says so there.
+7. Run the pre-tag and post-release checks in `docs/release.md`.
 
 GoReleaser links the generated GitHub release body to
 `https://dills122.github.io/kyn/releases/<tag>/`, so the curated page must exist before
@@ -49,5 +77,8 @@ the tag is pushed.
 
 ## Notes
 
-- Merge commits and `chore:` / `test:` commits are filtered out of release notes.
-- If a change is user-visible, avoid `chore:` as the only commit prefix.
+- Merge commits, `chore:` and `test:` commits with or without a scope, and `docs(plans):` and
+  `docs(design):` commits are filtered out of release notes.
+- If a change is user-visible, do not use a filtered prefix for it.
+- `TestReleaseNoteGroups` in `e2e/release_config_test.go` holds an example of each rule. Change
+  it together with the `changelog` section of `.goreleaser.yml`.

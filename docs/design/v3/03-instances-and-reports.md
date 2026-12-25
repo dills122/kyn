@@ -311,14 +311,14 @@ results in the same order.
 ```text
 FAIL
 Instance: go-test internal/orders/order_handler
-  Status:   fail (error)
+  Status:   fail (severity: error)
   Source:   internal/orders/order_handler.go
   Related:  internal/orders/order_handler_test.go (removed)
   Expected: touched
   Reason:   removed by this change
   Message:  Go file changed but its test did not.
 
-Rules: 1 evaluated, 0 passed, 1 failed, 0 info; Skipped: 1
+Instances: 1 evaluated, 0 passed, 1 failed, 0 info; Skipped: 1
 Set aside: go-test internal/orders/refund_handler_test.go
 Without instances: changelog
 Input: git (removal information: yes)
@@ -328,18 +328,22 @@ With `--show-passes` the skipped result follows the failure:
 
 ```text
 Instance: story-sync src/ui/button
-  Status:   skipped (error)
+  Status:   skipped (severity: error)
   Source:   src/ui/button.component.ts
   Related:  src/ui/button.stories.ts (missing)
   Reason:   related is missing
 ```
 
 Rules for the text form: blocks are separated by one blank line; a block has
-`Status:`, then one `Source:` line per source (the label only on the first, the
-rest aligned under it), `Related:` with the state in parentheses (absent for a
-related-less rule), `Expected:` (the `expect` value, only on `fail`),
-`Reason:` (on `fail` and `skipped`), `Message:` (when the result has one) and
-`Flags:` (when the rule added any). After the blocks: the counts line; then
+`Status:`, written `<status> (severity: <severity>)`, then one `Source:` line
+per source (the label only on the first, the rest aligned under it), `Related:`
+with the state in parentheses (absent for a related-less rule), `Expected:` (the
+`expect` value, only on `fail`), `Reason:` (on `fail` and `skipped`),
+`Message:` (when the result has one) and `Flags:` (when the rule added any).
+After the blocks: the counts line,
+`Instances: <e> evaluated, <p> passed, <f> failed, <i> info; Skipped: <s>`,
+which counts instances and not rules (one rule with two changed components reads
+`Instances: 2 evaluated`); then
 `Set aside:`, `Without instances:` and `Flags:` lines, each only when non-empty,
 listing entries separated by `, `; then `Input:`, which says
 `paths (no removal information)` for plain input.
@@ -407,7 +411,7 @@ for a result. `--summary-only` is not accepted by `explain`.
 ```text
 FAIL
 Instance: go-test internal/orders/order_handler
-  Status:   fail (error)
+  Status:   fail (severity: error)
   Source:   internal/orders/order_handler.go
   Related:  internal/orders/order_handler_test.go (removed)
   SkipIf:   missing: applies (related is removed)
@@ -417,7 +421,7 @@ Instance: go-test internal/orders/order_handler
   Why:      Tests document behavior; change them together.
 
 Instance: story-sync src/ui/button
-  Status:   skipped (error)
+  Status:   skipped (severity: error)
   Source:   src/ui/button.component.ts
   Related:  src/ui/button.stories.ts (missing)
   SkipIf:   missing: skipped (related is missing)

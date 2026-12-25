@@ -2,20 +2,75 @@
 
 All notable changes to this project will be documented in this file.
 
-## Unreleased
+## v0.2.0 - 2026-12-25
+
+**Breaking: Kyn reads only `version: 3` configs.** With a version 1 or 2 config, `kyn check` and
+`kyn explain` exit 2 with `this kyn reads config version 3`. There is no converter. This reaches
+you without a config change if you use `brew upgrade`, the `latest` image or
+`go install ...@latest`.
+
+**To keep your current config, pin v0.1.3**, the last release that reads it:
+`go install github.com/dills122/kyn/cmd/kyn@v0.1.3`, or the image `ghcr.io/dills122/kyn:0.1.3`.
+The [upgrade guide](https://dills122.github.io/kyn/upgrade/) covers the other channels and shows
+how to rewrite a config.
+
+### Added
+
+- the version 3 config format: each rule has a `match` glob with captures, one `related` path
+  template, and `expect`, with optional `skipIf`, `changeType`, `exclude`, `flags` and `why`
+- `--name-status` on `check` and `explain`, which reads `git diff --name-status` lines from
+  `--stdin` or `--files-from`, so that piped input carries deletions and renames
+- paths with the shape of a rule's own `related` file are set aside instead of used as sources, and
+  listed in the report; `excludeRelated: false` turns this off
+- a JSON Schema for version 3 configs at <https://dills122.github.io/kyn/schema/v3.json>
+- reports name the reason for each result, the state of the related file, skipped results, rules
+  that matched nothing, and whether the input carried deletions
+- an upgrade guide, a page of rule patterns, and documentation examples that the test suite runs
 
 ### Changed
 
+- **breaking:** `{name}` in a path template is the text that the glob captures, not the whole file
+  stem
+- **breaking:** a related file that the change deletes or renames away fails the rule; it used to
+  count as a file that never existed. This needs git or `--name-status` input
+- **breaking:** JSON, text, SARIF, RDJSON, Checkstyle, `explain` and `--dry-run-resolve` reports
+  have new fields and wording; the upgrade guide has the full table
+- **breaking:** any flag given twice on `check`, `explain` or `init` is exit 2; the last one used to
+  win
+- **breaking:** an empty value for `--base`, `--head`, `--files-from`, `--cwd` or `--config` is exit 2
+- **breaking:** in git mode, a `--head` that is not the checked-out commit is exit 3
+- **breaking:** supplied paths are no longer trimmed or cleaned; blanks at the edges, `.`, `..` and
+  empty segments are exit 2. A leading `./`, and `\` on Windows, are still accepted
+- **breaking:** a `related` template that uses a variable more than once may not have another
+  variable in a segment that holds it
+- a source in a plain path list that is not on disk is dropped
+- the headline is `NON-BLOCKING`, not `PASS`, when rules failed below the `--fail-on` threshold; the
+  exit code is still 0
+- sources that share a related file give one result, for example one per Terraform module
+- `kyn init` without `--force` refuses any existing entry at the target path, including a dangling
+  symlink, and writes the file with mode `0644`. With `--force` it still follows symlinks
+- the four `kyn init` presets are rewritten for version 3
 - the documentation site has a new look: a real landing page with a live `kyn check` example,
   dark and light themes that follow the system setting, syntax-highlighted examples, and a
-  styled 404 page; page content and URLs are unchanged
+  styled 404 page
+- release binaries are built with Go 1.27.5; Go 1.22 is still the supported minimum
+
+### Removed
+
+- **breaking:** support for version 1 and version 2 configs
+- **breaking:** `kyn config migrate`
+- **breaking:** `--fail-on-empty` and `--summary-only` on `kyn explain`
 
 ### Fixed
 
-- changed files whose names contain non-ASCII or special characters (`café.go`, `日本語.go`, a name with a quote) are now read from git literally instead of as quoted, escaped strings, so they match rules and exist on disk; the piped-list examples pass `-c core.quotePath=false` for the same reason
-- config validation and kin resolution now visit groups and kin templates in sorted order, so
-  the error reported for a config with several problems is the same on every run (it used to
-  vary with Go map iteration order)
+- changed files whose names contain non-ASCII or special characters (`café.go`, `日本語.go`, a name
+  with a quote) are read from git literally instead of as quoted, escaped strings, so they match
+  rules and exist on disk. Piped status lines need `-c core.quotePath=false`, and a name with a
+  quote needs git mode
+- a config with several problems reports the same one on every run; it used to vary with Go map
+  iteration order
+- `--cwd` below the repository root works in git mode; it used to match nothing and pass
+- the `api` preset no longer stops with exit 2 when a handler and a service change together
 
 ## v0.1.3 - 2026-09-05
 

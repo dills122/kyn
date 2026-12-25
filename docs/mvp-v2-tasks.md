@@ -1,5 +1,10 @@
 # Kyn MVP v2 Task Backlog
 
+> **Historical planning document:** This is the v2 execution backlog. The v2
+> config format has since been removed. Use the
+> [current documentation site](https://dills122.github.io/kyn/) and
+> `kyn <command> --help` for the shipped CLI contract.
+
 ## Scope
 
 Execution backlog for shipping v2 with breaking changes, ergonomics upgrades, and CI portability requirements.

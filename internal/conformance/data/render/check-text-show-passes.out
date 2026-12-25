@@ -1,6 +1,6 @@
 FAIL
 Instance: go-test internal/orders/order_handler
-  Status:   fail (error)
+  Status:   fail (severity: error)
   Source:   internal/orders/order_handler.go
   Related:  internal/orders/order_handler_test.go (removed)
   Expected: touched
@@ -8,12 +8,12 @@ Instance: go-test internal/orders/order_handler
   Message:  Go file changed but its test did not.
 
 Instance: story-sync src/ui/button
-  Status:   skipped (error)
+  Status:   skipped (severity: error)
   Source:   src/ui/button.component.ts
   Related:  src/ui/button.stories.ts (missing)
   Reason:   related is missing
 
-Rules: 1 evaluated, 0 passed, 1 failed, 0 info; Skipped: 1
+Instances: 1 evaluated, 0 passed, 1 failed, 0 info; Skipped: 1
 Set aside: go-test internal/orders/refund_handler_test.go
 Without instances: changelog
 Input: git (removal information: yes)

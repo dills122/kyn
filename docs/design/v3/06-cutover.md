@@ -319,7 +319,7 @@ shim.
 | | `changedFiles` (array) | `sources` (array) |
 | | `expectedFiles` (array) | `related` (string) |
 | | *(none)* | `reason`, `relatedState`, `touched`, `flags` |
-| `check` text | `kyn check` title, `Rules failed:`/`Warnings:`/`Infos:` lines, `[ERROR] id` block header, `Family:`, `Changed files:`, `Expected files:` | headline first, `Instance: <ruleId> <instanceName>` blocks with `Status:`, `Source:`, `Related:`, `Expected:`, `Reason:`, `Message:`; one counts line; `Set aside:`, `Without instances:`, `Flags:`, `Input:` lines |
+| `check` text | `kyn check` title, `Rules failed:`/`Warnings:`/`Infos:` lines, `[ERROR] id` block header, `Family:`, `Changed files:`, `Expected files:` | headline first, `Instance: <ruleId> <instanceName>` blocks with `Status:`, `Source:`, `Related:`, `Expected:`, `Reason:`, `Message:`; one `Instances:` counts line; `Set aside:`, `Without instances:`, `Flags:`, `Input:` lines |
 | `explain` JSON | per result `familyId`, `familyName`, `if`/`assert` traces | envelope `inputMode`, `removalInfo`, `rulesWithoutInstances`, `setAside`, `results`; result = `check` result + `why` + `trace` (`changeType`, `skipIf`, `expect`) |
 | `explain` text | `If:`, `Assert:`, `Emitted flags:` | `ChangeType:`, `SkipIf:`, `Expect:`, `Why:` |
 | `explain` flags | `--fail-on-empty`, `--summary-only` | removed |

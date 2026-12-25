@@ -63,33 +63,61 @@ changelog:
   sort: asc
   filters:
     exclude:
+      # A subject with "!" matches none of these: a breaking change is always
+      # listed.
       - '^Merge '
-      - '^test:'
-      - '^chore:'
+      - '^(test|chore)(\([^)]*\))?:'
+      - '^docs\((plans|design)\):'
+  # A commit goes to the first group that matches it, in this order.
+  # TestReleaseNoteGroups in e2e checks these patterns.
   groups:
+    - title: Breaking changes
+      regexp: '^[a-z]+(\([^)]*\))?!:'
+      order: 1
     - title: Features
-      regexp: '^feat(\(.+\))?:'
+      regexp: '^feat(\([^)]*\))?:'
+      order: 2
     - title: Fixes
-      regexp: '^fix(\(.+\))?:'
+      regexp: '^fix(\([^)]*\))?:'
+      order: 3
     - title: Docs
-      regexp: '^docs(\(.+\))?:'
+      regexp: '^docs(\([^)]*\))?:'
+      order: 4
     - title: Build and CI
-      regexp: '^(build|ci|refactor)(\(.+\))?:'
+      regexp: '^(build|ci|refactor)(\([^)]*\))?:'
+      order: 5
     - title: Other
       order: 999
 
 release:
   draft: false
   replace_existing_draft: true
+  # The "Breaking" section is for v0.2.0 only. Delete it after that release
+  # (docs/release.md, "After the release").
   header: |
     ## Kyn {{ .Tag }}
+
+    ### Breaking: configs must be `version: 3`
+
+    Kyn {{ .Tag }} reads only `version: 3` configs. With a config written for
+    version 1 or 2, every check exits 2 and says
+    `this kyn reads config version 3`. There is no converter.
+
+    **Not ready to rewrite your config?** Stay on v0.1.3 and leave the config as it
+    is. In `go install`, use `@v0.1.3` instead of `@latest`; for the container
+    image, use the tag `0.1.3` instead of `latest`. If a package manager has already
+    upgraded Kyn, install the v0.1.3 archive from GitHub Releases.
+
+    How to pin each channel, and how to rewrite a config:
+    https://dills122.github.io/kyn/upgrade/
+
+    ### About Kyn
 
     Deterministic related-file policy checks for CI.
 
     ### What to expect in this release
-    - Stable CLI behavior and deterministic outputs
-    - Verified multi-platform binaries and container publishing
-    - Policy/reporting improvements grouped by category below
+    - Binaries for macOS, Linux, and Windows, and a container image for Linux
+    - Changes grouped by category below, breaking changes first
 
     Full release notes, upgrade guidance, and known channel status:
     https://dills122.github.io/kyn/releases/{{ .Tag }}/

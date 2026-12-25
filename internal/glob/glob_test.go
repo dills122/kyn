@@ -1,6 +1,7 @@
 package glob
 
 import (
+	"fmt"
 	"math/rand"
 	"reflect"
 	"strings"
@@ -268,6 +269,58 @@ func TestTemplates(t *testing.T) {
 	v2, _ := NewSelector([]string{"src/**/*.component.ts"}, nil)
 	if _, err := ParseTemplate("{dir}/{name}.stories.ts", v2); err == nil || !strings.Contains(err.Error(), "v3 variables come from match") {
 		t.Errorf("v2 {name}: error = %v", err)
+	}
+}
+
+// Rule 3: a variable used more than once is the only variable in every segment
+// that contains it.
+func TestRepeatedVariableTemplates(t *testing.T) {
+	names := func(match string) *Selector {
+		s, err := NewSelector([]string{match}, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return s
+	}
+	one := names("src/**/{name}.ts")
+	abc := names("src/**/{a}-{b}-{c}.ts")
+	az := names("src/**/{z}-{a}-{b}-{c}.ts")
+	mirror := names("src/{**p}/{n}.ts")
+	good := []struct {
+		sel *Selector
+		tpl string
+	}{
+		{one, "{dir}/{name}-{name}.ts"},
+		{one, "{dir}/{name}/{name}.test.ts"},
+		{one, "{dir}/{dir}/{name}.test.ts"},
+		{mirror, "tests/{p}/{n}-{n}/{p}/x.ts"},
+		{abc, "{dir}/{a}/{b}-{c}/{a}.ts"},
+		{abc, "{a}-{a}/{b}/{c}.ts"},
+	}
+	for _, tt := range good {
+		if _, err := ParseTemplate(tt.tpl, tt.sel); err != nil {
+			t.Errorf("ParseTemplate(%q) = %v, want it accepted", tt.tpl, err)
+		}
+	}
+	bad := []struct {
+		sel                   *Selector
+		tpl, repeated, seg, b string
+	}{
+		{abc, "{dir}/{a}-{b}-{c}-{b}-{a}.ts", "a", "{a}-{b}-{c}-{b}-{a}.ts", "b"},
+		{abc, "{dir}/{a}-{b}-{c}-{a}.test.ts", "a", "{a}-{b}-{c}-{a}.test.ts", "b"},
+		{az, "{z}-{a}-{b}-{c}-{a}", "a", "{z}-{a}-{b}-{c}-{a}", "z"},
+		{abc, "{a}-{b}-{a}/{c}", "a", "{a}-{b}-{a}", "b"},
+		// Repeated across segments: each segment that contains it counts.
+		{abc, "{a}/{b}-{a}/{c}", "a", "{b}-{a}", "b"},
+		// Two segments offend: the first from the left is reported.
+		{abc, "{a}/{c}-{b}/{b}-{a}", "b", "{c}-{b}", "c"},
+	}
+	for _, tt := range bad {
+		_, err := ParseTemplate(tt.tpl, tt.sel)
+		want := fmt.Sprintf("related %q: {%s} is used more than once, so it must be the only variable in every segment that contains it, and segment %q also holds {%s}", tt.tpl, tt.repeated, tt.seg, tt.b)
+		if err == nil || err.Error() != want {
+			t.Errorf("ParseTemplate(%q) error = %v, want %s", tt.tpl, err, want)
+		}
 	}
 }
 
