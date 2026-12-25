@@ -229,6 +229,9 @@ func TestTypos(t *testing.T) {
 		{"rename source exempt", entry{status: 'R', score: 100, paths: []string{" a.go ", "b.go"}, line: 3}, ""},
 		{"rename destination checked", entry{status: 'R', score: 100, paths: []string{"a.go", `b\c.go`}, line: 3}, `f:3: b\c.go is not a clean path (it contains a backslash, a path separator on Windows) and is not on disk; did you mean "b/c.go"?`},
 		{"clean path not on disk", m(1, "nope.go"), ""},
+		{"doubled backslash suggests a clean path", m(1, `x\\y`), `f:1: x\\y is not a clean path (it contains a backslash, a path separator on Windows) and is not on disk; did you mean "x/y"?`},
+		{"no clean spelling, no suggestion", m(1, `C:\a.go`), `f:1: C:\a.go is not a clean path (it contains a backslash, a path separator on Windows) and is not on disk`},
+		{"control character quoted, no suggestion", m(1, "a\x1bb.go"), `f:1: "a\x1bb.go" is not a clean path (it contains a control character or a byte order mark) and is not on disk`},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -256,6 +259,21 @@ func TestTypos(t *testing.T) {
 	if _, err := os.Lstat(filepath.Join(dir, " dangling ")); err == nil {
 		if err := typos([]entry{m(1, " dangling ")}, dir, "f"); err != nil {
 			t.Errorf("dangling symlink should count as on disk: %v", err)
+		}
+	}
+}
+
+func TestDisplay(t *testing.T) {
+	for _, c := range []struct{ in, want string }{
+		{"src/a.go", "src/a.go"},
+		{"my file.go", "my file.go"},
+		{"café.go", "café.go"},
+		{"a\nb.go", `"a\nb.go"`},
+		{"a\tb.go", `"a\tb.go"`},
+		{"a\x1bb.go", `"a\x1bb.go"`},
+	} {
+		if got := display(c.in); got != c.want {
+			t.Errorf("display(%q) = %s; want %s", c.in, got, c.want)
 		}
 	}
 }

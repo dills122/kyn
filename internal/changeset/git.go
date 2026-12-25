@@ -75,13 +75,14 @@ func FromGit(cwd, base, head string) (Set, error) {
 			continue
 		}
 		var msg string
+		d := display(c.Path)
 		switch c.Status {
 		case Renamed:
-			msg = renameSrc[c.Path] + " is renamed to " + c.Path + " in base...head but " + c.Path + " is not in the working tree; check out head"
+			msg = display(renameSrc[c.Path]) + " is renamed to " + d + " in base...head but " + d + " is not in the working tree; check out head"
 		case Added:
-			msg = c.Path + " is added in base...head but is not in the working tree; check out head"
+			msg = d + " is added in base...head but is not in the working tree; check out head"
 		default:
-			msg = c.Path + " is modified in base...head but is not in the working tree; check out head"
+			msg = d + " is modified in base...head but is not in the working tree; check out head"
 		}
 		return Set{}, gitErr(c.Path, msg)
 	}

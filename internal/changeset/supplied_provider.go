@@ -162,9 +162,10 @@ func presence(es []entry, cwd, src string) *Error {
 			continue
 		}
 		if !exists(cwd, p) {
-			msg := p + " is " + word + " in the input but is not in the working tree; check out head"
+			d := display(p)
+			msg := d + " is " + word + " in the input but is not in the working tree; check out head"
 			if rename != "" {
-				msg = rename + " is renamed to " + p + " in the input but " + p + " is not in the working tree; check out head"
+				msg = display(rename) + " is renamed to " + d + " in the input but " + d + " is not in the working tree; check out head"
 			}
 			missing = supplied(src, e.line, p, msg)
 		}

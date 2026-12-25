@@ -358,3 +358,22 @@ func TestFromGitShallowCloneBaseNotFetched(t *testing.T) {
 		t.Errorf("got %q", ce.Msg)
 	}
 }
+
+// TestFromGitPresenceOneLine pins that a git-mode presence error stays one
+// line when git prints a name containing a newline (-z prints it literally).
+func TestFromGitPresenceOneLine(t *testing.T) {
+	skipOnWindows(t)
+	r := testrepo.New(t)
+	r.Write("keep.go", "k\n")
+	base := r.Commit("base")
+	r.Write("new\nline.go", "n\n")
+	r.Commit("head")
+	if err := os.Remove(filepath.Join(r.Dir(), "new\nline.go")); err != nil {
+		t.Fatal(err)
+	}
+	want := `"new\nline.go" is added in base...head but is not in the working tree; check out head`
+	ce := wantGitErr(t, r.Dir(), base, "HEAD", want)
+	if ce.Msg != want || strings.Contains(ce.Error(), "\n") || ce.Path != "new\nline.go" {
+		t.Errorf("got %+v", ce)
+	}
+}

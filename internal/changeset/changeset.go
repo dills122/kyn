@@ -5,6 +5,8 @@ package changeset
 import (
 	"fmt"
 	"runtime"
+	"strconv"
+	"unicode"
 )
 
 // IsWindows is the one place this package reads the host OS. The CLI passes it
@@ -61,4 +63,16 @@ func (e *Error) Error() string {
 		return fmt.Sprintf("%s:%d: %s", e.Source, e.Line, e.Msg)
 	}
 	return e.Msg
+}
+
+// display renders a path for a message: as is when every rune is printable,
+// otherwise in Go's quoted form, so a name with a newline or a control
+// character cannot split the one-line error or reach the terminal raw.
+func display(p string) string {
+	for _, r := range p {
+		if !unicode.IsPrint(r) {
+			return strconv.Quote(p)
+		}
+	}
+	return p
 }

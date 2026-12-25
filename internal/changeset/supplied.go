@@ -163,7 +163,7 @@ func structure(e entry, cwd string, windows bool, src string) *Error {
 		if why == "" {
 			continue
 		}
-		msg := p + ": " + why
+		msg := display(p) + ": " + why
 		if s := suggest(p, cwd, windows); s != "" {
 			msg += fmt.Sprintf("; did you mean %q?", s)
 		}
@@ -214,7 +214,7 @@ func consistent(es []entry, src string) *Error {
 	byPath := map[string]seen{}
 	for _, e := range es {
 		if e.status == 'R' && len(e.paths) == 2 && e.paths[0] == e.paths[1] {
-			return supplied(src, e.line, e.paths[0], fmt.Sprintf("%s is renamed to itself", e.paths[0]))
+			return supplied(src, e.line, e.paths[0], fmt.Sprintf("%s is renamed to itself", display(e.paths[0])))
 		}
 		sig := fmt.Sprintf("%c\x00%d\x00%s", e.status, e.score, strings.Join(e.paths, "\x00"))
 		for _, p := range e.paths {
@@ -225,7 +225,7 @@ func consistent(es []entry, src string) *Error {
 			}
 			if prev.sig != sig {
 				return supplied(src, e.line, p, fmt.Sprintf(
-					"%s appears on more than one line with different statuses (lines %d and %d)", p, prev.line, e.line))
+					"%s appears on more than one line with different statuses (lines %d and %d)", display(p), prev.line, e.line))
 			}
 		}
 	}
@@ -253,8 +253,25 @@ func typos(es []entry, cwd, src string) *Error {
 		if _, err := os.Lstat(filepath.Join(cwd, filepath.FromSlash(p))); err == nil {
 			continue
 		}
-		return supplied(src, e.line, p, fmt.Sprintf(
-			"%s is not a clean path (%s) and is not on disk; did you mean %q?", p, why, glob.LikelySpelling(p)))
+		msg := fmt.Sprintf("%s is not a clean path (%s) and is not on disk", display(p), why)
+		if s := likelySpelling(p); s != "" {
+			msg += fmt.Sprintf("; did you mean %q?", s)
+		}
+		return supplied(src, e.line, p, msg)
 	}
 	return nil
+}
+
+// likelySpelling is glob.LikelySpelling made clean when it can be: a doubled
+// separator ("x\\y" gives "x//y") is collapsed. It returns "" when no clean
+// spelling exists, so a typo error never suggests a path it would reject.
+func likelySpelling(p string) string {
+	s := glob.LikelySpelling(p)
+	if glob.WhyNotClean(s) != "" {
+		s = path.Clean(s)
+	}
+	if glob.WhyNotClean(s) != "" {
+		return ""
+	}
+	return s
 }
