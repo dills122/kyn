@@ -1,0 +1,27 @@
+version: 3
+
+rules:
+  # A changed *handler.go needs its own test touched.
+  handler-test:
+    match: "internal/**/{name}handler.go"
+    related: "{dir}/{name}handler_test.go"
+    expect: touched
+    skipIf: missing
+  # A changed handler.go needs handler_test.go touched.
+  handler-test-bare:
+    match: "internal/**/handler.go"
+    related: "{dir}/handler_test.go"
+    expect: touched
+    skipIf: missing
+  # A changed *service.go needs its own test touched.
+  service-test:
+    match: "internal/**/{name}service.go"
+    related: "{dir}/{name}service_test.go"
+    expect: touched
+    skipIf: missing
+  # A changed service.go needs service_test.go touched.
+  service-test-bare:
+    match: "internal/**/service.go"
+    related: "{dir}/service_test.go"
+    expect: touched
+    skipIf: missing
