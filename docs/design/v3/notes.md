@@ -239,3 +239,10 @@ SARIF, RDJSON and Checkstyle, key names included, are unchanged (`03` §8).
    is the only variable in every segment that contains it (`04` rule 3). Without
    the limit, the related shape of `{dir}/{a}-{b}-{c}-{b}-{a}.ts` took 10 s on
    one supplied path with a 1,000-character name.
+7. (Decided, maintainer, 2026-12-25.) Deletion-triggered rules are the next design
+   work after `v0.2.0`, as an opt-in: under `expect: touched` a removed related file
+   never counts as touched, so triggering on removals by default would fail a change
+   that deletes a source with its test. Unsettled: how a rule avoids firing when a
+   whole module is removed. Per-change waivers wait for a user who needs one. Both
+   came out of the usability trials
+   (`docs/superpowers/specs/2026-12-25-v3-usability-trials-design.md`).
