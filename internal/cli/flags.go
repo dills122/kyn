@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	"github.com/spf13/cobra"
+	"github.com/spf13/pflag"
 )
 
 // dedentExample trims the leading blank line and trailing whitespace from a
@@ -21,46 +22,61 @@ func dedentExample(s string) string {
 	return strings.TrimRight(strings.TrimPrefix(s, "\n"), " \t\n")
 }
 
-// singleString is the value of a string flag that may be set only once. pflag
-// lets a later occurrence replace an earlier one, so the occurrences are
-// counted here and repeatedFlag reports a second one. Set cannot reject it:
-// cobra's shell completion parses the same command line twice.
-type singleString struct {
-	value *string
-	def   string
-	sets  int
+// singleUse wraps the value of a flag to count how often the command line sets
+// it. pflag lets a later occurrence replace an earlier one, which could relax a
+// gate without a word. Set cannot reject the second one: cobra's shell
+// completion parses the same command line twice.
+type singleUse struct {
+	pflag.Value
+	sets int
 }
 
-// singleVar registers a single-use string flag; shorthand may be "".
-func singleVar(cmd *cobra.Command, p *string, name, shorthand, def, usage string) {
-	*p = def
-	cmd.Flags().VarP(&singleString{value: p, def: def}, name, shorthand, usage)
-}
-
-func (s *singleString) Set(v string) error {
-	*s.value = v
+func (s *singleUse) Set(v string) error {
 	s.sets++
-	return nil
+	return s.Value.Set(v)
 }
 
-func (s *singleString) Type() string { return "string" }
+func (s *singleUse) count() int { return s.sets }
 
-// String returns the default, not the value: pflag calls it to record DefValue
-// and to decide whether help shows a default, which must not depend on what the
-// command line holds.
-func (s *singleString) String() string { return s.def }
+// singleArg is a singleUse value of a flag that takes an argument.
+type singleArg struct {
+	singleUse
+	def string
+}
 
-// repeatedFlag returns the first single-use flag of cmd that was set more than
+// String returns the default, not the value: pflag calls it to decide whether
+// help shows a default, which must not depend on what the command line holds.
+func (s *singleArg) String() string { return s.def }
+
+// singleBool is a singleUse value of a boolean flag. IsBoolFlag makes help treat
+// it as one.
+type singleBool struct{ singleUse }
+
+func (*singleBool) IsBoolFlag() bool { return true }
+
+// makeSingleUse wraps every flag of cmd. Call it after the last flag is
+// registered.
+func makeSingleUse(cmd *cobra.Command) {
+	cmd.Flags().VisitAll(func(flag *pflag.Flag) {
+		use := singleUse{Value: flag.Value}
+		if flag.Value.Type() == "bool" {
+			flag.Value = &singleBool{use}
+		} else {
+			flag.Value = &singleArg{singleUse: use, def: flag.DefValue}
+		}
+	})
+}
+
+// repeatedFlag returns the first flag of cmd, by name, that was set more than
 // once, as "--name", or "".
 func repeatedFlag(cmd *cobra.Command) string {
-	for _, name := range []string{"base", "config", "cwd", "files", "files-from", "head"} {
-		if flag := cmd.Flags().Lookup(name); flag != nil {
-			if s, ok := flag.Value.(*singleString); ok && s.sets > 1 {
-				return "--" + name
-			}
+	repeated := ""
+	cmd.Flags().VisitAll(func(flag *pflag.Flag) {
+		if v, ok := flag.Value.(interface{ count() int }); ok && repeated == "" && v.count() > 1 {
+			repeated = "--" + flag.Name
 		}
-	}
-	return ""
+	})
+	return repeated
 }
 
 // registerCommonInputFlags wires the flags that `kyn check` and `kyn explain`
@@ -70,17 +86,17 @@ func repeatedFlag(cmd *cobra.Command) string {
 // --format and --fail-on are registered per command, so that each command's
 // --help keeps its own accurate wording.
 func registerCommonInputFlags(cmd *cobra.Command, opts *options) {
-	singleVar(cmd, &opts.ConfigPath, "config", "c", "", "Path to Kyn config file")
-	singleVar(cmd, &opts.FilesCSV, "files", "f", "",
+	cmd.Flags().StringVarP(&opts.ConfigPath, "config", "c", "", "Path to Kyn config file")
+	cmd.Flags().StringVarP(&opts.FilesCSV, "files", "f", "",
 		"Comma-separated changed files; a local quick try with no deletion protection")
-	singleVar(cmd, &opts.FilesFrom, "files-from", "", "", "Path to changed files list (one per line); use '-' for stdin")
+	cmd.Flags().StringVar(&opts.FilesFrom, "files-from", "", "Path to changed files list (one per line); use '-' for stdin")
 	cmd.Flags().BoolVar(&opts.Stdin, "stdin", false, "Read changed files from stdin (alias for --files-from -)")
 	cmd.Flags().BoolVar(&opts.NameStatus, "name-status", false,
 		"Read git diff --name-status lines from --files-from or --stdin")
-	singleVar(cmd, &opts.Base, "base", "", "", "Git base ref/SHA for diff detection")
-	singleVar(cmd, &opts.Head, "head", "", "", "Git head ref/SHA for diff detection")
+	cmd.Flags().StringVar(&opts.Base, "base", "", "Git base ref/SHA for diff detection")
+	cmd.Flags().StringVar(&opts.Head, "head", "", "Git head ref/SHA for diff detection")
 	cmd.Flags().BoolVar(&opts.StrictInput, "strict-input-mode", false, "Require an explicit single input mode; disable auto git mode")
-	singleVar(cmd, &opts.Cwd, "cwd", "", ".", "Working directory")
+	cmd.Flags().StringVar(&opts.Cwd, "cwd", ".", "Working directory")
 	cmd.Flags().BoolVar(&opts.Verbose, "verbose", false, "Enable diagnostic output")
 }
 

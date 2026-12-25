@@ -89,6 +89,7 @@ Exit codes:
 	cmd.Flags().BoolVar(&opts.SummaryOnly, "summary-only", false, "Print only aggregate results")
 	cmd.Flags().BoolVar(&opts.DryRun, "dry-run-resolve", false, "Resolve rules and related paths only; evaluate nothing")
 	cmd.Flags().BoolVar(&opts.ShowPasses, "show-passes", false, "Include passed, info and skipped results in text output")
+	makeSingleUse(cmd)
 
 	return cmd
 }

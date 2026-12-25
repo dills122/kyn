@@ -9,6 +9,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/spf13/pflag"
 )
 
 func TestPreviewFailOnEmpty(t *testing.T) {
@@ -237,9 +239,9 @@ func TestEmptyPathFlagsAreRejected(t *testing.T) {
 	}
 }
 
-// A repeated value flag would otherwise keep the last value and drop the first
-// without a word.
-func TestRepeatedValueFlagsAreRejected(t *testing.T) {
+// A repeated flag would otherwise keep the last value and drop the first without
+// a word, so a later --fail-on error could relax a gate.
+func TestRepeatedFlagsAreRejected(t *testing.T) {
 	dir, first, _ := gitFixture(t)
 	writeTree(t, dir, map[string]string{"list.txt": "a.go\n"})
 
@@ -257,6 +259,11 @@ func TestRepeatedValueFlagsAreRejected(t *testing.T) {
 		{"config", "--config", []string{"--config", "kyn.config.yaml", "--config", "kyn.config.yaml"}},
 		{"config shorthand", "--config", []string{"-c", "nope.yaml", "--config", "kyn.config.yaml"}},
 		{"cwd", "--cwd", []string{"--cwd", dir}},
+		{"fail-on relaxed", "--fail-on", []string{"--fail-on", "warn", "--fail-on", "error"}},
+		{"format shorthand", "--format", []string{"-o", "json", "--format", "json"}},
+		{"stdin then false", "--stdin", []string{"--stdin", "--stdin=false"}},
+		// The first by name is reported, as before.
+		{"two flags", "--base", []string{"-f", "a.go", "-f", "a.go", "--base", "x", "--base", "x"}},
 	}
 	for _, command := range []string{"check", "explain"} {
 		for _, tc := range cases {
@@ -273,6 +280,8 @@ func TestRepeatedValueFlagsAreRejected(t *testing.T) {
 	}{
 		{"config", "--config", []string{"-c", "one.yaml", "--config", "two.yaml"}},
 		{"cwd", "--cwd", []string{"--cwd", dir}},
+		{"preset", "--preset", []string{"--preset", "api", "--preset", "iac"}},
+		{"force then false", "--force", []string{"--force", "--force=false"}},
 	}
 	for _, tc := range initCases {
 		t.Run("init "+tc.name, func(t *testing.T) {
@@ -286,11 +295,53 @@ func TestRepeatedValueFlagsAreRejected(t *testing.T) {
 	}
 }
 
+// Every flag of every command that takes flags is single-use. The rows come from
+// the commands, so that a new flag is covered without an edit here.
+func TestEveryFlagIsSingleUse(t *testing.T) {
+	var commands []string
+	for _, cmd := range newRootCommand().Commands() {
+		name := cmd.Name()
+		if cmd.Flags().HasFlags() {
+			commands = append(commands, name)
+		}
+		cmd.Flags().VisitAll(func(f *pflag.Flag) {
+			arg := "--" + f.Name
+			if f.Value.Type() != "bool" {
+				arg += "=x"
+			}
+			t.Run(name+" --"+f.Name, func(t *testing.T) {
+				dir := t.TempDir()
+				chdir(t, dir)
+				wantUsage(t, []string{name, arg, arg}, "invalid options: --"+f.Name+" may be given only once")
+				if entries, err := os.ReadDir(dir); err != nil || len(entries) != 0 {
+					t.Errorf("%s wrote %v (%v)", name, entries, err)
+				}
+			})
+		})
+	}
+	if got := strings.Join(commands, " "); got != "check explain init" {
+		t.Errorf("commands with flags = %q", got)
+	}
+}
+
 // Cobra's shell completion parses one command line twice, which must not count
 // as giving a flag twice.
-func TestCompletionAfterValueFlag(t *testing.T) {
-	code, stdout, stderr := runKyn(t, "", "__complete", "check", "--base", "main", "--forma")
-	if code != ExitOK || !strings.HasPrefix(stdout, "--format\t") {
-		t.Errorf("exit = %d, stdout = %q, stderr = %q", code, stdout, stderr)
+func TestCompletionAfterFlag(t *testing.T) {
+	cases := map[string]struct {
+		args []string
+		want string
+	}{
+		"value flag":        {[]string{"check", "--base", "main", "--forma"}, "--format\t"},
+		"boolean flag":      {[]string{"check", "--stdin", "--forma"}, "--format\t"},
+		"defaulted flag":    {[]string{"check", "--fail-on", "warn", "--forma"}, "--format\t"},
+		"init boolean flag": {[]string{"init", "--force", "--prese"}, "--preset\t"},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			code, stdout, stderr := runKyn(t, "", append([]string{"__complete"}, tc.args...)...)
+			if code != ExitOK || !strings.HasPrefix(stdout, tc.want) {
+				t.Errorf("exit = %d, stdout = %q, stderr = %q", code, stdout, stderr)
+			}
+		})
 	}
 }

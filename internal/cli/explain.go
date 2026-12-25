@@ -63,6 +63,7 @@ Input behavior matches 'kyn check':
 	registerCommonInputFlags(cmd, &opts)
 	cmd.Flags().StringVarP(&opts.Format, "format", "o", "text", "Output format: text|json")
 	cmd.Flags().StringVar(&opts.FailOn, "fail-on", "error", "Severity threshold for the text headline: error|warn")
+	makeSingleUse(cmd)
 
 	return cmd
 }

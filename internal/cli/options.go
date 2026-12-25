@@ -44,11 +44,11 @@ type options struct {
 	Stdin, NameStatus, StrictInput, FailOnEmpty, SummaryOnly, DryRun, ShowPasses, Verbose bool
 
 	Given    given
-	Repeated string // a value flag set more than once, as "--name", or ""
+	Repeated string // a flag set more than once, as "--name", or ""
 }
 
 // checkFlagValues rejects what a command would otherwise resolve without a
-// word: a value flag set twice, where the last one wins, and an empty --cwd or
+// word: a flag set twice, where the last one wins, and an empty --cwd or
 // --config, which falls back to the default.
 func checkFlagValues(repeated string, g given, cwd, config string) error {
 	switch {
