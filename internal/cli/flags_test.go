@@ -162,6 +162,7 @@ func TestCommandsAndHelpTexts(t *testing.T) {
 		{check, "fail-on-empty", "Fail if no rule matches a changed file"},
 		{check, "dry-run-resolve", "Resolve rules and related paths only; evaluate nothing"},
 		{explain, "fail-on", "Severity threshold for the text headline: error|warn"},
+		{check, "show-passes", "Include passed, info and skipped results in text output"},
 	}
 	for _, u := range usages {
 		flag := u.cmd.Flags().Lookup(u.flag)
@@ -173,6 +174,13 @@ func TestCommandsAndHelpTexts(t *testing.T) {
 	}
 	if usage := check.Flags().Lookup("files").Usage; !strings.Contains(usage, "no deletion protection") {
 		t.Errorf("--files = %q", usage)
+	}
+	for _, cmd := range []*cobra.Command{check, explain} {
+		for _, env := range []string{"KYN_BASE_REF", "KYN_HEAD_REF"} {
+			if !strings.Contains(cmd.Long, env) {
+				t.Errorf("%s: description does not name %s", cmd.Name(), env)
+			}
+		}
 	}
 
 	shared := map[string]string{

@@ -33,9 +33,9 @@ func runtimeError(format string, args ...any) error {
 	return codedError{code: ExitRuntime, msg: fmt.Sprintf(format, args...)}
 }
 
-// given records which input flags were set on the command line, whatever
-// their value (cobra's Flags().Changed).
-type given struct{ Files, FilesFrom, Base, Head bool }
+// given records which input and path flags were set on the command line,
+// whatever their value (cobra's Flags().Changed).
+type given struct{ Files, FilesFrom, Base, Head, Cwd, Config bool }
 
 // options holds the flags of check and explain.
 type options struct {
@@ -43,7 +43,23 @@ type options struct {
 
 	Stdin, NameStatus, StrictInput, FailOnEmpty, SummaryOnly, DryRun, ShowPasses, Verbose bool
 
-	Given given
+	Given    given
+	Repeated string // a value flag set more than once, as "--name", or ""
+}
+
+// checkFlagValues rejects what a command would otherwise resolve without a
+// word: a value flag set twice, where the last one wins, and an empty --cwd or
+// --config, which falls back to the default.
+func checkFlagValues(repeated string, g given, cwd, config string) error {
+	switch {
+	case repeated != "":
+		return usageError("invalid options: %s may be given only once", repeated)
+	case g.Cwd && strings.TrimSpace(cwd) == "":
+		return usageError("invalid options: --cwd needs a directory, not an empty value")
+	case g.Config && strings.TrimSpace(config) == "":
+		return usageError("invalid options: --config needs a file path, not an empty value")
+	}
+	return nil
 }
 
 // inputMode is how the change set is collected.
@@ -62,6 +78,9 @@ const (
 func (o options) validate(command string) (inputMode, error) {
 	fail := func(format string, args ...any) (inputMode, error) {
 		return inputAuto, usageError("invalid options: "+format, args...)
+	}
+	if err := checkFlagValues(o.Repeated, o.Given, o.Cwd, o.ConfigPath); err != nil {
+		return inputAuto, err
 	}
 
 	explain := command == "explain"

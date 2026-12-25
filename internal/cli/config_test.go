@@ -100,6 +100,18 @@ func TestLoadPolicyErrors(t *testing.T) {
 	}
 }
 
+// A dangling link at a default name is a config that cannot be read, not a
+// reason to use the next name.
+func TestLoadPolicyDanglingSymlink(t *testing.T) {
+	dir := t.TempDir()
+	writeTree(t, dir, map[string]string{"kyn.config.yml": configWithRule("later")})
+	if err := os.Symlink("nowhere", filepath.Join(dir, "kyn.config.yaml")); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	_, _, err := loadPolicy(dir, "")
+	checkFailure(t, err, dir, "invalid config: cannot read config kyn.config.yaml: ", false)
+}
+
 func TestLoadPolicyShownPath(t *testing.T) {
 	root := t.TempDir()
 	cwd := filepath.Join(root, "work")

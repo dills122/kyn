@@ -51,7 +51,9 @@ func findConfig(cwd, explicit string) (string, error) {
 			path = filepath.Join(cwd, path)
 		}
 		path = filepath.Clean(path)
-		_, err := os.Stat(path)
+		// Lstat: a dangling link is found here and fails to read, rather than
+		// giving way to the next name.
+		_, err := os.Lstat(path)
 		switch {
 		case err == nil:
 			return path, nil

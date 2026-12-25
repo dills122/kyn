@@ -93,9 +93,14 @@ func TestPrepareOrder(t *testing.T) {
 		got := prepareError(t, testOptions(configDir(t, nil)), "", ExitUsage)
 		want := "invalid options: auto input mode unavailable: no explicit mode provided and --cwd is not a git repository.\n" +
 			"Choose one: --files | --files-from | --stdin | --base+--head.\n" +
-			"Try: kyn check --files-from -"
+			"Try: kyn check --stdin --name-status"
 		if got != want {
 			t.Errorf("error = %q, want %q", got, want)
+		}
+		_, err := prepare(testOptions(configDir(t, nil)), "explain", strings.NewReader(""))
+		want = strings.Replace(want, "kyn check", "kyn explain", 1)
+		if err == nil || err.Error() != want {
+			t.Errorf("explain error = %v, want %q", err, want)
 		}
 	})
 

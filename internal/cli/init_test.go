@@ -74,6 +74,26 @@ func TestExecuteInitInvalidPresetFails(t *testing.T) {
 	}
 }
 
+func TestExecuteInitAbsoluteConfig(t *testing.T) {
+	cwd := t.TempDir()
+	target := filepath.Join(t.TempDir(), "nested", "kyn.yaml")
+	code, stdout, stderr := runKyn(t, "", "init", "--cwd", cwd, "--config", target)
+	if code != ExitOK || !strings.HasPrefix(stdout, "Created "+target+"\n") {
+		t.Fatalf("exit = %d, stdout = %q, stderr = %q", code, stdout, stderr)
+	}
+	checkPreset(t, target, "web-ui")
+	if entries, err := os.ReadDir(cwd); err != nil || len(entries) != 0 {
+		t.Errorf("--cwd holds %v (%v), want nothing", entries, err)
+	}
+	if code, _, stderr := runKyn(t, "", "check", "--cwd", cwd, "-c", target, "--files", "src/a.ts"); code != ExitOK {
+		t.Errorf("check with the printed paths: exit = %d, stderr = %q", code, stderr)
+	}
+	if code, _, stderr := runKyn(t, "", "init", "--cwd", cwd, "--config", target); code != ExitUsage ||
+		!strings.Contains(stderr, "already exists") {
+		t.Errorf("second init: exit = %d, stderr = %q", code, stderr)
+	}
+}
+
 func TestInitSuggestsReviewAndDryRun(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "repo $with % and ' quote")
 	if err := os.MkdirAll(dir, 0o755); err != nil {

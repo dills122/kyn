@@ -43,7 +43,7 @@ func prepare(o options, command string, stdin io.Reader) (*prepared, error) {
 
 	auto := mode == inputAuto
 	if auto {
-		if err := requireRepository(cwd); err != nil {
+		if err := requireRepository(cwd, command); err != nil {
 			return nil, err
 		}
 		mode = inputGit
@@ -68,15 +68,15 @@ func prepare(o options, command string, stdin io.Reader) (*prepared, error) {
 }
 
 // requireRepository allows automatic git mode only inside a git worktree.
-func requireRepository(cwd string) error {
+func requireRepository(cwd, command string) error {
 	isRepo, err := changeset.IsGitRepository(cwd)
 	if err != nil {
 		return err
 	}
 	if !isRepo {
-		return usageError("invalid options: auto input mode unavailable: no explicit mode provided and --cwd is not a git repository.\n" +
-			"Choose one: --files | --files-from | --stdin | --base+--head.\n" +
-			"Try: kyn check --files-from -")
+		return usageError("invalid options: auto input mode unavailable: no explicit mode provided and --cwd is not a git repository.\n"+
+			"Choose one: --files | --files-from | --stdin | --base+--head.\n"+
+			"Try: kyn %s --stdin --name-status", command)
 	}
 	return nil
 }

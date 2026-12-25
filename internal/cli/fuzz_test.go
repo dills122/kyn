@@ -194,6 +194,8 @@ func FuzzArgs(f *testing.F) {
 			{"--format"},
 			{"--", "src/a.go"},
 			{"--nope"},
+			{"-f", "src/a.go", "-f", "src/a.go"},
+			{"--files", "src/a.go", "--files", ""},
 		} {
 			f.Add(fuzzPicks(f, command, tokens...))
 		}

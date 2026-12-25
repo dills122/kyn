@@ -25,7 +25,8 @@ options, config or input exit 2, and git or runtime errors exit 3, as in
 Input behavior matches 'kyn check':
   - explicit mode: --files | --files-from | --stdin | --base + --head
   - auto mode: if none is selected and --cwd is in a git repository, use
-    origin/main...HEAD
+    origin/main...HEAD; override the refs with env vars KYN_BASE_REF and
+    KYN_HEAD_REF
 `),
 		Example: dedentExample(`
   # Explain the current Git change set
@@ -39,7 +40,7 @@ Input behavior matches 'kyn check':
 `),
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			opts.Given = givenFlags(cmd)
+			opts.Given, opts.Repeated = givenFlags(cmd), repeatedFlag(cmd)
 			p, err := prepare(opts, "explain", cmd.InOrStdin())
 			if err != nil {
 				return err

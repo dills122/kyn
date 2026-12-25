@@ -44,6 +44,9 @@ run 'kyn check' quickly and then adapt the rules to their repo.
 `),
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
+			if err := checkFlagValues(repeatedFlag(cmd), givenFlags(cmd), opts.Cwd, opts.ConfigPath); err != nil {
+				return err
+			}
 			cwd, err := resolveCWD(opts.Cwd)
 			if err != nil {
 				return usageError("invalid --cwd: %v", err)
@@ -57,11 +60,13 @@ run 'kyn check' quickly and then adapt the rules to their repo.
 				return usageError("%v", err)
 			}
 
+			// As findConfig resolves it, so that the next steps read this file.
 			configPath := strings.TrimSpace(opts.ConfigPath)
-			if configPath == "" {
-				configPath = "kyn.config.yaml"
+			target := filepath.FromSlash(configPath)
+			if !filepath.IsAbs(target) {
+				target = filepath.Join(cwd, target)
 			}
-			target := filepath.Join(cwd, filepath.FromSlash(configPath))
+			target = filepath.Clean(target)
 
 			if !opts.Force {
 				if _, err := os.Stat(target); err == nil {
@@ -97,8 +102,8 @@ run 'kyn check' quickly and then adapt the rules to their repo.
 	}
 	cmd.SilenceUsage = true
 
-	cmd.Flags().StringVarP(&opts.ConfigPath, "config", "c", "kyn.config.yaml", "Path to write config file")
-	cmd.Flags().StringVar(&opts.Cwd, "cwd", ".", "Working directory")
+	singleVar(cmd, &opts.ConfigPath, "config", "c", "kyn.config.yaml", "Path to write config file")
+	singleVar(cmd, &opts.Cwd, "cwd", "", ".", "Working directory")
 	cmd.Flags().BoolVar(&opts.Force, "force", false, "Overwrite config file if it already exists")
 	cmd.Flags().StringVar(&opts.Preset, "preset", "web-ui", "Starter preset template: web-ui|api|proto|iac")
 

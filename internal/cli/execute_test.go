@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -174,5 +175,122 @@ func TestV2ConfigWithoutInputOutsideRepository(t *testing.T) {
 		if code != ExitUsage || stdout != "" || stderr != want {
 			t.Errorf("%s: exit = %d, stdout = %q, stderr = %q", command, code, stdout, stderr)
 		}
+	}
+}
+
+// chdir changes the process directory for the rest of the test, so that a flag
+// that falls back to "." cannot reach the package directory.
+func chdir(t *testing.T, dir string) {
+	t.Helper()
+	old, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chdir(dir); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := os.Chdir(old); err != nil {
+			t.Fatal(err)
+		}
+	})
+}
+
+// wantUsage asserts an exit of 2 with exactly message on stderr.
+func wantUsage(t *testing.T, args []string, message string) {
+	t.Helper()
+	code, stdout, stderr := runKyn(t, "a.go\n", args...)
+	if code != ExitUsage || stdout != "" || stderr != message+"\n" {
+		t.Errorf("kyn %q: exit = %d, stdout = %q, stderr = %q, want %q", args, code, stdout, stderr, message)
+	}
+}
+
+// An empty --cwd or --config is what an unset shell variable leaves behind. It
+// must not fall back to the default and read another config.
+func TestEmptyPathFlagsAreRejected(t *testing.T) {
+	const (
+		cwd    = "invalid options: --cwd needs a directory, not an empty value"
+		config = "invalid options: --config needs a file path, not an empty value"
+	)
+	cases := []struct{ flag, message string }{{"--cwd", cwd}, {"--config", config}, {"-c", config}}
+
+	for _, command := range []string{"check", "explain", "init"} {
+		for _, tc := range cases {
+			for name, value := range map[string]string{"empty": "", "blank": " \t"} {
+				t.Run(command+" "+tc.flag+" "+name, func(t *testing.T) {
+					dir := t.TempDir()
+					if command != "init" {
+						writeTree(t, dir, map[string]string{"kyn.config.yaml": configWithRule("r"), "a.go": ""})
+					}
+					chdir(t, dir)
+					args := []string{command, tc.flag, value}
+					if command != "init" {
+						args = append(args, "--files", "a.go")
+					}
+					wantUsage(t, args, tc.message)
+					if _, err := os.Lstat("kyn.config.yaml"); command == "init" && err == nil {
+						t.Error("init wrote a config")
+					}
+				})
+			}
+		}
+	}
+}
+
+// A repeated value flag would otherwise keep the last value and drop the first
+// without a word.
+func TestRepeatedValueFlagsAreRejected(t *testing.T) {
+	dir, first, _ := gitFixture(t)
+	writeTree(t, dir, map[string]string{"list.txt": "a.go\n"})
+
+	cases := []struct {
+		name, flag string
+		args       []string
+	}{
+		{"files", "--files", []string{"-f", "a.go", "-f", "b.go"}},
+		{"files long and equals", "--files", []string{"--files", "a.go", "--files=b.go"}},
+		{"files then empty", "--files", []string{"-f", "a.go", "--files", ""}},
+		{"files same value", "--files", []string{"-f", "a.go", "-f", "a.go"}},
+		{"files-from", "--files-from", []string{"--files-from", "list.txt", "--files-from", "-"}},
+		{"base", "--base", []string{"--base", first, "--base", "HEAD", "--head", "HEAD"}},
+		{"head", "--head", []string{"--base", first, "--head", "HEAD", "--head", "HEAD"}},
+		{"config", "--config", []string{"--config", "kyn.config.yaml", "--config", "kyn.config.yaml"}},
+		{"config shorthand", "--config", []string{"-c", "nope.yaml", "--config", "kyn.config.yaml"}},
+		{"cwd", "--cwd", []string{"--cwd", dir}},
+	}
+	for _, command := range []string{"check", "explain"} {
+		for _, tc := range cases {
+			t.Run(command+" "+tc.name, func(t *testing.T) {
+				args := append([]string{command, "--cwd", dir}, tc.args...)
+				wantUsage(t, args, "invalid options: "+tc.flag+" may be given only once")
+			})
+		}
+	}
+
+	initCases := []struct {
+		name, flag string
+		args       []string
+	}{
+		{"config", "--config", []string{"-c", "one.yaml", "--config", "two.yaml"}},
+		{"cwd", "--cwd", []string{"--cwd", dir}},
+	}
+	for _, tc := range initCases {
+		t.Run("init "+tc.name, func(t *testing.T) {
+			target := t.TempDir()
+			args := append([]string{"init", "--cwd", target}, tc.args...)
+			wantUsage(t, args, "invalid options: "+tc.flag+" may be given only once")
+			if entries, err := os.ReadDir(target); err != nil || len(entries) != 0 {
+				t.Errorf("init wrote %v (%v)", entries, err)
+			}
+		})
+	}
+}
+
+// Cobra's shell completion parses one command line twice, which must not count
+// as giving a flag twice.
+func TestCompletionAfterValueFlag(t *testing.T) {
+	code, stdout, stderr := runKyn(t, "", "__complete", "check", "--base", "main", "--forma")
+	if code != ExitOK || !strings.HasPrefix(stdout, "--format\t") {
+		t.Errorf("exit = %d, stdout = %q, stderr = %q", code, stdout, stderr)
 	}
 }

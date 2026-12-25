@@ -55,7 +55,7 @@ Exit codes:
 `),
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			opts.Given = givenFlags(cmd)
+			opts.Given, opts.Repeated = givenFlags(cmd), repeatedFlag(cmd)
 			p, err := prepare(opts, "check", cmd.InOrStdin())
 			if err != nil {
 				return err
@@ -88,7 +88,7 @@ Exit codes:
 	cmd.Flags().BoolVar(&opts.FailOnEmpty, "fail-on-empty", false, "Fail if no rule matches a changed file")
 	cmd.Flags().BoolVar(&opts.SummaryOnly, "summary-only", false, "Print only aggregate results")
 	cmd.Flags().BoolVar(&opts.DryRun, "dry-run-resolve", false, "Resolve rules and related paths only; evaluate nothing")
-	cmd.Flags().BoolVar(&opts.ShowPasses, "show-passes", false, "Include passing rule results in text output")
+	cmd.Flags().BoolVar(&opts.ShowPasses, "show-passes", false, "Include passed, info and skipped results in text output")
 
 	return cmd
 }
