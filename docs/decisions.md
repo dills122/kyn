@@ -15,9 +15,10 @@ This file captures product and implementation decisions locked for MVP.
 >   so removing a protected file no longer silences its rule. This needs Git mode
 >   or `--name-status` input. See
 >   [design/v3/02-semantics.md](design/v3/02-semantics.md).
-> - **Family Instance Deduplication:** replaced by one instance per rule and
->   related path, so a related-path template that ignores the source file name no
->   longer splits one instance into several. See
+> - **Family Instance Deduplication:** replaced. A rule's instance is the group
+>   of changed sources that agree on every variable its `related` template uses,
+>   so a template that ignores the source file name no longer splits one instance
+>   into several. See
 >   [design/v3/03-instances-and-reports.md](design/v3/03-instances-and-reports.md).
 >
 > Rule keys below use v2 naming (`if` / `assert` / `actions`), and config

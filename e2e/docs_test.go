@@ -1210,7 +1210,8 @@ var docsExitShown = regexp.MustCompile(`\bexit (\d+)\b`)
 // no marker can make them run. Each is either a terminal, "$ kyn ..." followed
 // by output, whose command must print exactly that in a copy of
 // e2e/projects/frontend-recipe and exit with the code named after the element,
-// or a complete config, which must load.
+// or a complete config, which must load. Both terminal tabs and a config must be
+// there.
 func checkLanding(t *testing.T, p *docsPage) []docsProblem {
 	t.Helper()
 	if p.name != docsLanding {
@@ -1261,8 +1262,8 @@ func checkLanding(t *testing.T, p *docsPage) []docsProblem {
 				"a pre element must start with \"$ kyn \" or \"version: 3\", so that it is checked"))
 		}
 	}
-	if terminals == 0 || configs == 0 {
-		problems = append(problems, p.problem(1, "want terminal output and a config, have %d and %d", terminals, configs))
+	if terminals < 2 || configs == 0 {
+		problems = append(problems, p.problem(1, "want two terminals and a config, have %d and %d", terminals, configs))
 	}
 	return problems
 }
@@ -1801,7 +1802,7 @@ func TestDocsLandingChecker(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("the terminals show bash commands")
 	}
-	// Lines 1 to 6: the command takes two, the output four.
+	// Seven lines: two of command, four of output, one naming the exit code.
 	terminal := func(exit string, output ...string) string {
 		return "<pre><span>$</span> <span>kyn check --files \\\n    \"\"</span>\n<span>" +
 			strings.Join(output, "</span>\n<span>") + "</span></pre>\n<div>" + exit + "</div>\n"
@@ -1819,20 +1820,21 @@ func TestDocsLandingChecker(t *testing.T) {
 		html string
 		want []string // "line: substring"
 	}{
-		{name: "checked", html: good + config},
+		{name: "checked", html: good + good + config},
 		{
-			name: "other output", html: terminal("exit 0", "PASS") + config,
+			name: "other output", html: terminal("exit 0", "PASS") + good + config,
 			want: []string{`3: the page has "PASS\n", kyn printed "PASS (nothing matched)\n"`},
 		},
-		{name: "another exit code", html: terminal("exit 1", output...) + config, want: []string{"1: exited 0, want 1"}},
-		{name: "no exit code", html: terminal("done", output...) + config, want: []string{"1: no \"exit N\""}},
+		{name: "another exit code", html: terminal("exit 1", output...) + good + config, want: []string{"1: exited 0, want 1"}},
+		{name: "no exit code", html: terminal("done", output...) + good + config, want: []string{"1: no \"exit N\""}},
 		{
-			name: "a config that does not load", html: good + "<pre>version: 3\nnonsense: 1\n</pre>\n",
-			want: []string{"9: does not load"},
+			name: "a config that does not load", html: good + good + "<pre>version: 3\nnonsense: 1\n</pre>\n",
+			want: []string{"16: does not load"},
 		},
-		{name: "unchecked", html: good + config + "<pre>FAIL</pre>\n", want: []string{"15: must start with"}},
+		{name: "unchecked", html: good + good + config + "<pre>FAIL</pre>\n", want: []string{"22: must start with"}},
 		{name: "no terminal", html: config, want: []string{"1: have 0 and 1"}},
-		{name: "no config", html: good, want: []string{"1: have 1 and 0"}},
+		{name: "one terminal deleted", html: good + config, want: []string{"1: have 1 and 1"}},
+		{name: "no config", html: good + good, want: []string{"1: have 2 and 0"}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

@@ -130,6 +130,8 @@ Exactly one attribute chooses the directory the block runs in:
   element by the `exit N` it has;
 - a complete config, which must load.
 
+The page must have both terminals and a config.
+
 ### Every page
 
 - Code is only checked inside fences (or `<pre>` and `<code>` in HTML), not

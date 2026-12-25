@@ -91,7 +91,8 @@ its history (`fetch-depth: 0` on GitHub Actions). See
 ## How a policy reads
 
 A config is a set of rules. Each rule picks source files with `match`, names one
-`related` file for each of them, and says what to `expect` of that file:
+`related` file for each of them, and says what to `expect` of that file. A rule
+with `expect: none` only reports the change, and may leave `related` out.
 
 ```yaml
 version: 3
