@@ -189,6 +189,9 @@ func written(n *yaml.Node) string {
 		out = n.Value
 	}
 	if n.Style&yaml.TaggedStyle != 0 {
+		if out == "" { // a tag with no value, written as just the tag
+			return n.Tag
+		}
 		out = n.Tag + " " + out
 	}
 	return out

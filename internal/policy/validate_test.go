@@ -148,6 +148,11 @@ func TestOneLineMessages(t *testing.T) {
 		{"tagged str", "version: !!str 3\nrules: {}\n", `the file says !!str 3`},
 		{"tagged custom", "version: !v 3\nrules: {}\n", `the file says !v 3`},
 		{"excludeRelated tag", "version: 3\nrules:\n  r:\n    match: a\n    excludeRelated: !x true\n", `must be true or false, not !x true`},
+		// A tag with no value is shown as written, with no space after it.
+		{"tag, no value", "version: !:", `the file says !:`},
+		{"str tag, no value", "version: !!str\nrules: {}\n", `the file says !!str`},
+		{"null tag, no value", "version: !!null\nrules: {}\n", `the file says !!null`},
+		{"excludeRelated tag, no value", "version: 3\nrules:\n  r:\n    match: a\n    excludeRelated: !x\n", `must be true or false, not !x`},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
