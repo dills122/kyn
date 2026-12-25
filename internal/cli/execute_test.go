@@ -1,815 +1,178 @@
 package cli
 
 import (
-	"os"
-	"os/exec"
+	"bytes"
+	"encoding/json"
+	"errors"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
-
-	"github.com/dills122/kyn/internal/config"
 )
 
-func TestExecuteUnknownCommandReturnsUsage(t *testing.T) {
-	code := runWithArgs(t, []string{"kyn", "wat"})
-	if code != ExitUsage {
-		t.Fatalf("expected exit %d, got %d", ExitUsage, code)
+func TestPreviewFailOnEmpty(t *testing.T) {
+	dir := scenarioDir(t)
+	writeTree(t, dir, map[string]string{"README.md": "readme\n"})
+	code, stdout, stderr := runKyn(t, "",
+		"check", "--cwd", dir, "--files", "README.md", "--dry-run-resolve", "--fail-on-empty")
+	if code != ExitRuleFailure || stderr != "" {
+		t.Errorf("exit = %d, stderr = %q", code, stderr)
+	}
+	for _, line := range []string{"changelog: 0\n", "go-test: 0\n", "story-sync: 0\n"} {
+		if !strings.Contains(stdout, line) {
+			t.Errorf("stdout lacks %q:\n%s", line, stdout)
+		}
+	}
+
+	c, dir := headlineCase(t, "all-skipped")
+	args := append(slices.Clone(c.Args), "--cwd", dir, "--fail-on-empty")
+	for name, extra := range map[string][]string{"check": nil, "preview": {"--dry-run-resolve"}} {
+		code, _, stderr := runKyn(t, "", append(slices.Clone(args), extra...)...)
+		if code != ExitOK || stderr != "" {
+			t.Errorf("all skipped %s: exit = %d, stderr = %q", name, code, stderr)
+		}
 	}
 }
 
-func TestExecuteRuleFailureReturnsOne(t *testing.T) {
-	dir := t.TempDir()
-	cfg := `version: 1
-families:
-  - id: angular-component
-    include:
-      - "libs/**/*.component.ts"
-    baseName:
-      stripSuffixes:
-        - ".component"
-    kin:
-      story: "{dir}/{base}.stories.ts"
-rules:
-  - id: storybook-sync
-    family: angular-component
-    severity: error
-    when:
-      changedAny: [source]
-      kinExists: [story]
-    require:
-      kinChanged: [story]
-    message: "sync story"
-`
-	if err := os.MkdirAll(filepath.Join(dir, "libs/ui/button"), 0o755); err != nil {
-		t.Fatalf("mkdir: %v", err)
-	}
-	if err := os.WriteFile(filepath.Join(dir, "kyn.config.yaml"), []byte(cfg), 0o600); err != nil {
-		t.Fatalf("write cfg: %v", err)
-	}
-	if err := os.WriteFile(filepath.Join(dir, "libs/ui/button/button.component.ts"), []byte("x"), 0o600); err != nil {
-		t.Fatalf("write component: %v", err)
-	}
-	if err := os.WriteFile(filepath.Join(dir, "libs/ui/button/button.stories.ts"), []byte("x"), 0o600); err != nil {
-		t.Fatalf("write story: %v", err)
-	}
-
-	code := runWithArgs(t, []string{
-		"kyn", "check",
-		"--cwd", dir,
-		"--config", "kyn.config.yaml",
-		"--files", "libs/ui/button/button.component.ts",
-	})
-	if code != ExitRuleFailure {
-		t.Fatalf("expected exit %d, got %d", ExitRuleFailure, code)
+func TestRemovedCommand(t *testing.T) {
+	code, stdout, stderr := runKyn(t, "", "config", "migrate")
+	if code != ExitUsage || stdout != "" || !strings.Contains(stderr, `unknown command "config"`) {
+		t.Errorf("exit = %d, stdout = %q, stderr = %q", code, stdout, stderr)
 	}
 }
 
-func TestExecuteSuccessReturnsZero(t *testing.T) {
-	dir := t.TempDir()
-	cfg := `version: 1
-families:
-  - id: angular-component
-    include:
-      - "libs/**/*.component.ts"
-    baseName:
-      stripSuffixes:
-        - ".component"
-    kin:
-      story: "{dir}/{base}.stories.ts"
-rules:
-  - id: storybook-sync
-    family: angular-component
-    severity: error
-    when:
-      changedAny: [source]
-      kinExists: [story]
-    require:
-      kinChanged: [story]
-    message: "sync story"
-`
-	if err := os.MkdirAll(filepath.Join(dir, "libs/ui/button"), 0o755); err != nil {
-		t.Fatalf("mkdir: %v", err)
+func TestNoArgumentsDoesNotReadOSArgs(t *testing.T) {
+	var out, errOut bytes.Buffer
+	if code := run(nil, strings.NewReader(""), &out, &errOut); code != ExitOK {
+		t.Errorf("exit = %d, stderr = %q", code, errOut.String())
 	}
-	if err := os.WriteFile(filepath.Join(dir, "kyn.config.yaml"), []byte(cfg), 0o600); err != nil {
-		t.Fatalf("write cfg: %v", err)
-	}
-	if err := os.WriteFile(filepath.Join(dir, "libs/ui/button/button.component.ts"), []byte("x"), 0o600); err != nil {
-		t.Fatalf("write component: %v", err)
-	}
-	if err := os.WriteFile(filepath.Join(dir, "libs/ui/button/button.stories.ts"), []byte("x"), 0o600); err != nil {
-		t.Fatalf("write story: %v", err)
-	}
-
-	code := runWithArgs(t, []string{
-		"kyn", "check",
-		"--cwd", dir,
-		"--config", "kyn.config.yaml",
-		"--files", "libs/ui/button/button.component.ts,libs/ui/button/button.stories.ts",
-	})
-	if code != ExitOK {
-		t.Fatalf("expected exit %d, got %d", ExitOK, code)
+	if !strings.Contains(out.String(), "Usage:") {
+		t.Errorf("stdout = %q, want the root help", out.String())
 	}
 }
 
-func TestExecuteUnsafeResolvedKinReturnsUsage(t *testing.T) {
-	dir := t.TempDir()
-	cfg := `version: 1
-families:
-  - id: go-source
-    include:
-      - "src/*.go"
-    kin:
-      test: "../../{base}_test.go"
-rules:
-  - id: source-policy
-    family: go-source
-    severity: error
-    when:
-      changedAny: [source]
-    message: "source changed"
-`
-	if err := os.WriteFile(filepath.Join(dir, "kyn.config.yaml"), []byte(cfg), 0o600); err != nil {
-		t.Fatalf("write cfg: %v", err)
+func TestWriteFailure(t *testing.T) {
+	pass, passDir := headlineCase(t, "pass")
+	fail, failDir := headlineCase(t, "fail")
+	passing := append(slices.Clone(pass.Args), "--cwd", passDir)
+	failing := append(slices.Clone(fail.Args), "--cwd", failDir)
+	explain := slices.Clone(failing)
+	explain[0] = "explain"
+
+	cases := map[string][]string{
+		"passing check": passing,
+		"failing check": failing,
+		"explain":       explain,
+		"preview":       append(slices.Clone(passing), "--dry-run-resolve"),
+	}
+	for name, args := range cases {
+		t.Run(name, func(t *testing.T) {
+			var errOut bytes.Buffer
+			code := run(args, strings.NewReader(""), failWriter{errors.New("disk full")}, &errOut)
+			if code != ExitRuntime || errOut.String() != "cannot write output: disk full\n" {
+				t.Errorf("exit = %d, stderr = %q", code, errOut.String())
+			}
+		})
+	}
+}
+
+func TestVerboseGoesToStderr(t *testing.T) {
+	c, dir := headlineCase(t, "pass")
+	check := append(slices.Clone(c.Args), "--cwd", dir, "--verbose")
+	explain := slices.Clone(check)
+	explain[0] = "explain"
+	preview := append(slices.Clone(check), "--dry-run-resolve")
+
+	for name, args := range map[string][]string{"check": check, "explain": explain, "preview": preview} {
+		code, stdout, stderr := runKyn(t, "", append(slices.Clone(args), "--format", "json")...)
+		if code != ExitOK || !json.Valid([]byte(stdout)) {
+			t.Errorf("%s: exit = %d, stdout = %q", name, code, stdout)
+		}
+		if !strings.HasPrefix(stderr, "config=") || strings.Count(stderr, "\n") != 1 {
+			t.Errorf("%s: stderr = %q, want the one diagnostic line", name, stderr)
+		}
+	}
+
+	code, stdout, stderr := runKyn(t, "", preview...)
+	if code != ExitOK || !strings.Contains(stdout, "Changed files: ") || !strings.HasPrefix(stderr, "config=") {
+		t.Errorf("text preview: exit = %d, stderr = %q, stdout:\n%s", code, stderr, stdout)
+	}
+	code, stdout, stderr = runKyn(t, "", "check", "--cwd", dir, "--files", "a.go,a.txt", "--dry-run-resolve")
+	if code != ExitOK || strings.Contains(stdout, "Changed files: ") || stderr != "" {
+		t.Errorf("quiet text preview: exit = %d, stderr = %q, stdout:\n%s", code, stderr, stdout)
+	}
+}
+
+// A given input flag selects its mode even when its value is empty. In
+// gitFixture automatic mode fails rule r on b.go, so a fall-through to it would
+// show as exit 1.
+func TestEmptyInputFlagsDoNotFallThroughToGit(t *testing.T) {
+	dir, _, _ := gitFixture(t)
+
+	if code, stdout, stderr := runKyn(t, "", "check", "--cwd", dir); code != ExitRuleFailure {
+		t.Fatalf("automatic mode: exit = %d, stderr = %q, stdout:\n%s", code, stderr, stdout)
 	}
 
 	for _, command := range []string{"check", "explain"} {
-		t.Run(command, func(t *testing.T) {
-			code := runWithArgs(t, []string{
-				"kyn", command,
-				"--cwd", dir,
-				"--config", "kyn.config.yaml",
-				"--files", "src/button.go",
-			})
-			if code != ExitUsage {
-				t.Fatalf("expected exit %d, got %d", ExitUsage, code)
+		t.Run(command+" --files", func(t *testing.T) {
+			code, stdout, stderr := runKyn(t, "", command, "--cwd", dir, "--files", "", "--format", "json")
+			var got struct {
+				Headline  string `json:"headline"`
+				InputMode string `json:"inputMode"`
+			}
+			if err := json.Unmarshal([]byte(stdout), &got); err != nil {
+				t.Fatalf("json: %v\nstderr: %q", err, stderr)
+			}
+			if code != ExitOK || got.InputMode != "paths" || stderr != "" {
+				t.Errorf("exit = %d, inputMode = %q, stderr = %q", code, got.InputMode, stderr)
+			}
+			// The explain report has no headline.
+			if command == "check" && got.Headline != "PASS" {
+				t.Errorf("headline = %q, want PASS", got.Headline)
 			}
 		})
-	}
-}
 
-func TestExecuteAutoGitProviderFailureReturnsRuntime(t *testing.T) {
-	cwd, err := os.Getwd()
-	if err != nil {
-		t.Fatalf("Getwd() error = %v", err)
-	}
-	t.Setenv("GIT_CONFIG_COUNT", "not-a-number")
-
-	code := runWithArgs(t, []string{"kyn", "check", "--cwd", cwd})
-	if code != ExitRuntime {
-		t.Fatalf("expected exit %d, got %d", ExitRuntime, code)
-	}
-}
-
-func TestExecuteAutoGitModeReturnsZero(t *testing.T) {
-	dir := t.TempDir()
-	cfg := `version: 1
-families:
-  - id: angular-component
-    include:
-      - "libs/**/*.component.ts"
-    baseName:
-      stripSuffixes:
-        - ".component"
-    kin:
-      story: "{dir}/{base}.stories.ts"
-rules:
-  - id: storybook-sync
-    family: angular-component
-    severity: error
-    when:
-      changedAny: [source]
-      kinExists: [story]
-    require:
-      kinChanged: [story]
-    message: "sync story"
-`
-	if err := os.MkdirAll(filepath.Join(dir, "libs/ui/button"), 0o755); err != nil {
-		t.Fatalf("mkdir: %v", err)
-	}
-	if err := os.WriteFile(filepath.Join(dir, "kyn.config.yaml"), []byte(cfg), 0o600); err != nil {
-		t.Fatalf("write cfg: %v", err)
-	}
-	runGit(t, dir, "init")
-	runGit(t, dir, "config", "user.email", "test@example.com")
-	runGit(t, dir, "config", "user.name", "Test")
-
-	if err := os.WriteFile(filepath.Join(dir, "libs/ui/button/button.component.ts"), []byte("v1"), 0o600); err != nil {
-		t.Fatalf("write component: %v", err)
-	}
-	if err := os.WriteFile(filepath.Join(dir, "libs/ui/button/button.stories.ts"), []byte("v1"), 0o600); err != nil {
-		t.Fatalf("write story: %v", err)
-	}
-	runGit(t, dir, "add", ".")
-	runGit(t, dir, "commit", "-m", "base")
-	base := strings.TrimSpace(runGit(t, dir, "rev-parse", "HEAD"))
-
-	if err := os.WriteFile(filepath.Join(dir, "libs/ui/button/button.component.ts"), []byte("v2"), 0o600); err != nil {
-		t.Fatalf("write component: %v", err)
-	}
-	if err := os.WriteFile(filepath.Join(dir, "libs/ui/button/button.stories.ts"), []byte("v2"), 0o600); err != nil {
-		t.Fatalf("write story: %v", err)
-	}
-	runGit(t, dir, "add", ".")
-	runGit(t, dir, "commit", "-m", "head")
-
-	t.Setenv("KYN_BASE_REF", base)
-	t.Setenv("KYN_HEAD_REF", "HEAD")
-	code := runWithArgs(t, []string{
-		"kyn", "check",
-		"--cwd", dir,
-		"--config", "kyn.config.yaml",
-	})
-	if code != ExitOK {
-		t.Fatalf("expected exit %d, got %d", ExitOK, code)
-	}
-}
-
-func TestExecuteDryRunReturnsZeroOnWouldFail(t *testing.T) {
-	dir := t.TempDir()
-	cfg := `version: 1
-families:
-  - id: angular-component
-    include:
-      - "libs/**/*.component.ts"
-    baseName:
-      stripSuffixes:
-        - ".component"
-    kin:
-      story: "{dir}/{base}.stories.ts"
-rules:
-  - id: storybook-sync
-    family: angular-component
-    severity: error
-    when:
-      changedAny: [source]
-      kinExists: [story]
-    require:
-      kinChanged: [story]
-    message: "sync story"
-`
-	if err := os.MkdirAll(filepath.Join(dir, "libs/ui/button"), 0o755); err != nil {
-		t.Fatalf("mkdir: %v", err)
-	}
-	if err := os.WriteFile(filepath.Join(dir, "kyn.config.yaml"), []byte(cfg), 0o600); err != nil {
-		t.Fatalf("write cfg: %v", err)
-	}
-	if err := os.WriteFile(filepath.Join(dir, "libs/ui/button/button.component.ts"), []byte("x"), 0o600); err != nil {
-		t.Fatalf("write component: %v", err)
-	}
-	if err := os.WriteFile(filepath.Join(dir, "libs/ui/button/button.stories.ts"), []byte("x"), 0o600); err != nil {
-		t.Fatalf("write story: %v", err)
-	}
-
-	code := runWithArgs(t, []string{
-		"kyn", "check",
-		"--cwd", dir,
-		"--config", "kyn.config.yaml",
-		"--files", "libs/ui/button/button.component.ts",
-		"--dry-run-resolve",
-	})
-	if code != ExitOK {
-		t.Fatalf("expected exit %d, got %d", ExitOK, code)
-	}
-}
-
-func TestExecuteExplainReturnsZeroOnRuleFailure(t *testing.T) {
-	dir := t.TempDir()
-	cfg := `version: 1
-families:
-  - id: angular-component
-    include:
-      - "libs/**/*.component.ts"
-    baseName:
-      stripSuffixes:
-        - ".component"
-    kin:
-      story: "{dir}/{base}.stories.ts"
-rules:
-  - id: storybook-sync
-    family: angular-component
-    severity: error
-    when:
-      changedAny: [source]
-      kinExists: [story]
-    require:
-      kinChanged: [story]
-    message: "sync story"
-`
-	if err := os.MkdirAll(filepath.Join(dir, "libs/ui/button"), 0o755); err != nil {
-		t.Fatalf("mkdir: %v", err)
-	}
-	if err := os.WriteFile(filepath.Join(dir, "kyn.config.yaml"), []byte(cfg), 0o600); err != nil {
-		t.Fatalf("write cfg: %v", err)
-	}
-	if err := os.WriteFile(filepath.Join(dir, "libs/ui/button/button.component.ts"), []byte("x"), 0o600); err != nil {
-		t.Fatalf("write component: %v", err)
-	}
-	if err := os.WriteFile(filepath.Join(dir, "libs/ui/button/button.stories.ts"), []byte("x"), 0o600); err != nil {
-		t.Fatalf("write story: %v", err)
-	}
-
-	code := runWithArgs(t, []string{
-		"kyn", "explain",
-		"--cwd", dir,
-		"--config", "kyn.config.yaml",
-		"--files", "libs/ui/button/button.component.ts",
-	})
-	if code != ExitOK {
-		t.Fatalf("expected exit %d, got %d", ExitOK, code)
-	}
-}
-
-func TestExecuteExplainStrictModeNoInputFails(t *testing.T) {
-	dir := t.TempDir()
-	cfg := `version: 1
-families: []
-rules: []
-`
-	if err := os.WriteFile(filepath.Join(dir, "kyn.config.yaml"), []byte(cfg), 0o600); err != nil {
-		t.Fatalf("write cfg: %v", err)
-	}
-
-	code := runWithArgs(t, []string{
-		"kyn", "explain",
-		"--cwd", dir,
-		"--config", "kyn.config.yaml",
-		"--strict-input-mode",
-	})
-	if code != ExitUsage {
-		t.Fatalf("expected exit %d, got %d", ExitUsage, code)
-	}
-}
-
-func TestExecuteInitCreatesConfig(t *testing.T) {
-	dir := t.TempDir()
-
-	code := runWithArgs(t, []string{
-		"kyn", "init",
-		"--cwd", dir,
-	})
-	if code != ExitOK {
-		t.Fatalf("expected exit %d, got %d", ExitOK, code)
-	}
-
-	target := filepath.Join(dir, "kyn.config.yaml")
-	if _, err := os.Stat(target); err != nil {
-		t.Fatalf("expected config file to exist: %v", err)
-	}
-}
-
-func TestExecuteInitExistingWithoutForceFails(t *testing.T) {
-	dir := t.TempDir()
-	target := filepath.Join(dir, "kyn.config.yaml")
-	if err := os.WriteFile(target, []byte("version: 2\n"), 0o600); err != nil {
-		t.Fatalf("write existing config: %v", err)
-	}
-
-	code := runWithArgs(t, []string{
-		"kyn", "init",
-		"--cwd", dir,
-	})
-	if code != ExitUsage {
-		t.Fatalf("expected exit %d, got %d", ExitUsage, code)
-	}
-}
-
-func TestExecuteInitSupportedPresets(t *testing.T) {
-	presets := []string{"web-ui", "api", "proto", "iac"}
-	for _, preset := range presets {
-		t.Run(preset, func(t *testing.T) {
-			dir := t.TempDir()
-			target := preset + ".yaml"
-
-			code := runWithArgs(t, []string{
-				"kyn", "init",
-				"--cwd", dir,
-				"--config", target,
-				"--preset", preset,
+		failures := map[string]string{
+			"--files-from": "invalid options: --files-from needs a path, or - for stdin\n",
+			"--base": "invalid options: invalid git input mode: expected both --base and --head, observed base=\"\" head=\"\".\n" +
+				"Try: provide both --base <ref> and --head <ref> together\n",
+			"--head": "invalid options: invalid git input mode: expected both --base and --head, observed base=\"\" head=\"\".\n" +
+				"Try: provide both --base <ref> and --head <ref> together\n",
+		}
+		for flag, want := range failures {
+			t.Run(command+" "+flag, func(t *testing.T) {
+				code, stdout, stderr := runKyn(t, "", command, "--cwd", dir, flag, "")
+				if code != ExitUsage || stdout != "" || stderr != want {
+					t.Errorf("exit = %d, stdout = %q, stderr = %q, want %q", code, stdout, stderr, want)
+				}
 			})
-			if code != ExitOK {
-				t.Fatalf("expected exit %d, got %d", ExitOK, code)
-			}
-
-			cfg, _, err := config.Load(dir, target)
-			if err != nil {
-				t.Fatalf("load generated config: %v", err)
-			}
-			if cfg.Version != 2 {
-				t.Fatalf("expected version 2, got %d", cfg.Version)
-			}
-			if len(cfg.Families) == 0 || len(cfg.Rules) == 0 {
-				t.Fatalf("expected non-empty generated config for preset %s", preset)
-			}
-		})
+		}
 	}
 }
 
-func TestExecuteInitInvalidPresetFails(t *testing.T) {
+func TestFilesFromDirectory(t *testing.T) {
+	dir := configDir(t, map[string]string{"sub/keep": ""})
+	code, stdout, stderr := runKyn(t, "", "check", "--cwd", dir, "--files-from", "sub")
+	if code != ExitUsage || stdout != "" {
+		t.Errorf("exit = %d, stdout = %q", code, stdout)
+	}
+	if !strings.HasPrefix(stderr, "reading --files-from sub: ") {
+		t.Errorf("stderr = %q", stderr)
+	}
+	if strings.Contains(stderr, dir) || strings.Contains(stderr, filepath.Base(dir)) {
+		t.Errorf("stderr holds an absolute path: %q", stderr)
+	}
+}
+
+func TestV2ConfigWithoutInputOutsideRepository(t *testing.T) {
 	dir := t.TempDir()
-
-	code := runWithArgs(t, []string{
-		"kyn", "init",
-		"--cwd", dir,
-		"--preset", "unknown",
-	})
-	if code != ExitUsage {
-		t.Fatalf("expected exit %d, got %d", ExitUsage, code)
+	writeTree(t, dir, map[string]string{"kyn.config.yaml": "version: 2\nrules: []\n"})
+	const want = "invalid config: kyn.config.yaml:1:1: this kyn reads config version 3; the file says 2; " +
+		"run a kyn release that reads version 2\n"
+	for _, command := range []string{"check", "explain"} {
+		code, stdout, stderr := runKyn(t, "", command, "--cwd", dir)
+		if code != ExitUsage || stdout != "" || stderr != want {
+			t.Errorf("%s: exit = %d, stdout = %q, stderr = %q", command, code, stdout, stderr)
+		}
 	}
-}
-
-func TestExecuteConfigMigrateWritesOutput(t *testing.T) {
-	dir := t.TempDir()
-	cfg := `version: 1
-families:
-  - id: angular-component
-    include:
-      - "libs/**/*.component.ts"
-    kin:
-      story: "{dir}/{base}.stories.ts"
-rules:
-  - id: storybook-sync
-    family: angular-component
-    severity: error
-    when:
-      changedAny: [source]
-    require:
-      kinChanged: [story]
-      emitFlag: figmaPublishRequired
-    message: "sync story"
-`
-	inPath := filepath.Join(dir, "kyn.config.yaml")
-	if err := os.WriteFile(inPath, []byte(cfg), 0o600); err != nil {
-		t.Fatalf("write cfg: %v", err)
-	}
-
-	code := runWithArgs(t, []string{
-		"kyn", "config", "migrate",
-		"--cwd", dir,
-		"--config", "kyn.config.yaml",
-		"--from", "v1",
-		"--to", "v2",
-	})
-	if code != ExitOK {
-		t.Fatalf("expected exit %d, got %d", ExitOK, code)
-	}
-
-	outPath := filepath.Join(dir, "kyn.config.v2.yaml")
-	if _, err := os.Stat(outPath); err != nil {
-		t.Fatalf("expected migrated config to exist: %v", err)
-	}
-	outCfg, _, err := config.Load(dir, "kyn.config.v2.yaml")
-	if err != nil {
-		t.Fatalf("load migrated config: %v", err)
-	}
-	if outCfg.Version != 2 {
-		t.Fatalf("expected migrated version 2, got %d", outCfg.Version)
-	}
-	if len(outCfg.Rules) != 1 || len(outCfg.Rules[0].Actions.Emit) != 1 {
-		t.Fatalf("expected migrated rule emit actions, got %+v", outCfg.Rules)
-	}
-}
-
-func TestExecuteConfigMigrateInPlaceCreatesBackup(t *testing.T) {
-	dir := t.TempDir()
-	cfg := `version: 1
-families:
-  - id: angular-component
-    include:
-      - "libs/**/*.component.ts"
-    kin:
-      story: "{dir}/{base}.stories.ts"
-rules:
-  - id: storybook-sync
-    family: angular-component
-    severity: error
-    when:
-      changedAny: [source]
-    require:
-      kinChanged: [story]
-    message: "sync story"
-`
-	inPath := filepath.Join(dir, "kyn.config.yaml")
-	if err := os.WriteFile(inPath, []byte(cfg), 0o600); err != nil {
-		t.Fatalf("write cfg: %v", err)
-	}
-
-	code := runWithArgs(t, []string{
-		"kyn", "config", "migrate",
-		"--cwd", dir,
-		"--config", "kyn.config.yaml",
-		"--from", "v1",
-		"--to", "v2",
-		"--in-place",
-	})
-	if code != ExitOK {
-		t.Fatalf("expected exit %d, got %d", ExitOK, code)
-	}
-
-	if _, err := os.Stat(filepath.Join(dir, "kyn.config.yaml.bak")); err != nil {
-		t.Fatalf("expected backup file to exist: %v", err)
-	}
-	outCfg, _, err := config.Load(dir, "kyn.config.yaml")
-	if err != nil {
-		t.Fatalf("load migrated in-place config: %v", err)
-	}
-	if outCfg.Version != 2 {
-		t.Fatalf("expected migrated version 2, got %d", outCfg.Version)
-	}
-}
-
-func TestExecuteCheckSARIFReturnsRuleFailure(t *testing.T) {
-	dir := t.TempDir()
-	cfg := `version: 1
-families:
-  - id: angular-component
-    include:
-      - "libs/**/*.component.ts"
-    baseName:
-      stripSuffixes:
-        - ".component"
-    kin:
-      story: "{dir}/{base}.stories.ts"
-rules:
-  - id: storybook-sync
-    family: angular-component
-    severity: error
-    when:
-      changedAny: [source]
-      kinExists: [story]
-    require:
-      kinChanged: [story]
-    message: "sync story"
-`
-	if err := os.MkdirAll(filepath.Join(dir, "libs/ui/button"), 0o755); err != nil {
-		t.Fatalf("mkdir: %v", err)
-	}
-	if err := os.WriteFile(filepath.Join(dir, "kyn.config.yaml"), []byte(cfg), 0o600); err != nil {
-		t.Fatalf("write cfg: %v", err)
-	}
-	if err := os.WriteFile(filepath.Join(dir, "libs/ui/button/button.component.ts"), []byte("x"), 0o600); err != nil {
-		t.Fatalf("write component: %v", err)
-	}
-	if err := os.WriteFile(filepath.Join(dir, "libs/ui/button/button.stories.ts"), []byte("x"), 0o600); err != nil {
-		t.Fatalf("write story: %v", err)
-	}
-
-	code := runWithArgs(t, []string{
-		"kyn", "check",
-		"--cwd", dir,
-		"--config", "kyn.config.yaml",
-		"--files", "libs/ui/button/button.component.ts",
-		"--format", "sarif",
-	})
-	if code != ExitRuleFailure {
-		t.Fatalf("expected exit %d, got %d", ExitRuleFailure, code)
-	}
-}
-
-func TestExecuteExplainSARIFReturnsUsage(t *testing.T) {
-	dir := t.TempDir()
-	cfg := `version: 1
-families:
-  - id: angular-component
-    include:
-      - "libs/**/*.component.ts"
-    kin:
-      story: "{dir}/{base}.stories.ts"
-rules:
-  - id: storybook-sync
-    family: angular-component
-    severity: error
-    when:
-      changedAny: [source]
-    require:
-      kinChanged: [story]
-    message: "sync story"
-`
-	if err := os.MkdirAll(filepath.Join(dir, "libs/ui/button"), 0o755); err != nil {
-		t.Fatalf("mkdir: %v", err)
-	}
-	if err := os.WriteFile(filepath.Join(dir, "kyn.config.yaml"), []byte(cfg), 0o600); err != nil {
-		t.Fatalf("write cfg: %v", err)
-	}
-	if err := os.WriteFile(filepath.Join(dir, "libs/ui/button/button.component.ts"), []byte("x"), 0o600); err != nil {
-		t.Fatalf("write component: %v", err)
-	}
-
-	code := runWithArgs(t, []string{
-		"kyn", "explain",
-		"--cwd", dir,
-		"--config", "kyn.config.yaml",
-		"--files", "libs/ui/button/button.component.ts",
-		"--format", "sarif",
-	})
-	if code != ExitUsage {
-		t.Fatalf("expected exit %d, got %d", ExitUsage, code)
-	}
-}
-
-func TestExecuteCheckRDJSONReturnsRuleFailure(t *testing.T) {
-	dir := t.TempDir()
-	cfg := `version: 1
-families:
-  - id: angular-component
-    include:
-      - "libs/**/*.component.ts"
-    baseName:
-      stripSuffixes:
-        - ".component"
-    kin:
-      story: "{dir}/{base}.stories.ts"
-rules:
-  - id: storybook-sync
-    family: angular-component
-    severity: error
-    when:
-      changedAny: [source]
-      kinExists: [story]
-    require:
-      kinChanged: [story]
-    message: "sync story"
-`
-	if err := os.MkdirAll(filepath.Join(dir, "libs/ui/button"), 0o755); err != nil {
-		t.Fatalf("mkdir: %v", err)
-	}
-	if err := os.WriteFile(filepath.Join(dir, "kyn.config.yaml"), []byte(cfg), 0o600); err != nil {
-		t.Fatalf("write cfg: %v", err)
-	}
-	if err := os.WriteFile(filepath.Join(dir, "libs/ui/button/button.component.ts"), []byte("x"), 0o600); err != nil {
-		t.Fatalf("write component: %v", err)
-	}
-	if err := os.WriteFile(filepath.Join(dir, "libs/ui/button/button.stories.ts"), []byte("x"), 0o600); err != nil {
-		t.Fatalf("write story: %v", err)
-	}
-
-	code := runWithArgs(t, []string{
-		"kyn", "check",
-		"--cwd", dir,
-		"--config", "kyn.config.yaml",
-		"--files", "libs/ui/button/button.component.ts",
-		"--format", "rdjson",
-	})
-	if code != ExitRuleFailure {
-		t.Fatalf("expected exit %d, got %d", ExitRuleFailure, code)
-	}
-}
-
-func TestExecuteExplainRDJSONReturnsUsage(t *testing.T) {
-	dir := t.TempDir()
-	cfg := `version: 1
-families:
-  - id: angular-component
-    include:
-      - "libs/**/*.component.ts"
-    kin:
-      story: "{dir}/{base}.stories.ts"
-rules:
-  - id: storybook-sync
-    family: angular-component
-    severity: error
-    when:
-      changedAny: [source]
-    require:
-      kinChanged: [story]
-    message: "sync story"
-`
-	if err := os.MkdirAll(filepath.Join(dir, "libs/ui/button"), 0o755); err != nil {
-		t.Fatalf("mkdir: %v", err)
-	}
-	if err := os.WriteFile(filepath.Join(dir, "kyn.config.yaml"), []byte(cfg), 0o600); err != nil {
-		t.Fatalf("write cfg: %v", err)
-	}
-	if err := os.WriteFile(filepath.Join(dir, "libs/ui/button/button.component.ts"), []byte("x"), 0o600); err != nil {
-		t.Fatalf("write component: %v", err)
-	}
-
-	code := runWithArgs(t, []string{
-		"kyn", "explain",
-		"--cwd", dir,
-		"--config", "kyn.config.yaml",
-		"--files", "libs/ui/button/button.component.ts",
-		"--format", "rdjson",
-	})
-	if code != ExitUsage {
-		t.Fatalf("expected exit %d, got %d", ExitUsage, code)
-	}
-}
-
-func TestExecuteCheckCheckstyleReturnsRuleFailure(t *testing.T) {
-	dir := t.TempDir()
-	cfg := `version: 1
-families:
-  - id: angular-component
-    include:
-      - "libs/**/*.component.ts"
-    baseName:
-      stripSuffixes:
-        - ".component"
-    kin:
-      story: "{dir}/{base}.stories.ts"
-rules:
-  - id: storybook-sync
-    family: angular-component
-    severity: error
-    when:
-      changedAny: [source]
-      kinExists: [story]
-    require:
-      kinChanged: [story]
-    message: "sync story"
-`
-	if err := os.MkdirAll(filepath.Join(dir, "libs/ui/button"), 0o755); err != nil {
-		t.Fatalf("mkdir: %v", err)
-	}
-	if err := os.WriteFile(filepath.Join(dir, "kyn.config.yaml"), []byte(cfg), 0o600); err != nil {
-		t.Fatalf("write cfg: %v", err)
-	}
-	if err := os.WriteFile(filepath.Join(dir, "libs/ui/button/button.component.ts"), []byte("x"), 0o600); err != nil {
-		t.Fatalf("write component: %v", err)
-	}
-	if err := os.WriteFile(filepath.Join(dir, "libs/ui/button/button.stories.ts"), []byte("x"), 0o600); err != nil {
-		t.Fatalf("write story: %v", err)
-	}
-
-	code := runWithArgs(t, []string{
-		"kyn", "check",
-		"--cwd", dir,
-		"--config", "kyn.config.yaml",
-		"--files", "libs/ui/button/button.component.ts",
-		"--format", "checkstyle",
-	})
-	if code != ExitRuleFailure {
-		t.Fatalf("expected exit %d, got %d", ExitRuleFailure, code)
-	}
-}
-
-func TestExecuteExplainCheckstyleReturnsUsage(t *testing.T) {
-	dir := t.TempDir()
-	cfg := `version: 1
-families:
-  - id: angular-component
-    include:
-      - "libs/**/*.component.ts"
-    kin:
-      story: "{dir}/{base}.stories.ts"
-rules:
-  - id: storybook-sync
-    family: angular-component
-    severity: error
-    when:
-      changedAny: [source]
-    require:
-      kinChanged: [story]
-    message: "sync story"
-`
-	if err := os.MkdirAll(filepath.Join(dir, "libs/ui/button"), 0o755); err != nil {
-		t.Fatalf("mkdir: %v", err)
-	}
-	if err := os.WriteFile(filepath.Join(dir, "kyn.config.yaml"), []byte(cfg), 0o600); err != nil {
-		t.Fatalf("write cfg: %v", err)
-	}
-	if err := os.WriteFile(filepath.Join(dir, "libs/ui/button/button.component.ts"), []byte("x"), 0o600); err != nil {
-		t.Fatalf("write component: %v", err)
-	}
-
-	code := runWithArgs(t, []string{
-		"kyn", "explain",
-		"--cwd", dir,
-		"--config", "kyn.config.yaml",
-		"--files", "libs/ui/button/button.component.ts",
-		"--format", "checkstyle",
-	})
-	if code != ExitUsage {
-		t.Fatalf("expected exit %d, got %d", ExitUsage, code)
-	}
-}
-
-func runWithArgs(t *testing.T, args []string) int {
-	t.Helper()
-	prev := os.Args
-	t.Cleanup(func() { os.Args = prev })
-	os.Args = args
-	return Execute()
-}
-
-func TestErrorHelpers(t *testing.T) {
-	u := usageError("bad %s", "input")
-	if u.Error() == "" {
-		t.Fatalf("expected usage error message")
-	}
-	r := runtimeError("runtime %s", "issue")
-	if r.Error() == "" {
-		t.Fatalf("expected runtime error message")
-	}
-}
-
-func runGit(t *testing.T, cwd string, args ...string) string {
-	t.Helper()
-	prefix := []string{"-C", cwd, "-c", "commit.gpgsign=false"}
-	cmd := exec.Command("git", append(prefix, args...)...)
-	out, err := cmd.CombinedOutput()
-	if err != nil {
-		t.Fatalf("git %v failed: %v\n%s", args, err, string(out))
-	}
-	return string(out)
 }

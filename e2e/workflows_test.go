@@ -10,8 +10,8 @@ import (
 // TestE2EPresetBootstrap exercises the exact commands documented in
 // docs/presets.md: `kyn init --preset <preset>` followed by
 // `kyn check --dry-run-resolve`. It catches malformed preset YAML
-// (hardcoded as Go strings in internal/cli/init.go) that unit tests
-// checking string content alone would not.
+// (embedded from internal/cli/presets) that unit tests checking string
+// content alone would not.
 func TestE2EPresetBootstrap(t *testing.T) {
 	presets := []string{"web-ui", "api", "proto", "iac"}
 
@@ -44,6 +44,11 @@ func TestE2EPresetBootstrap(t *testing.T) {
 					preset, exitCode, stdout, stderr,
 				)
 			}
+			for _, want := range []string{`"matchedInstances": 0`, `"droppedFiles": []`} {
+				if !strings.Contains(stdout, want) {
+					t.Fatalf("preset %s preview missing %s:\n%s", preset, want, stdout)
+				}
+			}
 		})
 	}
 }
@@ -61,8 +66,10 @@ func TestE2EEmptyInputUsesFailOnEmptyPolicy(t *testing.T) {
 	if exitCode != 0 {
 		t.Fatalf("empty input: exit=%d, want 0\nstdout:\n%s\nstderr:\n%s", exitCode, stdout, stderr)
 	}
-	if !strings.Contains(stdout, `"ok": true`) {
-		t.Fatalf("empty input report should pass:\n%s", stdout)
+	for _, want := range []string{`"ok": true`, `"headline": "PASS"`, `"empty": true`} {
+		if !strings.Contains(stdout, want) {
+			t.Fatalf("empty input report missing %s:\n%s", want, stdout)
+		}
 	}
 
 	stdout, stderr, exitCode = runKynStdin(t, dir, []string{
@@ -71,8 +78,10 @@ func TestE2EEmptyInputUsesFailOnEmptyPolicy(t *testing.T) {
 	if exitCode != 1 {
 		t.Fatalf("empty input with --fail-on-empty: exit=%d, want 1\nstdout:\n%s\nstderr:\n%s", exitCode, stdout, stderr)
 	}
-	if !strings.Contains(stdout, `"ruleId": "fail-on-empty"`) {
-		t.Fatalf("fail-on-empty report missing synthetic result:\n%s", stdout)
+	for _, want := range []string{`"ok": false`, `"headline": "FAIL"`, `"results": []`} {
+		if !strings.Contains(stdout, want) {
+			t.Fatalf("fail-on-empty report missing %s:\n%s", want, stdout)
+		}
 	}
 }
 
@@ -87,87 +96,7 @@ func TestE2ERejectsChangedPathOutsideCWD(t *testing.T) {
 	if exitCode != 2 {
 		t.Fatalf("unsafe changed path: exit=%d, want 2\nstderr:\n%s", exitCode, stderr)
 	}
-	if !strings.Contains(stderr, "repository-relative") {
-		t.Fatalf("unsafe changed path error is not actionable:\n%s", stderr)
-	}
-}
-
-// TestE2EMigrateV1ToV2PreservesBehavior copies the angular-storybook v1
-// fixture, records `kyn check` behavior, migrates the config to v2
-// in place, and asserts the exact same check run produces the same exit
-// code and rendered output. This is the real-world contract of `kyn
-// config migrate`: the migrated config must evaluate identically.
-func TestE2EMigrateV1ToV2PreservesBehavior(t *testing.T) {
-	dir := t.TempDir()
-	copyProjectFixture(t, "angular-storybook", dir)
-
-	checkArgs := []string{
-		"check", "-c", "kyn.config.yaml",
-		"--files", "libs/ui/button/button.component.ts,libs/ui/button/button.component.html",
-		"--format", "json",
-	}
-
-	preStdout, preStderr, preExit := runKyn(t, dir, checkArgs)
-	if preExit != 1 {
-		t.Fatalf("pre-migration check: exit=%d, want 1\nstdout:\n%s\nstderr:\n%s", preExit, preStdout, preStderr)
-	}
-
-	_, migStderr, migExit := runKyn(t, dir, []string{
-		"config", "migrate", "-c", "kyn.config.yaml", "--from", "v1", "--to", "v2", "--in-place", "--force",
-	})
-	if migExit != 0 {
-		t.Fatalf("config migrate: exit=%d stderr=%s", migExit, migStderr)
-	}
-
-	postStdout, postStderr, postExit := runKyn(t, dir, checkArgs)
-	if postExit != preExit {
-		t.Fatalf("post-migration exit=%d, want %d (unchanged from pre-migration)\nstderr:\n%s", postExit, preExit, postStderr)
-	}
-	if postStdout != preStdout {
-		t.Fatalf(
-			"migrated config changed check behavior\n--- pre-migration ---\n%s\n--- post-migration ---\n%s",
-			preStdout, postStdout,
-		)
-	}
-}
-
-// copyProjectFixture copies an e2e/projects/<name> fixture tree into dst,
-// skipping the e2e-only scenarios.json and testdata/ golden directory so
-// dst looks like a plain checkout of the example project.
-func copyProjectFixture(t *testing.T, name string, dst string) {
-	t.Helper()
-
-	src := filepath.Join("projects", name)
-	err := filepath.Walk(src, func(path string, info os.FileInfo, err error) error {
-		if err != nil {
-			return err
-		}
-		rel, err := filepath.Rel(src, path)
-		if err != nil {
-			return err
-		}
-		if rel == "." {
-			return nil
-		}
-		if rel == "scenarios.json" || rel == "testdata" {
-			if info.IsDir() {
-				return filepath.SkipDir
-			}
-			return nil
-		}
-
-		target := filepath.Join(dst, rel)
-		if info.IsDir() {
-			return os.MkdirAll(target, 0o755)
-		}
-
-		data, err := os.ReadFile(path)
-		if err != nil {
-			return err
-		}
-		return os.WriteFile(target, data, 0o600)
-	})
-	if err != nil {
-		t.Fatalf("copy fixture %s: %v", name, err)
+	if want := "--files:1: ../outside.ts: a segment is \"..\"\n"; stderr != want {
+		t.Fatalf("unsafe changed path: stderr = %q, want %q", stderr, want)
 	}
 }

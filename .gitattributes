@@ -5,4 +5,4 @@ docs/design/v3/** text eol=lf
 internal/conformance/data/** text eol=lf
 # The v3 presets are embedded in the binary and compared with the spec, so the
 # embedded bytes must be the same on every OS.
-internal/cliv3/presets/** text eol=lf
+internal/cli/presets/** text eol=lf

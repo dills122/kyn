@@ -11,13 +11,16 @@
             {
               "id": "handler-tests-sync",
               "shortDescription": {
-                "text": "Handler or service changed but its test file did not."
+                "text": "Handler changed but its test file did not."
               },
-              "fullDescription": {
-                "text": "Handler or service changed but its test file did not."
-              },
-              "properties": {
-                "familyId": "order-handler"
+              "defaultConfiguration": {
+                "level": "error"
+              }
+            },
+            {
+              "id": "service-tests-sync",
+              "shortDescription": {
+                "text": "Service changed but its test file did not."
               },
               "defaultConfiguration": {
                 "level": "error"
@@ -31,7 +34,7 @@
           "ruleId": "handler-tests-sync",
           "level": "error",
           "message": {
-            "text": "Handler or service changed but its test file did not. (family instance: internal/order/order)"
+            "text": "Handler changed but its test file did not. (instance: internal/order/order, not touched)"
           },
           "locations": [
             {
@@ -41,7 +44,7 @@
                 }
               },
               "message": {
-                "text": "changed file"
+                "text": "source"
               }
             }
           ],
@@ -53,18 +56,19 @@
                 }
               },
               "message": {
-                "text": "expected related file"
+                "text": "related file (exists)"
               }
             }
           ],
           "properties": {
-            "expectedFiles": [
-              "internal/order/order_handler_test.go"
+            "instanceName": "internal/order/order",
+            "reason": "not_touched",
+            "relatedState": "exists",
+            "related": "internal/order/order_handler_test.go",
+            "sources": [
+              "internal/order/order_handler.go"
             ],
-            "familyId": "order-handler",
-            "familyName": "internal/order/order",
-            "severity": "error",
-            "status": "fail"
+            "severity": "error"
           }
         }
       ]

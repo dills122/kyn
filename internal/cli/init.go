@@ -6,7 +6,6 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
-	"sort"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -27,8 +26,8 @@ func newInitCommand() *cobra.Command {
 		Long: strings.TrimSpace(`
 Generate a starter Kyn config file.
 
-This command creates a version 2 starter config with clear defaults so teams can
-run 'kyn check' quickly and then adapt rules/families to their repo.
+This command creates a version 3 starter config with clear defaults so teams can
+run 'kyn check' quickly and then adapt the rules to their repo.
 `),
 		Example: dedentExample(`
   # Create default config in current directory
@@ -53,7 +52,7 @@ run 'kyn check' quickly and then adapt rules/families to their repo.
 			if strings.TrimSpace(opts.Preset) == "" {
 				opts.Preset = "web-ui"
 			}
-			content, err := starterConfig(opts.Preset)
+			content, err := presetConfig(opts.Preset)
 			if err != nil {
 				return usageError("%v", err)
 			}
@@ -76,7 +75,7 @@ run 'kyn check' quickly and then adapt rules/families to their repo.
 				return runtimeError("unable to create config directory: %v", err)
 			}
 
-			if err := os.WriteFile(target, []byte(content), 0o600); err != nil {
+			if err := os.WriteFile(target, content, 0o600); err != nil {
 				return runtimeError("unable to write config: %v", err)
 			}
 
@@ -84,7 +83,7 @@ run 'kyn check' quickly and then adapt rules/families to their repo.
 			_, _ = fmt.Fprintf(cmd.OutOrStdout(), "Next steps (%s):\n", commandShellName())
 			commandCWD := quoteCommandArg(cwd)
 			commandConfig := quoteCommandArg(configPath)
-			_, _ = fmt.Fprintf(cmd.OutOrStdout(), "  1. Review %s and adjust its globs and kin paths.\n", commandConfig)
+			_, _ = fmt.Fprintf(cmd.OutOrStdout(), "  1. Review %s and adjust its match globs and related paths.\n", commandConfig)
 			_, _ = fmt.Fprintf(
 				cmd.OutOrStdout(),
 				"  2. Preview: kyn check --cwd %s -c %s --dry-run-resolve -f path/to/source-file\n",
@@ -123,164 +122,4 @@ func commandShellName() string {
 		return "PowerShell"
 	}
 	return "POSIX shell"
-}
-
-func starterConfig(preset string) (string, error) {
-	switch preset {
-	case "web-ui":
-		return starterConfigWebUI(), nil
-	case "api":
-		return starterConfigAPI(), nil
-	case "proto":
-		return starterConfigProto(), nil
-	case "iac":
-		return starterConfigIAC(), nil
-	default:
-		return "", fmt.Errorf("invalid --preset %q; expected one of %s", preset, strings.Join(validPresets(), ", "))
-	}
-}
-
-func validPresets() []string {
-	presets := []string{"api", "iac", "proto", "web-ui"}
-	sort.Strings(presets)
-	return presets
-}
-
-func starterConfigWebUI() string {
-	return strings.TrimSpace(`
-version: 2
-
-families:
-  - id: web-component
-    groups:
-      source:
-        include:
-          - "src/**/*.component.ts"
-          - "src/**/*.component.html"
-      story:
-        include:
-          - "src/**/*.stories.ts"
-      tests:
-        include:
-          - "src/**/*.spec.ts"
-    baseName:
-      stripSuffixes:
-        - ".component"
-    kin:
-      story: "{dir}/{base}.stories.ts"
-      spec: "{dir}/{base}.spec.ts"
-
-rules:
-  - id: story-sync
-    family: web-component
-    severity: error
-    if:
-      changedAny: [source]
-      kinExists: [story]
-    assert:
-      kinChanged: [story]
-    message: "Source changed but story did not."
-
-  - id: tests-sync
-    family: web-component
-    severity: warn
-    if:
-      changedAny: [source]
-      kinExists: [spec]
-    assert:
-      kinChanged: [spec]
-    message: "Source changed but test did not."
-`) + "\n"
-}
-
-func starterConfigAPI() string {
-	return strings.TrimSpace(`
-version: 2
-
-families:
-  - id: go-api-handler
-    groups:
-      source:
-        include:
-          - "internal/**/*handler.go"
-          - "internal/**/*service.go"
-      tests:
-        include:
-          - "internal/**/*_test.go"
-    baseName:
-      stripSuffixes:
-        - "_handler"
-        - "_service"
-    kin:
-      test: "{dir}/{name}_test.go"
-
-rules:
-  - id: api-tests-sync
-    family: go-api-handler
-    severity: error
-    if:
-      changedAny: [source]
-      kinExists: [test]
-    assert:
-      kinChanged: [test]
-    message: "API source changed but test did not."
-`) + "\n"
-}
-
-func starterConfigProto() string {
-	return strings.TrimSpace(`
-version: 2
-
-families:
-  - id: proto-contract
-    groups:
-      source:
-        include:
-          - "proto/**/*.proto"
-      generated:
-        include:
-          - "gen/**/*.pb.go"
-    kin:
-      generatedGo: "gen/{dir}/{name}.pb.go"
-
-rules:
-  - id: proto-generated-sync
-    family: proto-contract
-    severity: error
-    if:
-      changedAny: [source]
-      kinExists: [generatedGo]
-    assert:
-      kinChanged: [generatedGo]
-    message: "Proto contract changed but generated Go output did not."
-`) + "\n"
-}
-
-func starterConfigIAC() string {
-	return strings.TrimSpace(`
-version: 2
-
-families:
-  - id: terraform-module
-    groups:
-      source:
-        include:
-          - "terraform/**/*.tf"
-      docs:
-        include:
-          - "terraform/**/README.md"
-    kin:
-      readme: "{dir}/README.md"
-
-rules:
-  - id: terraform-docs-sync
-    family: terraform-module
-    severity: warn
-    if:
-      changedAny: [source]
-      kinExists: [readme]
-    assert:
-      kinChanged: [readme]
-    message: "Terraform module changed but module README did not."
-`) + "\n"
 }

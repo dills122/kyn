@@ -1,4 +1,4 @@
-package cliv3
+package cli
 
 import (
 	"embed"

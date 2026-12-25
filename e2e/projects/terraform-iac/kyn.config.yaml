@@ -1,24 +1,11 @@
-version: 2
-
-families:
-  - id: terraform-module
-    groups:
-      source:
-        include:
-          - "terraform/**/*.tf"
-      docs:
-        include:
-          - "terraform/**/README.md"
-    kin:
-      readme: "{dir}/README.md"
+version: 3
 
 rules:
-  - id: terraform-docs-sync
-    family: terraform-module
+  # A changed module needs its existing README touched (advisory).
+  terraform-docs-sync:
+    match: "terraform/**/*.tf"
+    related: "{dir}/README.md"
+    expect: touched
+    skipIf: missing
     severity: warn
-    if:
-      changedAny: [source]
-      kinExists: [readme]
-    assert:
-      kinChanged: [readme]
     message: "Terraform module changed but module README did not."

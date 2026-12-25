@@ -1,21 +1,34 @@
 {
   "ok": true,
-  "passed": 1,
-  "failed": 0,
-  "infos": 0,
-  "warnings": 1,
-  "errors": 0,
+  "headline": "PASS",
+  "inputMode": "paths",
+  "removalInfo": false,
+  "summary": {
+    "evaluated": 1,
+    "passed": 1,
+    "failed": 0,
+    "info": 0,
+    "skipped": 0,
+    "errors": 0,
+    "warnings": 0,
+    "empty": false
+  },
+  "flags": [],
+  "rulesWithoutInstances": [],
+  "setAside": [],
   "results": [
     {
       "ruleId": "terraform-docs-sync",
-      "familyId": "terraform-module",
-      "familyName": "terraform/network/main",
-      "severity": "warn",
+      "instanceName": "terraform/network",
       "status": "pass",
-      "message": "Terraform module changed but module README did not.",
-      "changedFiles": [
+      "severity": "warn",
+      "sources": [
         "terraform/network/main.tf"
-      ]
+      ],
+      "related": "terraform/network/README.md",
+      "relatedState": "exists",
+      "touched": true,
+      "flags": []
     }
   ]
 }

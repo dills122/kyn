@@ -5,18 +5,17 @@
 // cmd/kyn binary and invoke it as a subprocess against on-disk fixture
 // repos, asserting exit codes and rendered output. This catches
 // regressions in flag wiring, file-system behavior (kinExists is a real
-// os.Stat), and documented workflows (presets, migration) that in-process
-// unit tests can miss.
+// os.Stat), and documented workflows (presets) that in-process unit tests
+// can miss.
 //
-// Update goldens after an intentional output change:
-//
-//	go test ./e2e/... -update
+// Goldens are written by hand from the report contract in
+// docs/design/v3/03-instances-and-reports.md section 8, never recorded
+// from the binary's output.
 package e2e
 
 import (
 	"bytes"
 	"encoding/json"
-	"flag"
 	"fmt"
 	"os"
 	"os/exec"
@@ -26,8 +25,6 @@ import (
 	"strings"
 	"testing"
 )
-
-var updateGolden = flag.Bool("update", false, "update e2e golden files")
 
 var kynBinary string
 
@@ -197,18 +194,9 @@ func assertGolden(t *testing.T, project string, name string, got string) {
 	got = normalizeGoldenText(got)
 	path := filepath.Join("projects", project, "testdata", name)
 
-	if *updateGolden {
-		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-			t.Fatalf("create golden dir: %v", err)
-		}
-		if err := os.WriteFile(path, []byte(got), 0o600); err != nil {
-			t.Fatalf("write golden %s: %v", path, err)
-		}
-	}
-
 	want, err := os.ReadFile(path)
 	if err != nil {
-		t.Fatalf("read golden %s: %v (run with -update to create it)", path, err)
+		t.Fatalf("read golden %s: %v", path, err)
 	}
 
 	wantText := normalizeGoldenText(string(want))
