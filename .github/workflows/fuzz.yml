@@ -1,0 +1,103 @@
+name: Fuzz
+
+# Nightly fuzzing of every Fuzz* target in the module. Plain `go test` (ci.yml)
+# runs only each target's seed corpus; this workflow explores beyond it.
+# Targets are discovered per package with `go test -list`, so a new fuzz target
+# anywhere in the module is picked up without editing this file.
+
+on:
+  schedule:
+    - cron: "17 4 * * *" # daily, 04:17 UTC
+  workflow_dispatch:
+    inputs:
+      fuzztime:
+        description: "Time per fuzz target (go test -fuzztime)"
+        required: false
+        default: "5m"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fuzz-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  fuzz:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      FUZZTIME: ${{ inputs.fuzztime || '5m' }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # A recent Go on purpose, not the go.mod floor: the fuzzing engine on old
+      # releases is slower to start and flakier against short -fuzztime limits.
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.27.x"
+          cache: true
+
+      - name: Go version
+        run: go version
+
+      - name: Locate the fuzz cache
+        id: fuzzcache
+        run: echo "dir=$(go env GOCACHE)/fuzz" >> "$GITHUB_OUTPUT"
+
+      # The generated corpus lives in $(go env GOCACHE)/fuzz. Restore the latest
+      # one and save a new one every run, so each night continues from the last.
+      - name: Restore fuzz corpus
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ steps.fuzzcache.outputs.dir }}
+          key: fuzz-corpus-${{ runner.os }}-${{ github.run_id }}
+          restore-keys: |
+            fuzz-corpus-${{ runner.os }}-
+
+      - name: Fuzz every target
+        run: |
+          set -euo pipefail
+          # go test -list prints a package's matching names, then "ok <pkg>".
+          # Pair each name with its package: one "<pkg> <target>" per line.
+          listing="$(go test -list '^Fuzz' ./...)"
+          pairs="$(printf '%s\n' "$listing" |
+            awk '/^Fuzz/ {t[++n] = $1; next} /^ok/ {for (i = 1; i <= n; i++) print $2, t[i]; n = 0}')"
+          failed=0
+          ran=0
+          while read -r pkg target; do
+            [ -n "$target" ] || continue
+            ran=$((ran + 1))
+            echo "::group::$pkg $target"
+            # One target per invocation: -fuzz accepts only a single target.
+            if ! go test -run='^$' -fuzz="^${target}\$" -fuzztime="$FUZZTIME" "$pkg"; then
+              echo "::error title=Fuzz failure::$pkg $target"
+              failed=1
+            fi
+            echo "::endgroup::"
+          done <<< "$pairs"
+          echo "Ran $ran fuzz targets."
+          if [ "$ran" -eq 0 ]; then
+            echo "::error::no fuzz targets found"
+            exit 1
+          fi
+          exit "$failed"
+
+      - name: Save fuzz corpus
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ steps.fuzzcache.outputs.dir }}
+          key: fuzz-corpus-${{ runner.os }}-${{ github.run_id }}
+
+      # A failing input is written to testdata/fuzz/<Target>/ in its package.
+      # Commit it there to make it a permanent regression seed.
+      - name: Upload failing inputs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fuzz-failures
+          path: "**/testdata/fuzz/**"
+          if-no-files-found: warn
