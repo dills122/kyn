@@ -100,7 +100,14 @@ func render(t *testing.T, args []string) (out []byte, exit int) {
 	}
 	run, pv := scenarioRun(t, opt)
 	var buf bytes.Buffer
+	text := opt.Format == "" || opt.Format == "text"
 	switch {
+	case opt.Command == "explain" && text:
+		err = ExplainText(&buf, run)
+	case opt.Command == "check" && opt.DryRun && text:
+		err, exit = PreviewText(&buf, pv, false), pv.Exit
+	case opt.Command == "check" && !opt.DryRun && text:
+		err, exit = CheckText(&buf, run, opt.ShowPasses), run.Exit
 	case opt.Command == "explain" && opt.Format == "json":
 		err = ExplainJSON(&buf, run)
 	case opt.Command == "check" && opt.DryRun && opt.Format == "json":
