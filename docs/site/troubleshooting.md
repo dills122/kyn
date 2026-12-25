@@ -29,9 +29,10 @@ kyn check 2>&1
 invalid config: kyn.config.yaml:1:1: this kyn reads config version 3; the file says 2; run a kyn release that reads version 2
 ```
 
-This Kyn reads config version 3 only, and nothing converts an older file. Rewrite
-the config with [Configure rules](config.md), or stay on Kyn v0.1.3, the last
-release that reads the older format, until you do. Its documentation is
+This Kyn reads config version 3 only, and nothing converts an older file.
+[Upgrade to v0.2.0](upgrade.md) shows how to rewrite the config. Until you do, stay
+on Kyn v0.1.3, the last release that reads the older format; the same page says how
+to pin it in each channel. Its documentation is
 [in the v0.1.3 tag](https://github.com/dills122/kyn/tree/v0.1.3/docs/site). Pin
 the Kyn version in CI so that the binary and the config change together.
 

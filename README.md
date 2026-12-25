@@ -25,17 +25,21 @@ It answers questions like:
 
 ## Install a released version
 
-Release and package channels verified for **v0.1.3 (2026-09-05)**; WinGet
-accepted it on 2026-10-22.
+> **Upgrading from an older release?** v0.2.0 reads only `version: 3` configs and
+> exits 2 on an older one. See
+> [Upgrade to v0.2.0](https://dills122.github.io/kyn/upgrade/) before you upgrade.
+
+These commands install **v0.2.0** or the newest release. WinGet can lag, because
+Microsoft reviews each version.
 
 | Environment | Recommended command |
 | --- | --- |
 | macOS | `brew tap dills122/tap && brew install --cask dills122/tap/kyn` |
 | Linux with Homebrew | `brew tap dills122/tap && brew install --cask dills122/tap/kyn` |
-| Go 1.22+ | `go install github.com/dills122/kyn/cmd/kyn@v0.1.3` |
+| Go 1.22+ | `go install github.com/dills122/kyn/cmd/kyn@v0.2.0` |
 | Windows with WinGet | `winget install --id DylanSteele.Kyn --exact` |
 | Windows with Scoop | Add the [Scoop bucket](https://github.com/dills122/scoop-bucket), then `scoop install kyn` |
-| Container CI (GitHub Packages / GHCR) | `docker pull ghcr.io/dills122/kyn:0.1.3` |
+| Container CI (GitHub Packages / GHCR) | `docker pull ghcr.io/dills122/kyn:0.2.0` |
 
 Kyn also publishes checksummed
 [GitHub Release](https://github.com/dills122/kyn/releases/latest) archives and
@@ -163,7 +167,8 @@ Kyn's stable process contract is:
 - [CI adoption](https://dills122.github.io/kyn/ci/)
 - [CLI and exit codes](https://dills122.github.io/kyn/reference/)
 - [Troubleshooting](https://dills122.github.io/kyn/troubleshooting/)
-- [What's new in v0.1.3](https://dills122.github.io/kyn/releases/v0.1.3/)
+- [Upgrade to v0.2.0](https://dills122.github.io/kyn/upgrade/)
+- [What's new in v0.2.0](https://dills122.github.io/kyn/releases/v0.2.0/)
 - [Release runbook](docs/release.md)
 - [Changelog](CHANGELOG.md)
 

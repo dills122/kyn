@@ -15,8 +15,13 @@ environment already manages tools.
 | Locked-down environment | Checksummed GitHub Release | Inspect and verify the exact artifact before installation |
 
 !!! tip "Pin releases in CI"
-    Examples below use v0.1.3, the release verified on 2026-09-05. Replace it when you
-    intentionally upgrade. Avoid `latest` in reproducible jobs.
+    Examples below use v0.2.0. Replace it when you intentionally upgrade. Avoid `latest`
+    in reproducible jobs.
+
+!!! warning "Upgrading from an older release"
+    v0.2.0 reads only `version: 3` configs and exits 2 on an older one. Before you
+    upgrade, read [Upgrade to v0.2.0](upgrade.md). It also says how to stay on the older
+    release in each channel.
 
 ## Homebrew
 
@@ -42,7 +47,7 @@ Kyn's tap contains release archives for macOS and Linux on both `amd64` and
 With Go 1.22 or newer:
 
 ```bash
-go install github.com/dills122/kyn/cmd/kyn@v0.1.3
+go install github.com/dills122/kyn/cmd/kyn@v0.2.0
 kyn --version
 ```
 
@@ -82,8 +87,8 @@ GitHub Releases.
 publishes Linux images for `amd64` and `arm64`:
 
 ```bash
-docker pull ghcr.io/dills122/kyn:0.1.3
-docker run --rm ghcr.io/dills122/kyn:0.1.3 --version
+docker pull ghcr.io/dills122/kyn:0.2.0
+docker run --rm ghcr.io/dills122/kyn:0.2.0 --version
 ```
 
 The image is deliberately minimal and does not contain Git. To check a
@@ -97,7 +102,7 @@ git -c core.quotePath=false diff --relative --name-status -M origin/main...HEAD 
   docker run --rm -i \
     -v "$PWD:/work:ro" \
     -w /work \
-    ghcr.io/dills122/kyn:0.1.3 \
+    ghcr.io/dills122/kyn:0.2.0 \
     check -c kyn.config.yaml --stdin --name-status
 ```
 
@@ -122,7 +127,7 @@ Every [GitHub Release](https://github.com/dills122/kyn/releases/latest) includes
 Download the archive and `checksums.txt`, then verify the exact filename:
 
 ```bash
-VERSION=0.1.3
+VERSION=0.2.0
 OS=darwin
 ARCH=arm64
 ARCHIVE="kyn_${VERSION}_${OS}_${ARCH}.tar.gz"
