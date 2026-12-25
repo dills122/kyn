@@ -23,7 +23,7 @@ type layer0Row struct {
 	Err            string            `json:"err"`
 }
 
-func loadLayer0(t *testing.T) []layer0Row {
+func loadLayer0(t testing.TB) []layer0Row {
 	t.Helper()
 	data, err := os.ReadFile("testdata/layer0.json")
 	if err != nil {
