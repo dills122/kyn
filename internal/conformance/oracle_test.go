@@ -6,9 +6,7 @@ import (
 	"testing"
 )
 
-// The layer 1 oracle, written from 02-semantics.md §3-§5 and §9 and
-// 04-grammar.md validation rules 6-7 alone. It must not import any
-// implementation package (07 Oracles).
+// Tests of the layer 1 oracle (oracle.go) against the hand-written data.
 
 // skipIfOrder is the order of skipIf values in the layer 1 data.
 var skipIfOrder = []string{"", "missing", "exists", "absent"}
@@ -26,17 +24,6 @@ var expectOrder = [][]string{
 	{"absent", "untouched"},
 }
 
-// gitPairs are the four reachable (state, touched) pairs of 02 §4.
-var gitPairs = []struct {
-	state   string
-	touched bool
-}{
-	{"exists", true},
-	{"exists", false},
-	{"removed", false},
-	{"missing", false},
-}
-
 // rowPair maps a layer 1 row to its (state, touched) pair.
 var rowPair = map[string]struct {
 	state   string
@@ -50,142 +37,17 @@ var rowPair = map[string]struct {
 	"missing-touched":   {"missing", true}, // plain-path input only
 }
 
-// skips reports whether skipIf skips a related path in state (02 §3).
-func skips(skipIf, state string) bool {
-	switch skipIf {
-	case "missing":
-		return state == "missing"
-	case "exists":
-		return state == "exists"
-	case "absent":
-		return state == "missing" || state == "removed"
-	}
-	return false
-}
-
-// skipReason is the 02 §5 reason code of a skipIf skip.
-func skipReason(skipIf string) string {
-	return map[string]string{
-		"missing": "related_missing",
-		"exists":  "related_exists",
-		"absent":  "related_absent",
-	}[skipIf]
-}
-
-// holds reports whether one expect value is true (02 §4).
-func holds(value, state string, touched bool) bool {
-	switch value {
-	case "touched":
-		return touched
-	case "untouched":
-		return !touched && state != "removed"
-	case "exists":
-		return state == "exists"
-	case "absent":
-		return state == "removed" || state == "missing"
-	case "none":
-		return true
-	}
-	panic("unknown expect value " + value)
-}
-
-// cause is the reason a failed expect value gives (02 §5 reason selection).
-func cause(value, state string) string {
-	switch value {
-	case "touched":
-		switch state {
-		case "removed":
-			return "removed"
-		case "missing":
-			return "missing"
-		}
-		return "not_touched"
-	case "exists":
-		if state == "removed" {
-			return "removed"
-		}
-		return "missing"
-	case "untouched":
-		if state == "removed" {
-			return "removed"
-		}
-		return "touched"
-	case "absent":
-		return "exists"
-	}
-	panic("no cause for " + value)
-}
-
-// reasonRank is the 02 §5 order among causes of failed assertions.
-var reasonRank = map[string]int{"removed": 0, "missing": 1, "not_touched": 2, "touched": 3, "exists": 4}
-
-// generated is the 02 §9 message text after "<ruleId>: <related> ".
-var generated = map[string]string{
-	"removed":     "was removed by this change",
-	"missing":     "does not exist",
-	"not_touched": "was not touched",
-	"touched":     "was touched",
-	"exists":      "exists but must not",
-}
-
-func isNone(expect []string) bool { return len(expect) == 1 && expect[0] == "none" }
-
-// accepts applies validation rules 6 and 7 (04 Validation) to a combination.
-func accepts(skipIf string, expect []string) bool {
-	if isNone(expect) {
-		return true // rule 7 exempts none; rule 6 allows absent with none
-	}
-	if skipIf == "absent" {
-		return false // rule 6
-	}
-	canPass, canFail := false, false
-	for _, p := range gitPairs {
-		if skips(skipIf, p.state) {
-			continue
-		}
-		all := true
-		for _, v := range expect {
-			all = all && holds(v, p.state, p.touched)
-		}
-		if all {
-			canPass = true
-		} else {
-			canFail = true
-		}
-	}
-	return canPass && canFail // rule 7
-}
-
 // oracle computes a cell for the fixture rule r (related a.txt, flags [f],
 // no authored message) over one (state, touched) pair. Row is left empty.
 func oracle(skipIf string, expect []string, state string, touched bool) (accepted bool, c Cell) {
-	accepted = accepts(skipIf, expect)
+	accepted = Accepts(skipIf, expect)
 	c = Cell{SkipIf: skipIf, Expect: expect}
-	if skips(skipIf, state) {
-		c.Status, c.Reason = "skipped", skipReason(skipIf)
-		return accepted, c
+	c.Status, c.Reason = Outcome(skipIf, expect, state, touched)
+	c.Flags = c.Status != "skipped" // the rule applied (02 §5)
+	if c.Status == "fail" {
+		c.Message = GeneratedMessage("r", "a.txt", c.Reason)
+		c.Exit = 1
 	}
-	c.Flags = true // the rule applied (02 §5)
-	if isNone(expect) {
-		c.Status = "info"
-		return accepted, c
-	}
-	reason := ""
-	for _, v := range expect {
-		if holds(v, state, touched) {
-			continue
-		}
-		if r := cause(v, state); reason == "" || reasonRank[r] < reasonRank[reason] {
-			reason = r
-		}
-	}
-	if reason == "" {
-		c.Status = "pass"
-		return accepted, c
-	}
-	c.Status, c.Reason = "fail", reason
-	c.Message = "r: a.txt " + generated[reason]
-	c.Exit = 1
 	return accepted, c
 }
 
@@ -193,7 +55,7 @@ func TestOracleAcceptance(t *testing.T) {
 	accepted, rule6 := 0, 0
 	for _, s := range skipIfOrder {
 		for _, e := range expectOrder {
-			if accepts(s, e) {
+			if Accepts(s, e) {
 				accepted++
 			} else if s == "absent" {
 				rule6++
@@ -312,7 +174,7 @@ func TestLayer1Pinned(t *testing.T) {
 // ruleTableMessage builds the rule 6 or rule 7 <text> from the 04 Validation
 // message formats. It returns rule 0 and "" for an accepted combination.
 func ruleTableMessage(skipIf string, expect []string) (int, string) {
-	if accepts(skipIf, expect) {
+	if Accepts(skipIf, expect) {
 		return 0, ""
 	}
 	if skipIf == "absent" {
@@ -330,12 +192,12 @@ func ruleTableMessage(skipIf string, expect []string) (int, string) {
 	// false on any pair the gate leaves, it is false on all of them and can
 	// never pass; otherwise it is true on all of them and can never fail.
 	for _, p := range gitPairs {
-		if skips(skipIf, p.state) {
+		if Skips(skipIf, p.state) {
 			continue
 		}
 		all := true
 		for _, v := range expect {
-			all = all && holds(v, p.state, p.touched)
+			all = all && Holds(v, p.state, p.touched)
 		}
 		if !all {
 			return 7, "expect " + exp + " can never pass with " + gate + ", so the rule could only fail; change expect or skipIf"
@@ -358,9 +220,9 @@ func TestRuleTableMatchesOracle(t *testing.T) {
 				t.Fatalf("row %d: skipIf %q expect %v, want %q %v", i-1, got.SkipIf, got.Expect, s, e)
 			}
 			rule, msg := ruleTableMessage(s, e)
-			if got.Accepted != accepts(s, e) || got.Rule != rule || got.Message != msg {
+			if got.Accepted != Accepts(s, e) || got.Rule != rule || got.Message != msg {
 				t.Errorf("skipIf %q expect %v:\n data   accepted=%v rule=%d %q\n oracle accepted=%v rule=%d %q",
-					s, e, got.Accepted, got.Rule, got.Message, accepts(s, e), rule, msg)
+					s, e, got.Accepted, got.Rule, got.Message, Accepts(s, e), rule, msg)
 			}
 			switch {
 			case got.Accepted:
@@ -404,7 +266,7 @@ func TestRuleTableAcceptedSet(t *testing.T) {
 	}
 	for _, s := range skipIfOrder {
 		for _, e := range expectOrder {
-			if accepts(s, e) {
+			if Accepts(s, e) {
 				fromOracle[pair{s, strings.Join(e, ",")}] = true
 			}
 		}
