@@ -65,6 +65,7 @@ nav:
       - Configure families and rules: config.md
       - Presets: presets.md
   - Recipes:
+      - Rule patterns: recipes/patterns.md
       - Frontend components: recipes/frontend.md
       - Go API tests: recipes/go-api.md
       - Terraform module docs: recipes/terraform.md

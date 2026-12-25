@@ -1,78 +1,302 @@
 # Getting Started
 
-This walkthrough takes a repository from no policy to a useful local check.
+This tutorial builds a small repository from nothing, adds one policy, and
+makes it fail and pass. You need Git 2.28 or newer and a POSIX shell. This
+repository's tests run the tutorial and check every output shown.
 
 ## 1. Install
 
-Use the [platform recommendation](install.md), then confirm the binary:
+Follow the [platform recommendation](install.md), then confirm the binary:
 
 ```bash
 kyn --version
 ```
 
-## 2. Generate a starter policy
+## 2. Create a repository
 
-From the repository root:
-
-```bash
-kyn init --preset web-ui
-```
-
-This writes `kyn.config.yaml`. Choose `api`, `proto`, or `iac` instead
-when one of those layouts is closer to your project.
-
-## 3. Adapt the paths
-
-Open `kyn.config.yaml` and make the family globs match your repository. A
-family identifies source files and resolves their related files—called kin.
-Rules then say what must happen when one of those files changes.
-
-Start with one relationship your team already enforces in review, such as:
-
-- component source → Storybook story
-- API handler → test
-- Terraform module → module README
-
-See [Configure families and rules](config.md) for each field.
-
-## 4. Preview resolution
-
-Use one real source path from your repository:
+Start in an empty directory:
 
 ```bash
-kyn check -c kyn.config.yaml \
-  --files path/to/example.component.ts \
-  --dry-run-resolve
+mkdir kyn-tutorial
+cd kyn-tutorial
 ```
 
-This shows the family instance and kin paths without evaluating policy. Fix the
-globs and templates until those paths are right.
+Add an API handler and its test:
 
-## 5. Run the policy
-
-Pass the source path and its related file:
-
+<!-- kyn-run: session=tutorial -->
 ```bash
-kyn check -c kyn.config.yaml \
-  --files path/to/example.component.ts,path/to/example.stories.ts \
-  --show-passes
+git init -b main
+mkdir -p internal/orders
+echo 'package orders' > internal/orders/order_handler.go
+echo 'package orders' > internal/orders/order_handler_test.go
 ```
 
-Inside a Git repository, the shortest normal command is:
+## 3. Generate a starter policy
 
+<!-- kyn-run: session=tutorial -->
 ```bash
-kyn check -c kyn.config.yaml
+kyn init --preset api
 ```
 
-With no explicit input mode, Kyn compares `origin/main...HEAD`. Configure a
-different default with `KYN_BASE_REF` and `KYN_HEAD_REF`, or pass
-`--base` and `--head` explicitly.
+This writes `kyn.config.yaml` and prints what to run next. Read it:
 
-## 6. Understand a failure
-
+<!-- kyn-run: session=tutorial -->
 ```bash
-kyn explain -c kyn.config.yaml --files path/to/example.component.ts
+cat kyn.config.yaml
 ```
 
-`explain` reports why each applicable rule passed or failed. Once the policy
-feels right locally, follow the [CI adoption recipe](ci.md).
+```text
+version: 3
+
+rules:
+  # A changed *handler.go needs its own test touched.
+  handler-test:
+    match: "internal/**/{name}handler.go"
+    related: "{dir}/{name}handler_test.go"
+    expect: touched
+    skipIf: missing
+  # A changed handler.go needs handler_test.go touched.
+  handler-test-bare:
+    match: "internal/**/handler.go"
+    related: "{dir}/handler_test.go"
+    expect: touched
+    skipIf: missing
+  # A changed *service.go needs its own test touched.
+  service-test:
+    match: "internal/**/{name}service.go"
+    related: "{dir}/{name}service_test.go"
+    expect: touched
+    skipIf: missing
+  # A changed service.go needs service_test.go touched.
+  service-test-bare:
+    match: "internal/**/service.go"
+    related: "{dir}/service_test.go"
+    expect: touched
+    skipIf: missing
+```
+
+Each rule says: when a file that `match` selects changes, the file named by
+`related` must be part of the change too (`expect: touched`). In the first rule,
+`{name}` captures whatever precedes `handler.go`, and `{dir}` is the handler's
+directory. `skipIf: missing` is covered [below](#8-a-handler-with-no-test).
+
+Commit everything, so there is a base to compare against:
+
+<!-- kyn-run: session=tutorial -->
+```bash
+git add .
+git commit -qm "Add order handler"
+```
+
+## 4. Preview what resolves
+
+Before enforcing anything, ask what a change to the handler would look for:
+
+<!-- kyn-run: session=tutorial -->
+```bash
+kyn check --dry-run-resolve --files internal/orders/order_handler.go
+```
+
+```text
+Input: paths (no removal information)
+Changed: 1; removed: 0; dropped: 0
+handler-test: 1
+  internal/orders/order_: internal/orders/order_handler.go -> internal/orders/order_handler_test.go (exists)
+handler-test-bare: 0
+service-test: 0
+service-test-bare: 0
+```
+
+The first rule found one instance, a group of changed sources that share one
+related file. It is named `internal/orders/order_` after what the rule
+captured. Its related file is `order_handler_test.go`, which exists. The other
+rules matched nothing.
+
+`--files` names the changed files by hand. It is a quick way to try a rule, and
+it gives no deletion protection: a plain list of paths cannot say that a file
+was deleted. The steps below read the change from Git, which can.
+
+## 5. Change only the handler
+
+<!-- kyn-run: session=tutorial -->
+```bash
+git switch -q -c change-handler
+echo '// Support refunds.' >> internal/orders/order_handler.go
+git commit -qam "Change the handler"
+```
+
+Compare the branch with `main`. The command exits 1:
+
+<!-- kyn-run: session=tutorial exit=1 -->
+```bash
+kyn check --base main --head HEAD
+```
+
+```text
+FAIL
+Instance: handler-test internal/orders/order_
+  Status:   fail (error)
+  Source:   internal/orders/order_handler.go
+  Related:  internal/orders/order_handler_test.go (exists)
+  Expected: touched
+  Reason:   not touched
+  Message:  handler-test: internal/orders/order_handler_test.go was not touched
+
+Rules: 1 evaluated, 0 passed, 1 failed, 0 info; Skipped: 0
+Without instances: handler-test-bare, service-test, service-test-bare
+Input: git (removal information: yes)
+```
+
+The report names the source that triggered the rule, the related file, what
+happened to it and what would satisfy the rule (`Expected:`).
+
+## 6. Change the test too
+
+<!-- kyn-run: session=tutorial -->
+```bash
+echo '// Cover refunds.' >> internal/orders/order_handler_test.go
+git commit -qam "Cover the change"
+```
+
+<!-- kyn-run: session=tutorial -->
+```bash
+kyn check --base main --head HEAD --show-passes
+```
+
+```text
+PASS
+Instance: handler-test internal/orders/order_
+  Status:   pass (error)
+  Source:   internal/orders/order_handler.go
+  Related:  internal/orders/order_handler_test.go (exists)
+
+Rules: 1 evaluated, 1 passed, 0 failed, 0 info; Skipped: 0
+Without instances: handler-test-bare, service-test, service-test-bare
+Input: git (removal information: yes)
+```
+
+Passing results are listed only with `--show-passes`.
+
+## 7. Delete the test
+
+Deleting the test is not a way around the rule. On a new branch, change the
+handler and remove its test:
+
+<!-- kyn-run: session=tutorial -->
+```bash
+git switch -q -c delete-test main
+echo '// Support refunds.' >> internal/orders/order_handler.go
+git rm -q internal/orders/order_handler_test.go
+git commit -qam "Change the handler and delete its test"
+```
+
+<!-- kyn-run: session=tutorial exit=1 -->
+```bash
+kyn check --base main --head HEAD
+```
+
+```text
+FAIL
+Instance: handler-test internal/orders/order_
+  Status:   fail (error)
+  Source:   internal/orders/order_handler.go
+  Related:  internal/orders/order_handler_test.go (removed)
+  Expected: touched
+  Reason:   removed by this change
+  Message:  handler-test: internal/orders/order_handler_test.go was removed by this change
+
+Rules: 1 evaluated, 0 passed, 1 failed, 0 info; Skipped: 0
+Without instances: handler-test-bare, service-test, service-test-bare
+Input: git (removal information: yes)
+```
+
+The same change given as a plain list passes, because the test now looks like
+one that never existed:
+
+<!-- kyn-run: session=tutorial -->
+```bash
+kyn check --files internal/orders/order_handler.go
+```
+
+```text
+PASS (nothing evaluated: 1 skipped)
+Rules: 0 evaluated, 0 passed, 0 failed, 0 info; Skipped: 1
+Without instances: handler-test-bare, service-test, service-test-bare
+Input: paths (no removal information)
+```
+
+Enforce with Git refs as above, or in CI with the status-line form described in
+[CI adoption](ci.md).
+
+## 8. A handler with no test
+
+Now start over with the test already gone before the change begins, and make the
+same handler change:
+
+<!-- kyn-run: session=tutorial -->
+```bash
+git switch -q -c no-test main
+git rm -q internal/orders/order_handler_test.go
+git commit -qm "Start without a test"
+git switch -q -c no-test-change
+echo '// Support refunds.' >> internal/orders/order_handler.go
+git commit -qam "Change the handler"
+```
+
+<!-- kyn-run: session=tutorial -->
+```bash
+kyn check --base no-test --head HEAD --show-passes
+```
+
+```text
+PASS (nothing evaluated: 1 skipped)
+Instance: handler-test internal/orders/order_
+  Status:   skipped (error)
+  Source:   internal/orders/order_handler.go
+  Related:  internal/orders/order_handler_test.go (missing)
+  Reason:   related is missing
+
+Rules: 0 evaluated, 0 passed, 0 failed, 0 info; Skipped: 1
+Without instances: handler-test-bare, service-test, service-test-bare
+Input: git (removal information: yes)
+```
+
+The command exits 0. The preset's rules carry `skipIf: missing`, so a handler
+with no test is not failed for it. The skip is reported, not hidden: the
+headline and the counts line both say so.
+
+This differs from step 7. There the test was `removed` by the change under
+review, and a removal is never skipped. Here it was `missing` before the change
+started. To require a test for every handler, delete the `skipIf: missing` line.
+
+## 9. Ask why
+
+`kyn explain` takes the same input as `check` and shows how each rule reached
+its result, including the skipped ones. It is a diagnosis, not a gate: it exits
+0 whatever the results are.
+
+<!-- kyn-run: session=tutorial -->
+```bash
+kyn explain --base no-test --head HEAD
+```
+
+```text
+PASS (nothing evaluated: 1 skipped)
+Instance: handler-test internal/orders/order_
+  Status:   skipped (error)
+  Source:   internal/orders/order_handler.go
+  Related:  internal/orders/order_handler_test.go (missing)
+  SkipIf:   missing: skipped (related is missing)
+  Reason:   related is missing
+
+Without instances: handler-test-bare, service-test, service-test-bare
+Input: git (removal information: yes)
+```
+
+## Next steps
+
+- Adapt the rules to your layout. [Rule patterns](recipes/patterns.md) has
+  working examples, and [five traps](recipes/patterns.md#five-traps) worth
+  reading before you edit a preset.
+- [Configuration](config.md) describes each field.
+- [CI adoption](ci.md) runs the same check on every pull request.
