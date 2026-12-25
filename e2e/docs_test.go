@@ -33,8 +33,6 @@ var docsPending = []string{
 	"docs/overrides/home.html",
 	"docs/overrides/partials/logo.html",
 	"docs/release.md",
-	"docs/site/ci.md",
-	"docs/site/install.md",
 	"mkdocs.yml",
 }
 
