@@ -238,6 +238,64 @@ Input: paths (no removal information)
 For one changelog per package, use `match: "packages/{pkg}/**"` with
 `related: "packages/{pkg}/CHANGELOG.md"`.
 
+## When the related file has no reason to change
+
+Sometimes a change rightly leaves the related file as it was. An edit to a
+`.proto` message can leave the generated `_grpc.pb.go`, which holds the service
+code, byte for byte the same. Such a file cannot be part of the change, so
+`expect: touched` cannot be satisfied.
+
+Kyn has no per-change waiver: no flag, comment or commit message skips a rule for
+one change. Decide in the config instead. Either give the rule `severity: warn`,
+or block only on a new or renamed source with `changeType: [added, renamed]` and
+warn on an edit:
+
+```yaml
+version: 3
+
+rules:
+  # A new or renamed proto must bring its gRPC file.
+  grpc-new:
+    match: "proto/**/{name}.proto"
+    related: "gen/{dir}/{name}_grpc.pb.go"
+    expect: touched
+    changeType: [added, renamed]
+  # An edited proto may leave it unchanged.
+  grpc-edited:
+    match: "proto/**/{name}.proto"
+    related: "gen/{dir}/{name}_grpc.pb.go"
+    expect: touched
+    changeType: modified
+    skipIf: missing
+    severity: warn
+    message: "Proto changed; check that its gRPC file is current."
+```
+
+<!-- kyn-run: files="proto/billing/invoice.proto gen/proto/billing/invoice_grpc.pb.go" -->
+```bash
+printf 'M\tproto/billing/invoice.proto\n' | kyn check --stdin --name-status
+```
+
+```text
+NON-BLOCKING
+Instance: grpc-edited proto/billing/invoice
+  Status:   fail (severity: warn)
+  Source:   proto/billing/invoice.proto
+  Related:  gen/proto/billing/invoice_grpc.pb.go (exists)
+  Expected: touched
+  Reason:   not touched
+  Message:  Proto changed; check that its gRPC file is current.
+
+Instances: 1 evaluated, 0 passed, 1 failed, 0 info; Skipped: 1
+Input: name-status (removal information: yes)
+```
+
+`grpc-new` has no `skipIf`, so a new proto with no generated file fails. That
+includes a new proto that defines no service: Kyn reads paths, not file
+contents, so list it in that rule's `exclude`. `changeType` needs
+[Git or `--name-status` input](../concepts.md#change-set); a plain `--files` list
+counts every path as `modified`.
+
 ## Five traps
 
 ### 1. A mirrored tree written with `{dir}`

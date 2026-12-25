@@ -112,9 +112,9 @@ rules:
 ```
 
 `{name}` is whatever `match` captures and `{dir}` is the handler's directory.
-`skipIf: missing` skips a handler that has no test; in Git mode, a test that the
-change deletes still fails the rule. When a handler changes and its existing test
-does not:
+`skipIf: missing` skips a handler that has no test; in Git mode, changing a
+handler and deleting its test still fails the rule. When a handler changes and
+its existing test does not:
 
 <!-- kyn-run: files="internal/order/order_handler.go internal/order/order_handler_test.go" exit=1 -->
 ```bash

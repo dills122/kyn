@@ -9,7 +9,7 @@ kyn init --preset api
 
 | Preset | When this changes | This is expected to change | Severity |
 | --- | --- | --- | --- |
-| `web-ui` (default) | A component's `.ts` or `.html` file | Its story, and its spec | Story `error`, spec `warn` |
+| `web-ui` (default) | A `*.component.ts` or `*.component.html` file (Angular naming) | Its story, and its spec | Story `error`, spec `warn` |
 | `api` | A Go handler or service | Its own test | `error` |
 | `proto` | A `.proto` file | Its generated Go file | `error` |
 | `iac` | A Terraform file | The README in the same directory | `warn` |
@@ -24,7 +24,7 @@ by default, so pass it to `kyn check` with `-c`.
 Every preset rule has `skipIf: missing`. A component that never had a story is
 skipped, not failed, so you can adopt a preset in a repository with gaps. The
 rule applies as soon as the related file exists, and it still applies when a
-change deletes that file:
+change edits the source and deletes that file:
 
 | The related file | Result |
 | --- | --- |
@@ -95,8 +95,12 @@ rules:
     message: "Component changed but its test did not."
 ```
 
-Both rules look at the same components. The story blocks; the spec is advisory
-until you remove `severity: warn` or run with `--fail-on warn`:
+Both rules look at the same components, `*.component.{ts,html}`. They do not
+check React `.tsx` components; for those, start from the
+[React example](recipes/frontend.md#react-components).
+
+The story blocks; the spec is advisory until you remove `severity: warn` or run
+with `--fail-on warn`:
 
 <!-- kyn-run: files="src/ui/button.component.ts src/ui/button.stories.ts src/ui/button.spec.ts" exit=1 -->
 ```bash

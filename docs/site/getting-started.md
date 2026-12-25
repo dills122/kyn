@@ -181,8 +181,8 @@ Passing results are listed only with `--show-passes`.
 
 ## 7. Delete the test
 
-Deleting the test is not a way around the rule. On a new branch, change the
-handler and remove its test:
+Changing a handler and deleting its test does not get around the rule. On a new
+branch, do both:
 
 <!-- kyn-run: session=tutorial -->
 ```bash
@@ -211,6 +211,10 @@ Instances: 1 evaluated, 0 passed, 1 failed, 0 info; Skipped: 0
 Without instances: handler-test-bare, service-test, service-test-bare
 Input: git (removal information: yes)
 ```
+
+The rule ran because the change also touches the handler. Deleting a file never
+triggers a rule on its own: a change that only deletes the test passes, and
+afterwards `skipIf: missing` skips that handler, as in step 8.
 
 The same change given as a plain list passes, because the test now looks like
 one that never existed:

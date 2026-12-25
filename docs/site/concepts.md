@@ -63,7 +63,9 @@ Some policies do not fit the model. The common ones to know before you start:
 - **Following a renamed source.** Checks use the source's new path. A test left
   behind under the old name is not checked.
 - **Rules triggered by a deletion**, such as "delete the handler, delete its
-  test". A removed file is never a source.
+  test". A removed file is never a source, so deleting a file never triggers a
+  rule on its own: a change that only deletes a handler's test passes, and with
+  `skipIf: missing` that handler is skipped afterwards.
 
 [What Kyn cannot express](config.md#what-kyn-cannot-express) has the full list.
 
@@ -192,9 +194,11 @@ Git mode therefore needs the head commit checked out, and
 | `exists` | skipped | applies | applies |
 | `absent` (only with `expect: none`) | applies | skipped | skipped |
 
-A `removed` file never skips a rule that asserts something, so with git or
-`--name-status` input nobody can silence a rule by deleting the file it protects.
-A plain path list [cannot see the deletion](#what-a-plain-path-list-loses).
+A `removed` file never skips a rule that asserts something. With git or
+`--name-status` input, a change that edits a source and deletes its related file
+therefore cannot silence the rule. A deletion with no changed source
+[triggers no rule](#what-kyn-cannot-express), and a plain path list
+[cannot see the deletion](#what-a-plain-path-list-loses).
 
 The protection covers one change: a test deleted earlier is `missing` now, and
 `skipIf: missing` skips it. Leave `skipIf` out if every changed source must have

@@ -8,6 +8,9 @@ design metadata that should trigger a downstream review or publish step.
 
 Kyn can block the missing story update and raise a separate design-review flag.
 
+This recipe uses Angular-style `*.component.ts` names. For `.tsx` components, see
+[React components](#react-components).
+
 ## Example layout
 
 ```
@@ -144,6 +147,107 @@ kyn check --base origin/main --head HEAD --format json
 
 A later CI step can look for `designReviewRequired` and select a design-review
 or publishing job. Kyn only reports the signal; it does not call external APIs.
+
+## React components
+
+React components often have no suffix such as `.component`: a PascalCase `.tsx`
+file, with its story and test beside it.
+
+```
+src/components/Button/
+├── Button.tsx
+├── Button.stories.tsx
+├── Button.test.tsx
+├── index.tsx
+└── useButtonState.tsx
+```
+
+Kyn has no character classes, so a glob cannot say "starts with a capital".
+Match every `.tsx` file under the components directory, and `exclude` by name the
+ones that are not components:
+
+```yaml
+version: 3
+
+rules:
+  # A changed component needs its existing story touched.
+  story-sync:
+    match: "src/components/**/{name}.tsx"
+    exclude: &not-components
+      - "**/index.tsx"
+      - "**/types.tsx"
+      - "**/use*.tsx"
+      - "**/*.stories.tsx"
+      - "**/*.test.tsx"
+    related: "{dir}/{name}.stories.tsx"
+    expect: touched
+    skipIf: missing
+    message: "Component changed but its story did not."
+  # A changed component needs its existing test touched.
+  test-sync:
+    match: "src/components/**/{name}.tsx"
+    exclude: *not-components
+    related: "{dir}/{name}.test.tsx"
+    expect: touched
+    skipIf: missing
+    message: "Component changed but its test did not."
+```
+
+- Hooks, types and index files written as `.ts` never match, because the globs
+  end in `.tsx`.
+- Globs are case-sensitive: `use*.tsx` leaves out `useButtonState.tsx` and keeps
+  `UserCard.tsx`. It would also leave out a component named in lower case, such
+  as `user.tsx`.
+- Another helper, such as `format.tsx`, matches. `skipIf: missing` skips it while
+  it has no story or test; add it to `exclude` if it has one.
+- `&not-components` and `*not-components` are a YAML anchor and alias, so the
+  list is written once.
+
+Here `Button` has a story and a test, and `Card` has only a story. The change
+edits both components, the `Card` story, an index file and a hook:
+
+<!-- kyn-run: files="src/components/Button/Button.tsx src/components/Button/Button.stories.tsx src/components/Button/Button.test.tsx src/components/Button/index.tsx src/components/Button/useButtonState.tsx src/components/Card/Card.tsx src/components/Card/Card.stories.tsx" exit=1 -->
+```bash
+kyn check --show-passes \
+  --files src/components/Button/Button.tsx,src/components/Button/index.tsx,src/components/Button/useButtonState.tsx,src/components/Card/Card.tsx,src/components/Card/Card.stories.tsx
+```
+
+```text
+FAIL
+Instance: story-sync src/components/Button/Button
+  Status:   fail (severity: error)
+  Source:   src/components/Button/Button.tsx
+  Related:  src/components/Button/Button.stories.tsx (exists)
+  Expected: touched
+  Reason:   not touched
+  Message:  Component changed but its story did not.
+
+Instance: story-sync src/components/Card/Card
+  Status:   pass (severity: error)
+  Source:   src/components/Card/Card.tsx
+  Related:  src/components/Card/Card.stories.tsx (exists)
+
+Instance: test-sync src/components/Button/Button
+  Status:   fail (severity: error)
+  Source:   src/components/Button/Button.tsx
+  Related:  src/components/Button/Button.test.tsx (exists)
+  Expected: touched
+  Reason:   not touched
+  Message:  Component changed but its test did not.
+
+Instance: test-sync src/components/Card/Card
+  Status:   skipped (severity: error)
+  Source:   src/components/Card/Card.tsx
+  Related:  src/components/Card/Card.test.tsx (missing)
+  Reason:   related is missing
+
+Instances: 3 evaluated, 1 passed, 2 failed, 0 info; Skipped: 1
+Set aside: story-sync src/components/Card/Card.stories.tsx
+Input: paths (no removal information)
+```
+
+The untested `Card` is skipped, not failed. To report a stale test without
+blocking on it, add `severity: warn` to `test-sync`.
 
 ## Adapt the recipe
 
