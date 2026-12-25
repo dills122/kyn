@@ -1,0 +1,24 @@
+version: 3
+rules:
+  kt-beside:
+    match: "**/{name}.kt"
+    related: "{dir}/{name}Test.kt"
+    expect: touched
+    skipIf: missing
+  java-beside:
+    match: "**/{name}.java"
+    related: "{dir}/{name}Test.java"
+    expect: touched
+    skipIf: missing
+  # The Gradle and Maven layout. The two trees do not overlap, so these rules
+  # can never set a path aside.
+  kt-mirrored:
+    match: "{module}/src/main/kotlin/{**pkg}/{name}.kt"
+    related: "{module}/src/test/kotlin/{pkg}/{name}Test.kt"
+    expect: touched
+    skipIf: missing
+  java-mirrored:
+    match: "{module}/src/main/java/{**pkg}/{name}.java"
+    related: "{module}/src/test/java/{pkg}/{name}Test.java"
+    expect: touched
+    skipIf: missing

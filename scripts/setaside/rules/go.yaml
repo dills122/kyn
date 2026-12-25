@@ -1,0 +1,7 @@
+version: 3
+rules:
+  go-test:
+    match: "**/{name}.go"
+    related: "{dir}/{name}_test.go"
+    expect: touched
+    skipIf: missing

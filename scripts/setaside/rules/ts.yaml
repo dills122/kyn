@@ -1,0 +1,22 @@
+version: 3
+rules:
+  ts-spec:
+    match: "**/{name}.ts"
+    related: "{dir}/{name}.spec.ts"
+    expect: touched
+    skipIf: missing
+  ts-test:
+    match: "**/{name}.ts"
+    related: "{dir}/{name}.test.ts"
+    expect: touched
+    skipIf: missing
+  tsx-spec:
+    match: "**/{name}.tsx"
+    related: "{dir}/{name}.spec.tsx"
+    expect: touched
+    skipIf: missing
+  tsx-test:
+    match: "**/{name}.tsx"
+    related: "{dir}/{name}.test.tsx"
+    expect: touched
+    skipIf: missing
