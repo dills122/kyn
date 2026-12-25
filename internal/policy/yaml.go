@@ -165,8 +165,8 @@ func quoteName(s string) string {
 }
 
 // written shows a node as it was written, on one line: quotes included, an
-// explicit tag first, a value with a non-printable rune quoted with escapes,
-// and a list or mapping by name.
+// explicit tag first, a value with a non-printable rune or an empty block
+// scalar quoted with escapes, and a list or mapping by name.
 func written(n *yaml.Node) string {
 	n = resolve(n)
 	if n == nil {
@@ -179,6 +179,8 @@ func written(n *yaml.Node) string {
 	switch {
 	case !printable(n.Value):
 		out = strconv.Quote(n.Value)
+	case n.Value == "" && n.Style&(yaml.LiteralStyle|yaml.FoldedStyle) != 0:
+		out = `""` // an empty block scalar, which would otherwise show as nothing
 	case n.Tag == "!!null" && n.Value == "" && n.Style&yaml.TaggedStyle == 0:
 		out = "null"
 	case n.Style&yaml.DoubleQuotedStyle != 0:
