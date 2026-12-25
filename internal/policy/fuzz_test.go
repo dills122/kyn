@@ -41,7 +41,7 @@ func FuzzParse(f *testing.F) {
 	f.Add([]byte("version: 3\nrules:\n  a: &a\n    <<: *a\n    match: x\n"))
 	f.Add([]byte("version: 3\nrules:\n  a: &a {<<: [&b {<<: *a}], match: x, expect: none, flags: f}\n"))
 	f.Fuzz(func(t *testing.T, src []byte) {
-		checkParse(t, src)
+		_, _ = checkParse(t, src) // checkParse checks the result itself
 	})
 }
 
@@ -70,7 +70,9 @@ func checkParse(t testing.TB, src []byte) (*Policy, *Error) {
 	sources, nodes, mappings := mergeSources(src)
 	for _, m := range mappings {
 		s0 := expandCalls.Load()
-		mappingPairs(m)
+		// Only the step count matters here: an error (a cycle, a bad merge)
+		// is a valid outcome, and Parse's own error is checked below.
+		_, _, _ = mappingPairs(m)
 		if steps := expandCalls.Load() - s0; steps > int64(1+sources) {
 			t.Fatalf("expanding the mapping at %d:%d took %d steps; %d merge sources allow %d\n%s",
 				m.Line, m.Column, steps, sources, 1+sources, src)
