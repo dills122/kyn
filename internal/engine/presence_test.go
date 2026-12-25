@@ -122,6 +122,72 @@ func TestLstat(t *testing.T) {
 			wantErr: `related path "link/x.txt"` + escape,
 		},
 		{
+			name: "dangling dot-dot escape with a matching repo directory",
+			setup: func(t *testing.T, cwd, outside string) {
+				writeFile(t, filepath.Join(cwd, "d", "x.txt"))
+				if err := os.Mkdir(filepath.Join(outside, "sub"), 0o700); err != nil {
+					t.Fatalf("mkdir: %v", err)
+				}
+				symlink(t, filepath.Join(outside, "sub"), filepath.Join(cwd, "out"))
+				symlink(t, filepath.FromSlash("out/../d"), filepath.Join(cwd, "dd"))
+			},
+			rel:     "dd/x.txt",
+			wantErr: `related path "dd/x.txt"` + escape,
+		},
+		{
+			name: "dangling dot-dot escape without a repo directory",
+			setup: func(t *testing.T, cwd, outside string) {
+				if err := os.Mkdir(filepath.Join(outside, "sub"), 0o700); err != nil {
+					t.Fatalf("mkdir: %v", err)
+				}
+				symlink(t, filepath.Join(outside, "sub"), filepath.Join(cwd, "out"))
+				symlink(t, filepath.FromSlash("out/../d"), filepath.Join(cwd, "dd"))
+			},
+			rel:     "dd/x.txt",
+			wantErr: `related path "dd/x.txt"` + escape,
+		},
+		{
+			name: "link to a parent directory inside cwd",
+			setup: func(t *testing.T, cwd, _ string) {
+				writeFile(t, filepath.Join(cwd, "x.txt"))
+				if err := os.Mkdir(filepath.Join(cwd, "sub"), 0o700); err != nil {
+					t.Fatalf("mkdir: %v", err)
+				}
+				symlink(t, "..", filepath.Join(cwd, "sub", "up"))
+			},
+			rel:  "sub/up/x.txt",
+			want: true,
+		},
+		{
+			name: "contained dangling link with an absolute real-path target",
+			setup: func(t *testing.T, cwd, _ string) {
+				resolved, err := filepath.EvalSymlinks(cwd)
+				if err != nil {
+					t.Fatalf("EvalSymlinks: %v", err)
+				}
+				symlink(t, filepath.Join(resolved, "gone"), filepath.Join(cwd, "inner"))
+			},
+			rel: "inner/x.txt",
+		},
+		{
+			name: "contained dangling link with an absolute aliased target",
+			setup: func(t *testing.T, cwd, _ string) {
+				symlink(t, filepath.Join(cwd, "gone"), filepath.Join(cwd, "inner"))
+			},
+			rel: "inner/x.txt",
+		},
+		{
+			name: "backslash in a file name",
+			setup: func(t *testing.T, cwd, _ string) {
+				if runtime.GOOS == "windows" {
+					t.Skip("a backslash is a separator on Windows")
+				}
+				writeFile(t, filepath.Join(cwd, `a\b.txt`))
+			},
+			rel:  `a\b.txt`,
+			want: true,
+		},
+		{
 			name: "relative directory link inside cwd",
 			setup: func(t *testing.T, cwd, _ string) {
 				writeFile(t, filepath.Join(cwd, "real", "x.txt"))
