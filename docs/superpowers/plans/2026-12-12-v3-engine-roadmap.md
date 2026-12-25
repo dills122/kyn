@@ -43,7 +43,9 @@ blocking the matcher, which has its own hand-written rows (Plan 1, Task 2).
 
 ## Known bounds carried forward
 
-- **From Plan 1:** `Selector.RelatedShaped` is linear unless a template repeats a variable *and* has other free variables in the same segment (`{dir}/{a}-{b}-{c}-{a}.test.ts`). That case falls back to backtracking at about n³: measured 279 ms at 400 characters and 2.2 s at 800. `Selector.Bind` runs it on every changed path. **Entry condition for Plan 5:** memoize the backtracking on (part index, offset, bound values) and add that template to `TestShapeWorkBound` at 4,096 code points under 100 ms. If memoizing cannot meet that, raise a spec change for a load-time limit instead.
+- **Related-shape check (Plan 1, updated by Plan 5, Ruling R16):** Plan 5 memoized the shape check. The template this roadmap named, `{dir}/{a}-{b}-{c}-{a}.test.ts`, is now linear: 1,026, 2,050 and 4,098 steps at 1,024, 2,048 and 4,096 code points, about 1 ms. Two shapes remain superlinear: `{dir}/{a}-{b}-{c}-{b}-{a}.ts` at about n³ (about 4.9 s at 1,000 code points) and `{z}-{a}-{b}-{c}-{a}` (about 95 ms at 1,000). The check runs twice per (rule, path), once in `SetAside` and once inside `Selector.Bind`, which doubles the worst case per path.
+  - *Mitigations:* in git mode the path must exist, so NAME_MAX (255 bytes per segment) caps a free `{name}` run at about 0.08 s per path. `--files` and `--stdin` paths have no such cap, and the shape check runs before the drop step.
+  - *Open spec question:* a load-time limit on repeated variables: a template that repeats a variable may not have another free `{name}` in the same segment.
 
 ## Standing rules for every plan
 
