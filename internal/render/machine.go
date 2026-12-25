@@ -154,7 +154,8 @@ type checkstyleError struct {
 }
 
 // SARIF writes `check --format sarif` (03 §8): every rule in tool.driver.rules,
-// and one result per failure in Results order.
+// and one result per failure in Results order. The output already ends with a
+// newline; callers add none.
 func SARIF(w io.Writer, r *engine.Run) error {
 	driver := sarifDriver{
 		Name:           "kyn",
@@ -215,7 +216,8 @@ func SARIF(w io.Writer, r *engine.Run) error {
 }
 
 // RDJSON writes `check --format rdjson` (03 §8): one diagnostic per failure
-// in Results order, located at line 1, column 1 of the first source.
+// in Results order, located at line 1, column 1 of the first source. The
+// output already ends with a newline; callers add none.
 func RDJSON(w io.Writer, r *engine.Run) error {
 	kyn := rdjsonSource{Name: "kyn"}
 	diags := []rdjsonDiagnostic{}

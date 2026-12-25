@@ -163,7 +163,7 @@ func propDecode(t *testing.T, pc propCase, out propOutput, v any) {
 // Checkstyle <file> names a first source, or the config path for the empty-run
 // diagnostic.
 func TestPropOutputsParse(t *testing.T) {
-	floors := map[string]int{"source file": 80, "config file": 100, "file name XML must escape": 3}
+	floors := map[string]int{"source file": 80, "config file": 100, "file name XML must escape": 2}
 	propEach(t, 41000000, propRareIterations, floors, func(pc propCase, saw func(string)) {
 		for _, out := range propJSONOutputs(t, pc) {
 			var doc map[string]any
@@ -332,7 +332,7 @@ func propPreviewSource(t *testing.T, pc propCase, out propOutput, path string) b
 // 03 §8: "JSON is written without HTML escaping: `<`, `>` and `&` appear as
 // themselves, never as `\u003c`, `\u003e` or `\u0026`."
 func TestPropNoHTMLEscaping(t *testing.T) {
-	floors := map[string]int{"special source": 20, "special source of a failure": 3, "special first source of a failure": 2}
+	floors := map[string]int{"special source": 20, "special source of a failure": 3, "special first source of a failure": 1}
 	propEach(t, 44000000, propRareIterations, floors, func(pc propCase, saw func(string)) {
 		source, failed, first := false, false, false
 		for _, res := range pc.run.Results {

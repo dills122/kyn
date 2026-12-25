@@ -117,7 +117,8 @@ func TestMachineEdges(t *testing.T) {
 		skipped.Status, skipped.Reason, skipped.Message = engine.StatusSkipped, engine.ReasonRelatedMissing, ""
 		info := failure(&policy.Rule{ID: "n", Severity: "info", Expect: []policy.Assertion{"none"}}, "i", "", "i.go")
 		info.Status, info.Reason, info.Message = engine.StatusInfo, "", "note"
-		r := machineRun([]*policy.Rule{rule}, pass, skipped, info)
+		fail := failure(rule, "f", "f_test.go", "f.go")
+		r := machineRun([]*policy.Rule{rule}, pass, fail, skipped, info)
 		for _, f := range machineFormats {
 			got := write(t, f.name, r)
 			for _, p := range []string{"p.go", "s.go", "i.go"} {
@@ -125,6 +126,43 @@ func TestMachineEdges(t *testing.T) {
 					t.Errorf("%s carries non-failure source %q:\n%s", f.name, p, got)
 				}
 			}
+			if !strings.Contains(got, "f.go") {
+				t.Errorf("%s lacks the failure's source f.go:\n%s", f.name, got)
+			}
+		}
+
+		var s struct {
+			Runs []struct {
+				Results []struct {
+					RuleID string `json:"ruleId"`
+				} `json:"results"`
+			} `json:"runs"`
+		}
+		if err := json.Unmarshal([]byte(write(t, "sarif", r)), &s); err != nil {
+			t.Fatalf("sarif: %v", err)
+		}
+		if len(s.Runs) != 1 || len(s.Runs[0].Results) != 1 {
+			t.Errorf("sarif runs = %+v, want one run with one result", s.Runs)
+		}
+		var d struct {
+			Diagnostics []struct {
+				Location struct {
+					Path string `json:"path"`
+				} `json:"location"`
+			} `json:"diagnostics"`
+		}
+		if err := json.Unmarshal([]byte(write(t, "rdjson", r)), &d); err != nil {
+			t.Fatalf("rdjson: %v", err)
+		}
+		if len(d.Diagnostics) != 1 || d.Diagnostics[0].Location.Path != "f.go" {
+			t.Errorf("rdjson diagnostics = %+v, want one at f.go", d.Diagnostics)
+		}
+		var doc checkstyleDoc
+		if err := xml.Unmarshal([]byte(write(t, "checkstyle", r)), &doc); err != nil {
+			t.Fatalf("checkstyle: %v", err)
+		}
+		if len(doc.Files) != 1 || doc.Files[0].Name != "f.go" || len(doc.Files[0].Errors) != 1 {
+			t.Errorf("checkstyle files = %+v, want one f.go with one error", doc.Files)
 		}
 	})
 

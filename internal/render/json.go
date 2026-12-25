@@ -124,7 +124,7 @@ type previewInstanceJSON struct {
 }
 
 // CheckJSON writes `check --format json` (03 §8). With summaryOnly the
-// object has no results key.
+// object has no results key. The output already ends with a newline; callers add none.
 func CheckJSON(w io.Writer, r *engine.Run, summaryOnly bool) error {
 	doc := checkJSON{
 		OK:          r.OK,
@@ -157,6 +157,8 @@ func CheckJSON(w io.Writer, r *engine.Run, summaryOnly bool) error {
 
 // ExplainJSON writes `explain --format json` (03 §8): no ok, headline,
 // summary or flags; every result with why and trace; setAside with template.
+// explain calls engine.Evaluate with FailOnEmpty false, and its exit is
+// always 0 (Decision 7). The output already ends with a newline; callers add none.
 func ExplainJSON(w io.Writer, r *engine.Run) error {
 	doc := explainJSON{
 		InputMode:             string(r.Mode),
@@ -176,7 +178,8 @@ func ExplainJSON(w io.Writer, r *engine.Run) error {
 	return writeJSON(w, doc)
 }
 
-// PreviewJSON writes `--dry-run-resolve --format json` (03 §8, §9).
+// PreviewJSON writes `--dry-run-resolve --format json` (03 §8, §9). The
+// output already ends with a newline; callers add none.
 func PreviewJSON(w io.Writer, p *engine.Preview) error {
 	doc := previewJSON{
 		InputMode:        string(p.Mode),

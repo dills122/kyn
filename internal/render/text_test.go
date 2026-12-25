@@ -84,6 +84,33 @@ func TestTextForms(t *testing.T) {
 	tabbed := authored
 	tabbed.Message = "plain line\na\tb"
 
+	gapped := &policy.Rule{ID: "r", Severity: "error", Expect: []policy.Assertion{"touched"}, Message: "first\n\nthird", Why: "one\n\nthree"}
+	blankLine := authored
+	blankLine.Rule, blankLine.Message = gapped, "first\n\nthird"
+
+	// R12: a flag must not forge a line of its own.
+	forged := &policy.Rule{ID: "r", Severity: "warn", Expect: []policy.Assertion{"touched"}, Flags: []string{"a\nInstance: fake", "b"}}
+	forgedFlag := flagged
+	forgedFlag.Rule, forgedFlag.Flags = forged, []string{"a\nInstance: fake", "b"}
+	forgedRun := textRun(changeset.ModeGit, "NON-BLOCKING", engine.Summary{Evaluated: 1, Failed: 1, Warnings: 1}, forgedFlag)
+	forgedRun.Flags = []string{"a\nInstance: fake", "b"}
+
+	// Decision 8: a name can carry a Unicode format character (U+202E).
+	bidiName := twoSources
+	bidiName.Name = "a\u202eb"
+
+	oddTemplate := textRun(changeset.ModePaths, "PASS (nothing matched)", engine.Summary{Empty: true})
+	oddTemplate.SetAside = []engine.SetAside{{RuleID: "r", Path: "a_test.go", Template: "{dir}/{name}\u202e_test.go"}}
+
+	bidiPreview := &engine.Preview{
+		Mode: changeset.ModeGit, RemovalInfo: true,
+		ChangedFiles: []string{"a\u202eb.go", "x\u202e_test.go"}, RemovedFiles: []string{}, DroppedFiles: []string{},
+		Rules: []engine.RulePreview{{
+			RuleID: "r", SetAside: []string{"x\u202e_test.go"},
+			Instances: []engine.Instance{{Rule: touch, Name: "a\u202eb", Sources: []changeset.Change{change("a\u202eb.go", changeset.Modified)}}},
+		}},
+	}
+
 	flaggedRun := textRun(changeset.ModeGit, "NON-BLOCKING", engine.Summary{Evaluated: 1, Failed: 1, Warnings: 1}, flagged)
 	flaggedRun.Flags = []string{"a", "b"}
 
@@ -397,6 +424,114 @@ func TestTextForms(t *testing.T) {
 				"\n" +
 				"Rules: 1 evaluated, 0 passed, 1 failed, 0 info; Skipped: 0\n" +
 				"Input: git (removal information: yes)\n",
+		},
+		{
+			name: "R10: a blank message line is an empty line",
+			write: func(b *bytes.Buffer) error {
+				return CheckText(b, textRun(changeset.ModeGit, "FAIL", engine.Summary{Evaluated: 1, Failed: 1}, blankLine), false)
+			},
+			want: "FAIL\n" +
+				"Instance: r a\n" +
+				"  Status:   fail (error)\n" +
+				"  Source:   a.go\n" +
+				"  Related:  a_test.go (missing)\n" +
+				"  Expected: touched\n" +
+				"  Reason:   does not exist\n" +
+				"  Message:  first\n" +
+				"\n" +
+				"            third\n" +
+				"\n" +
+				"Rules: 1 evaluated, 0 passed, 1 failed, 0 info; Skipped: 0\n" +
+				"Input: git (removal information: yes)\n",
+		},
+		{
+			name: "R10: a blank why line is an empty line",
+			write: func(b *bytes.Buffer) error {
+				return ExplainText(b, textRun(changeset.ModeGit, "FAIL", engine.Summary{Evaluated: 1, Failed: 1}, blankLine))
+			},
+			want: "FAIL\n" +
+				"Instance: r a\n" +
+				"  Status:   fail (error)\n" +
+				"  Source:   a.go\n" +
+				"  Related:  a_test.go (missing)\n" +
+				"  Expect:   touched: fail (does not exist)\n" +
+				"  Reason:   does not exist\n" +
+				"  Message:  first\n" +
+				"\n" +
+				"            third\n" +
+				"  Why:      one\n" +
+				"\n" +
+				"            three\n" +
+				"\n" +
+				"Input: git (removal information: yes)\n",
+		},
+		{
+			name:  "R12: check quotes a flag with a newline, block and tail",
+			write: func(b *bytes.Buffer) error { return CheckText(b, forgedRun, false) },
+			want: "NON-BLOCKING\n" +
+				"Instance: r a\n" +
+				"  Status:   fail (warn)\n" +
+				"  Source:   a.go\n" +
+				"  Related:  a.txt (exists)\n" +
+				"  Expected: touched\n" +
+				"  Reason:   not touched\n" +
+				"  Message:  r: a.txt was not touched\n" +
+				"  Flags:    \"a\\nInstance: fake\", b\n" +
+				"\n" +
+				"Rules: 1 evaluated, 0 passed, 1 failed, 0 info; Skipped: 0\n" +
+				"Flags: \"a\\nInstance: fake\", b\n" +
+				"Input: git (removal information: yes)\n",
+		},
+		{
+			name:  "R12: explain quotes a flag with a newline, block and tail",
+			write: func(b *bytes.Buffer) error { return ExplainText(b, forgedRun) },
+			want: "NON-BLOCKING\n" +
+				"Instance: r a\n" +
+				"  Status:   fail (warn)\n" +
+				"  Source:   a.go\n" +
+				"  Related:  a.txt (exists)\n" +
+				"  Expect:   exists: pass\n" +
+				"            touched: fail (not touched)\n" +
+				"  Reason:   not touched\n" +
+				"  Message:  r: a.txt was not touched\n" +
+				"  Flags:    \"a\\nInstance: fake\", b\n" +
+				"\n" +
+				"Flags: \"a\\nInstance: fake\", b\n" +
+				"Input: git (removal information: yes)\n",
+		},
+		{
+			name: "Decision 8: an instance name with a format character is quoted",
+			write: func(b *bytes.Buffer) error {
+				return CheckText(b, textRun(changeset.ModeGit, "FAIL", engine.Summary{Evaluated: 1, Failed: 1}, bidiName), false)
+			},
+			want: "FAIL\n" +
+				"Instance: r \"a\\u202eb\"\n" +
+				"  Status:   fail (error)\n" +
+				"  Source:   a.go\n" +
+				"            a.ts\n" +
+				"  Related:  a_test.go (missing)\n" +
+				"  Expected: touched\n" +
+				"  Reason:   does not exist\n" +
+				"  Message:  r: a_test.go does not exist\n" +
+				"\n" +
+				"Rules: 1 evaluated, 0 passed, 1 failed, 0 info; Skipped: 0\n" +
+				"Input: git (removal information: yes)\n",
+		},
+		{
+			name:  "explain Decision 8: set-aside template quoted",
+			write: func(b *bytes.Buffer) error { return ExplainText(b, oddTemplate) },
+			want: "PASS (nothing matched)\n" +
+				"Set aside: r a_test.go has the shape of \"{dir}/{name}\\u202e_test.go\", so it is not a source\n" +
+				"Input: paths (no removal information)\n",
+		},
+		{
+			name:  "preview Decision 8: instance name and set aside quoted",
+			write: func(b *bytes.Buffer) error { return PreviewText(b, bidiPreview, false) },
+			want: "Input: git (removal information: yes)\n" +
+				"Changed: 2; removed: 0; dropped: 0\n" +
+				"r: 1\n" +
+				"  \"a\\u202eb\": \"a\\u202eb.go\"\n" +
+				"  set aside: \"x\\u202e_test.go\"\n",
 		},
 	}
 	for _, c := range cases {

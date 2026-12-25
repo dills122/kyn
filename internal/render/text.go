@@ -38,18 +38,26 @@ func (t *textWriter) line(format string, args ...any) {
 
 // field writes a block field: the label padded to the value column, then
 // the first value, then each further value on its own line at that column.
-// A label that fills the column (ChangeType:) is followed by one space.
+// A label that fills the column (ChangeType:) is followed by one space. An
+// empty value is written without the padding, so no line ends in blanks: an
+// empty first value leaves the bare label, an empty further value an empty
+// line.
 func (t *textWriter) field(label string, values ...string) {
 	head := fmt.Sprintf("  %-10s", label+":")
 	if len(label)+1 >= 10 {
 		head = "  " + label + ": "
 	}
 	for i, v := range values {
-		if i == 0 {
+		switch {
+		case v == "" && i == 0:
+			t.line("%s", strings.TrimRight(head, " "))
+		case v == "":
+			t.line("")
+		case i == 0:
 			t.line("%s%s", head, v)
-			continue
+		default:
+			t.line("%s%s", indent, v)
 		}
-		t.line("%s%s", indent, v)
 	}
 }
 
@@ -85,6 +93,8 @@ func CheckText(w io.Writer, r *engine.Run, showPasses bool) error {
 
 // ExplainText writes `explain --format text` (03 §8): the headline, every
 // result's block with its trace, then the tail. There is no counts line.
+// explain calls engine.Evaluate with FailOnEmpty false, and its exit is
+// always 0 (Decision 7).
 func ExplainText(w io.Writer, r *engine.Run) error {
 	t := newTextWriter(w)
 	t.line("%s", r.HeadlineText)
@@ -93,7 +103,7 @@ func ExplainText(w io.Writer, r *engine.Run) error {
 	}
 	aside := make([]string, 0, len(r.SetAside))
 	for _, a := range r.SetAside {
-		aside = append(aside, a.RuleID+" "+engine.Display(a.Path)+" has the shape of "+a.Template+", so it is not a source")
+		aside = append(aside, a.RuleID+" "+engine.Display(a.Path)+" has the shape of "+engine.Display(a.Template)+", so it is not a source")
 	}
 	t.tail(aside, "; ", r)
 	return t.flush()
@@ -152,7 +162,7 @@ func (t *textWriter) block(res *engine.Result, explain bool) {
 		t.field("Message", lines...)
 	}
 	if len(res.Flags) > 0 {
-		t.field("Flags", strings.Join(res.Flags, ", "))
+		t.field("Flags", strings.Join(displayAll(res.Flags), ", ")) // Ruling R12
 	}
 	if explain && res.Rule != nil {
 		t.field("Why", authoredLines(res.Rule.Why)...)
@@ -196,7 +206,7 @@ func (t *textWriter) trace(res *engine.Result) {
 func (t *textWriter) tail(aside []string, asideSep string, r *engine.Run) {
 	t.list("Set aside", aside, asideSep)
 	t.list("Without instances", r.RulesWithoutInstances, ", ")
-	t.list("Flags", r.Flags, ", ")
+	t.list("Flags", displayAll(r.Flags), ", ") // Ruling R12
 	t.line("%s", inputLine(r.Mode, r.RemovalInfo))
 }
 
@@ -285,7 +295,7 @@ func displaySources(cs []changeset.Change) []string {
 	return out
 }
 
-// displayAll passes every path through engine.Display.
+// displayAll passes every path, or flag, through engine.Display.
 func displayAll(ps []string) []string {
 	out := make([]string, 0, len(ps))
 	for _, p := range ps {
