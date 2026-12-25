@@ -153,11 +153,8 @@ The page must have both terminals and a config.
   (`docsVocabulary` in `docs_test.go`). `upgrade.md` and
   `releases/v0.2.0.md` are exempt.
 
-### Pages not yet rewritten
-
-`docsPending` in `docs_test.go` lists the pages the tests skip. Remove a page
-when you rewrite it: `TestDocsPending` fails for a listed page that passes
-every check, and logs what each listed page still fails (`-v`).
+The tests fail if they find no complete config or no marked block in any live
+page.
 
 ## Goldens
 

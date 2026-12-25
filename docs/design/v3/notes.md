@@ -217,10 +217,15 @@ so the combination is rejected outright, as the other two reviews' tables show.
 1. OS7 and OS16 are fixed in v2 (PRs #51 and #52). OS11 (`api` preset) and OS12
    (`PASS` above a failure count) remain in v2 and are resolved by the cutover.
 2. A glob-valued `related` is deferred (D47).
-3. `docs/site/getting-started.md` teaches v2 and needs a v3 rewrite at cutover.
-4. A JSON Schema ships with the loader, CI-checked against it (D20).
-5. Before release, the set-aside measurement in `07` is run once; if production
-   files are commonly set aside, the shape is revisited then.
+3. (Done, Plan 7.) `docs/site/getting-started.md` teaches v3, and the e2e docs
+   test runs it.
+4. (Done, Plan 7.) The JSON Schema (D20) is `docs/site/schema/v3.json`, tested
+   against the loader.
+5. (Run, Plan 7; one point open.) The set-aside measurement in `07` covered
+   9,070 commits of six repositories and found no production file set aside, so
+   the shape stays; the results are in `docs/site/releases/v0.2.0.md`. Not
+   decided: whether okhttp, which keeps its tests in a separate tree, satisfies
+   "a Kotlin or Java project with tests beside sources".
 6. (Decided, maintainer, 2026-12-25.) A `related` variable used more than once
    is the only variable in every segment that contains it (`04` rule 3). Without
    the limit, the related shape of `{dir}/{a}-{b}-{c}-{b}-{a}.ts` took 10 s on

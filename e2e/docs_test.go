@@ -24,11 +24,6 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-// docsPending names the live files not yet rewritten for v3. They are skipped,
-// and TestDocsPending fails for one that would pass every check, so the list
-// only shrinks. One entry per line, sorted.
-var docsPending = []string{}
-
 // The files whose subject is the v2 format or an older release.
 var (
 	docsVocabularyExempt = []string{"docs/site/releases/v0.2.0.md", "docs/site/upgrade.md"}
@@ -471,22 +466,20 @@ func docsLoadPage(t *testing.T, name string) *docsPage {
 	}
 }
 
-// docsCheckedPages is every live page not in docsPending.
-func docsCheckedPages(t *testing.T) []*docsPage {
+// docsLivePages is every live page, parsed.
+func docsLivePages(t *testing.T) []*docsPage {
 	t.Helper()
 	var pages []*docsPage
 	for _, name := range docsLiveNames(t) {
-		if !slices.Contains(docsPending, name) {
-			pages = append(pages, docsLoadPage(t, name))
-		}
+		pages = append(pages, docsLoadPage(t, name))
 	}
 	return pages
 }
 
-// docsCheckAll runs one checker over every checked page.
+// docsCheckAll runs one checker over every live page.
 func docsCheckAll(t *testing.T, check func(*docsPage) []docsProblem) {
 	t.Helper()
-	for _, p := range docsCheckedPages(t) {
+	for _, p := range docsLivePages(t) {
 		docsReport(t, check(p))
 	}
 }
@@ -1272,22 +1265,23 @@ func TestDocsLandingPage(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("the terminals show bash commands")
 	}
-	if !slices.Contains(docsPending, docsLanding) {
-		docsReport(t, checkLanding(t, docsLoadPage(t, docsLanding)))
-	}
+	docsReport(t, checkLanding(t, docsLoadPage(t, docsLanding)))
 }
 
 func TestDocsFences(t *testing.T) { docsCheckAll(t, checkFences) }
 
 func TestDocsConfigsLoad(t *testing.T) {
 	loaded := 0
-	for _, p := range docsCheckedPages(t) {
+	for _, p := range docsLivePages(t) {
 		for _, b := range p.blocks {
 			if docsIsConfig(b) {
 				loaded++
 			}
 		}
 		docsReport(t, checkConfigs(t, p))
+	}
+	if loaded == 0 {
+		t.Error("no live page has a complete config, so nothing was checked")
 	}
 	t.Logf("%d complete configs", loaded)
 }
@@ -1296,15 +1290,21 @@ func TestDocsExamplesRun(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("the marked blocks are bash scripts")
 	}
-	for _, p := range docsCheckedPages(t) {
+	marked := 0
+	for _, p := range docsLivePages(t) {
 		r := newDocsRunner(t, p)
 		for _, i := range r.marked() {
+			marked++
 			b := p.blocks[i]
 			t.Run(fmt.Sprintf("%s:%d %s", p.name, b.line, b.marker), func(t *testing.T) {
 				docsReport(t, r.run(t, i))
 			})
 		}
 	}
+	if marked == 0 {
+		t.Error("no live page has a marked block, so nothing was run")
+	}
+	t.Logf("%d marked blocks", marked)
 }
 
 func TestDocsOutputIsRun(t *testing.T) { docsCheckAll(t, checkOutputIsRun) }
@@ -1342,51 +1342,6 @@ func TestDocsPresets(t *testing.T) {
 		if !slices.ContainsFunc(p.blocks, func(b docsBlock) bool { return docsIsConfig(b) && b.content() == want }) {
 			t.Errorf("%s has no yaml block equal to internal/cli/presets/%s", p.name, filepath.Base(file))
 		}
-	}
-}
-
-// TestDocsPending: docsPending names live files that still fail a check.
-func TestDocsPending(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("the marked blocks are bash scripts")
-	}
-	if !slices.IsSorted(docsPending) || len(slices.Compact(slices.Clone(docsPending))) != len(docsPending) {
-		t.Errorf("docsPending is not sorted and unique")
-	}
-	live := docsLiveNames(t)
-	help := docsHelpFlags(t)
-	setLine, gitLine := docsProducer(t)
-	release := docsRelease(t)
-	for _, name := range docsPending {
-		if !slices.Contains(live, name) {
-			t.Errorf("docsPending: %s is not a live file; remove it", name)
-			continue
-		}
-		p := docsLoadPage(t, name)
-		var failing []string
-		for _, check := range []struct {
-			name     string
-			problems []docsProblem
-		}{
-			{"fences", checkFences(p)},
-			{"configs", checkConfigs(t, p)},
-			{"examples", checkExamples(t, p)},
-			{"output", checkOutputIsRun(p)},
-			{"flags", checkFlags(p, help)},
-			{"vocabulary", checkVocabulary(p)},
-			{"piped-input", checkPipedInput(p, setLine, gitLine)},
-			{"version-pins", checkVersionPins(p, release)},
-			{"landing", checkLanding(t, p)},
-		} {
-			if len(check.problems) > 0 {
-				failing = append(failing, fmt.Sprintf("%s (%d)", check.name, len(check.problems)))
-			}
-		}
-		if len(failing) == 0 {
-			t.Errorf("%s passes every check: remove it from docsPending in e2e/docs_test.go", name)
-			continue
-		}
-		t.Logf("%s fails: %s", name, strings.Join(failing, ", "))
 	}
 }
 
