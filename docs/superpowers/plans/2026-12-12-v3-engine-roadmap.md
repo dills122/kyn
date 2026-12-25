@@ -4,7 +4,7 @@
 `06-cutover.md`, "Order of work"; the gates follow `07-conformance.md`.
 
 The design spans six subsystems, so the build is split into seven plans. Each
-plan produces working, tested code on its own. Plans 1 (matcher), 2 (contracts) and 4 (change collection) are written in detail. Each later plan is written when its
+plan produces working, tested code on its own. Plans 1 (matcher), 2 (contracts), 3 (policy loader), 4 (change collection) and 5 (engine and renderers) are written in detail. Each later plan is written when its
 predecessors land, against the interfaces they actually ship.
 
 ## Approach: build beside v2, cut over once
