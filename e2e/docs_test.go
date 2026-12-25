@@ -125,11 +125,32 @@ var (
 	docsListMarker  = regexp.MustCompile(`^(?:[-*+]|\d{1,9}[.)])[ \t]+`)
 	docsFenceOpen   = regexp.MustCompile("^(`{3,}|~{3,})(.*)$")
 	docsInlineCode  = regexp.MustCompile("`[^`]*`")
-	docsMarkerHint  = regexp.MustCompile(`(?i)<!--\s*kyn[-_ ]?run`)
+	docsComment     = regexp.MustCompile(`(?s)<!--.*?(?:-->|$)`)
+	docsMarkerHint  = regexp.MustCompile(`(?i)^<!--\s*kyn\b|kyn[-_:.]?run|run[-_:.]?kyn`)
 	docsMarkerLine  = regexp.MustCompile(`^\s*<!--\s*kyn-run:\s*(.*?)\s*-->\s*$`)
 	docsMarkerAttr  = regexp.MustCompile(`^\s*([a-z]+)=("[^"]*"|[^\s"]+)`)
 	docsSimpleName  = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)
 )
+
+// docsMeansMarker reports whether an HTML comment was meant as a kyn-run
+// marker, however it is spelled.
+func docsMeansMarker(comment string) bool { return docsMarkerHint.MatchString(comment) }
+
+// docsSplitMarkers reports marker comments that are split over lines, which no
+// single line would show. prose holds the lines outside fences.
+func docsSplitMarkers(p *docsPage, prose []string) []docsProblem {
+	text := strings.Join(prose, "\n")
+	var problems []docsProblem
+	for _, at := range docsComment.FindAllStringIndex(text, -1) {
+		comment := text[at[0]:at[1]]
+		first, _, split := strings.Cut(comment, "\n")
+		if split && docsMeansMarker(comment) && !docsMeansMarker(first) {
+			problems = append(problems, p.problem(1+strings.Count(text[:at[0]], "\n"),
+				"bad kyn-run marker: the comment is split over lines; write it on one line"))
+		}
+	}
+	return problems
+}
 
 // docsParseMarkdown finds the fenced code blocks of text, at any indentation,
 // so that fences in lists, admonitions, tabs and block quotes count, and
@@ -143,6 +164,7 @@ func docsParseMarkdown(name, text string) *docsPage {
 		indent  int
 		quotes  int
 		pending *docsMarker
+		prose   = make([]string, len(lines))
 	)
 	end := func(closed bool) {
 		block.closed = closed
@@ -221,7 +243,8 @@ func docsParseMarkdown(name, text string) *docsPage {
 			continue
 		}
 		unused()
-		if !docsMarkerHint.MatchString(docsInlineCode.ReplaceAllString(rest, "")) {
+		prose[i] = docsInlineCode.ReplaceAllString(rest, "")
+		if !slices.ContainsFunc(docsComment.FindAllString(prose[i], -1), docsMeansMarker) {
 			continue
 		}
 		marker, err := docsParseMarker(rest)
@@ -237,6 +260,7 @@ func docsParseMarkdown(name, text string) *docsPage {
 		end(false)
 	}
 	unused()
+	p.problems = append(p.problems, docsSplitMarkers(p, prose)...)
 	return p
 }
 
@@ -646,7 +670,7 @@ func (r *docsRunner) run(t *testing.T, i int) []docsProblem {
 	if code != m.exit {
 		return fail(b.line, "the block (%s) exited %d, want %d%s", m, code, m.exit, output)
 	}
-	if i+1 >= len(p.blocks) || p.blocks[i+1].lang != "text" {
+	if i+1 >= len(p.blocks) || !docsIsOutput(p.blocks[i+1]) {
 		return nil
 	}
 	shown := p.blocks[i+1]
@@ -665,8 +689,8 @@ func (r *docsRunner) run(t *testing.T, i int) []docsProblem {
 		}
 		return strconv.Quote(lines[n])
 	}
-	return fail(shown.line+1+n, "the text block is not the stdout of the block at line %d: the page has %s, kyn printed %s\n"+
-		"the whole stdout is:\n%s--- stderr ---\n%s", b.line, at(want), at(have), stdout, stderr)
+	return fail(shown.line+1+n, "the %s block is not the stdout of the block at line %d: the page has %s, kyn printed %s\n"+
+		"the whole stdout is:\n%s--- stderr ---\n%s", shown.lang, b.line, at(want), at(have), stdout, stderr)
 }
 
 func docsWriteFile(t *testing.T, name, content string) {
@@ -703,23 +727,31 @@ func docsCopyTree(t *testing.T, from, to string) {
 
 // --- Output -------------------------------------------------------------
 
-var docsHeadline = regexp.MustCompile(`^(PASS|FAIL|NON-BLOCKING)($|[^\w-])`)
+var docsHeadline = regexp.MustCompile(`^[ \t]*(PASS|FAIL|NON-BLOCKING)($|[^\w-])`)
 
-// checkOutputIsRun requires a block that starts with a report headline to be a
-// text block following a marked block, so that the output is checked.
+// docsIsOutput reports whether a block after a marked one is compared with its
+// stdout.
+func docsIsOutput(b docsBlock) bool { return b.marker == nil && (b.lang == "text" || b.lang == "json") }
+
+// checkOutputIsRun rejects shown output that nothing compares: after a marked
+// block an output fence in a language that is not compared, and anywhere else a
+// text block or a report headline.
 func checkOutputIsRun(p *docsPage) []docsProblem {
 	if path.Ext(p.name) == ".html" {
 		return nil
 	}
 	var problems []docsProblem
 	for i, b := range p.blocks {
-		first := slices.IndexFunc(b.lines, func(l string) bool { return strings.TrimSpace(l) != "" })
-		if first < 0 || !docsHeadline.MatchString(b.lines[first]) {
-			continue
-		}
-		if b.lang != "text" || i == 0 || p.blocks[i-1].marker == nil {
-			problems = append(problems, p.problem(b.line, "report output that nothing runs: make it a text block "+
-				"and put a bash block with a kyn-run marker just before it"))
+		after := i > 0 && p.blocks[i-1].marker != nil
+		switch {
+		case b.marker != nil, after && docsIsOutput(b):
+		case after && slices.Contains([]string{"", "console", "txt", "sarif"}, b.lang):
+			problems = append(problems, p.problem(b.line, "after a marked block, output must be a text or json "+
+				"block so that it is compared; this one is %q", b.lang))
+		case b.lang == "text",
+			b.lang != "yaml" && b.lang != "yml" && slices.ContainsFunc(b.lines, docsHeadline.MatchString):
+			problems = append(problems, p.problem(b.line, "output that nothing runs: put a bash block with a "+
+				"kyn-run marker just before it, as a text block; a text block is always output"))
 		}
 	}
 	return problems
@@ -787,9 +819,9 @@ var (
 	docsKynImage    = regexp.MustCompile(`^ghcr\.io/[^/]+/kyn([:@].*)?$`)
 )
 
-// docsPipelines splits a command line into commands and each command into the
-// words of its pipeline stages. Quotes are dropped and redirections removed.
-func docsPipelines(line string) [][][]string {
+// docsSplitCommands splits a command line at ;, &&, ||, & and #, with
+// redirections removed.
+func docsSplitCommands(line string) []string {
 	line = docsPlaceholder.ReplaceAllString(line, "X")
 	// A redirection's target is dropped, unless it is kyn: then the > was a
 	// prompt.
@@ -799,8 +831,14 @@ func docsPipelines(line string) [][][]string {
 		}
 		return " "
 	})
+	return docsCommandEnd.Split(line, -1)
+}
+
+// docsPipelines splits a command line into commands and each command into the
+// words of its pipeline stages. Quotes are dropped.
+func docsPipelines(line string) [][][]string {
 	var pipelines [][][]string
-	for _, command := range docsCommandEnd.Split(line, -1) {
+	for _, command := range docsSplitCommands(line) {
 		var stages [][]string
 		for _, stage := range strings.Split(command, "|") {
 			stage = strings.NewReplacer("(", " ", ")", " ").Replace(stage)
@@ -905,10 +943,19 @@ func docsProducer(t *testing.T) (string, string) {
 	return lines[0], lines[1]
 }
 
-// checkPipedInput rejects --name-only in code, and any pipe from git into kyn
-// that does not start with the recipe's producer lines.
+// checkPipedInput rejects --name-only in code, and any pipe from git into kyn,
+// other than into a preview, that does not start with the recipe's producer
+// lines.
 func checkPipedInput(p *docsPage, setLine, gitLine string) []docsProblem {
 	var problems []docsProblem
+	noProducer := func(line int) {
+		found := p.problem(line,
+			"git is piped into kyn without the producer lines of 02-semantics.md section 6; want exactly\n%s\n%s",
+			setLine, gitLine)
+		if !slices.Contains(problems, found) {
+			problems = append(problems, found)
+		}
+	}
 	for _, b := range p.blocks {
 		for i, line := range b.lines {
 			if strings.Contains(line, "--name-only") {
@@ -929,9 +976,10 @@ func checkPipedInput(p *docsPage, setLine, gitLine string) []docsProblem {
 				indentOf(b.lines[git]) == indentOf(b.lines[git-1]) {
 				continue
 			}
-			problems = append(problems, p.problem(b.line+1+git,
-				"git is piped into kyn without the producer lines of 02-semantics.md section 6; want exactly\n%s\n%s",
-				setLine, gitLine))
+			noProducer(b.line + 1 + git)
+		}
+		for _, git := range docsGroupPipes(b.lines) {
+			noProducer(b.line + 1 + git)
 		}
 	}
 	return problems
@@ -939,26 +987,103 @@ func checkPipedInput(p *docsPage, setLine, gitLine string) []docsProblem {
 
 var docsSubstitution = regexp.MustCompile(`(<\(|\$\()\s*git\s`)
 
-// docsPipesGit reports whether a command line hands git's output to kyn check
-// or explain.
+// docsPipesGit reports whether a command line hands git's output to a kyn
+// check or explain that evaluates it.
 func docsPipesGit(line string) bool {
 	for _, pipeline := range docsPipelines(line) {
 		git := false
 		for _, words := range pipeline {
-			if git && docsReadsPaths(words) {
+			if git && docsGatesPaths(words) {
 				return true
 			}
 			git = git || slices.ContainsFunc(words, func(w string) bool { return path.Base(w) == "git" })
 		}
 	}
 	// kyn check --files "$(git ...)" and kyn check --stdin < <(git ...)
-	return docsSubstitution.MatchString(line) && docsReadsPaths(strings.Fields(docsQuotes.Replace(line)))
+	return slices.ContainsFunc(docsSplitCommands(line), func(command string) bool {
+		return docsSubstitution.MatchString(command) && docsGatesPaths(strings.Fields(docsQuotes.Replace(command)))
+	})
 }
 
-// docsReadsPaths reports whether words run kyn check or explain.
-func docsReadsPaths(words []string) bool {
+// docsGatesPaths reports whether words run kyn check or explain, other than as
+// a --dry-run-resolve preview, which lists what paths resolve to and gates
+// nothing.
+func docsGatesPaths(words []string) bool {
 	kyn := slices.IndexFunc(words, docsIsKyn)
-	return kyn >= 0 && slices.ContainsFunc(words[kyn+1:], func(w string) bool { return w == "check" || w == "explain" })
+	if kyn < 0 {
+		return false
+	}
+	words = words[kyn+1:]
+	preview := slices.ContainsFunc(words, func(w string) bool {
+		name, value, given := strings.Cut(w, "=")
+		on, err := strconv.ParseBool(value)
+		return name == "--dry-run-resolve" && (!given || err == nil && on)
+	})
+	return !preview && (slices.Contains(words, "check") || slices.Contains(words, "explain"))
+}
+
+var (
+	docsShellComment = regexp.MustCompile(`(^|[ \t])#.*$`)
+	docsGitWord      = regexp.MustCompile(`(?:^|[\s;&|({])(git)(?:$|\s)`)
+	docsPipeNext     = regexp.MustCompile(`^(?:[ \t]|\\?\n)*\|`)
+	docsContinued    = regexp.MustCompile(`[ \t]*(\\\n|\|[ \t]*\n|\n[ \t]*\|)[ \t]*`)
+)
+
+// docsGroupPipes finds a { ...; } or ( ... ) group, on one line or several,
+// that runs git and is piped into kyn: splitting at ; would part git from the
+// pipe. It returns the index of each such group's first git line.
+func docsGroupPipes(lines []string) []int {
+	code := make([]string, len(lines))
+	for i, line := range lines {
+		code[i] = docsShellComment.ReplaceAllString(line, "$1")
+	}
+	text := strings.Join(code, "\n")
+	var found, open []int
+	for i := range len(text) {
+		var opener byte
+		switch text[i] {
+		case '{', '(':
+			open = append(open, i)
+			continue
+		case '}':
+			opener = '{'
+		case ')':
+			opener = '('
+		default:
+			continue
+		}
+		// A stray opener, as in a quoted "(", is dropped with the match.
+		at := len(open) - 1
+		for at >= 0 && text[open[at]] != opener {
+			at--
+		}
+		if at < 0 {
+			continue
+		}
+		start := open[at]
+		open = open[:at]
+		git := docsGitWord.FindStringSubmatchIndex(text[start+1 : i])
+		pipe := docsPipeNext.FindString(text[i+1:])
+		if git == nil || pipe == "" {
+			continue
+		}
+		after := text[i+1+len(pipe):]
+		if strings.HasPrefix(after, "|") {
+			continue // ||
+		}
+		after = strings.TrimLeft(after, " \t\n\\")
+		after = docsContinued.ReplaceAllStringFunc(after, func(join string) string {
+			if strings.Contains(join, "|") {
+				return " | "
+			}
+			return " "
+		})
+		after, _, _ = strings.Cut(after, "\n")
+		if pipelines := docsPipelines(after); slices.ContainsFunc(pipelines[0], docsGatesPaths) {
+			found = append(found, strings.Count(text[:start+1+git[2]], "\n"))
+		}
+	}
+	return found
 }
 
 // --- Vocabulary ---------------------------------------------------------
@@ -1009,10 +1134,17 @@ func checkVocabulary(p *docsPage) []docsProblem {
 var docsPins = []*regexp.Regexp{
 	regexp.MustCompile(`\bkyn[@=]v?(\d+\.\d+\.\d+)`),
 	regexp.MustCompile(`\bkyn[_-]v?(\d+\.\d+\.\d+)`),
-	regexp.MustCompile(`ghcr\.io/[\w.-]+/kyn:v?(\d+\.\d+\.\d+)`),
+	regexp.MustCompile(`\bkyn:v?(\d+\.\d+(?:\.\d+)?)`), // an image tag
 	regexp.MustCompile(`releases/download/v?(\d+\.\d+\.\d+)`),
-	regexp.MustCompile(`\bVERSION=["']?v?(\d+\.\d+\.\d+)`),
-	regexp.MustCompile(`DylanSteele\.Kyn\b.*--version[ =]v?(\d+\.\d+\.\d+)`),
+	regexp.MustCompile(`\bkyn/releases/tag/v?(\d+\.\d+\.\d+)`),
+	regexp.MustCompile(`(?i)\bKYN_VERSION["']?\s*[:=]\s*["']?v?(\d+\.\d+(?:\.\d+)?)`),
+	// VERSION and PowerShell's $Version, but not GO_VERSION, go-version or the
+	// version key of another tool's YAML.
+	regexp.MustCompile(`(?:^|[^\w.$-])VERSION["']?\s*[:=]\s*["']?v?(\d+\.\d+\.\d+)`),
+	regexp.MustCompile(`(?i)\$Version\s*=\s*["']?v?(\d+\.\d+\.\d+)`),
+	regexp.MustCompile(`\bgit\s+(?:tag|push\s+[\w./-]+)(?:\s+-[\w-]+)*\s+(?:refs/tags/)?v(\d+\.\d+\.\d+)`),
+	regexp.MustCompile(`\bgh\s+release\s+(?:download|view)(?:\s+-[\w-]+)*\s+v(\d+\.\d+\.\d+)`),
+	regexp.MustCompile(`DylanSteele\.Kyn\b.*(?:--version|\s-v)[ =]+v?(\d+\.\d+\.\d+)`),
 }
 
 // docsRelease is extra.release.version of mkdocs.yml, without its v.
@@ -1235,6 +1367,15 @@ func TestDocsFencesChecker(t *testing.T) {
 		{name: "dedented", markdown: "- a\n\n    ```bash\nx\n    ```\n", want: []string{"4: indented less"}},
 		{name: "a blank line after the marker", markdown: "<!-- kyn-run: session=a -->\n\n" + bash, want: []string{"1: not on the line directly above"}},
 		{name: "a marker at the end", markdown: "<!-- kyn-run: session=a -->", want: []string{"1: not on the line directly above"}},
+		{name: "a colon for the hyphen", markdown: "<!-- kyn:run: session=a -->\n" + bash, want: []string{"1: bad kyn-run marker"}},
+		{name: "a dot for the hyphen", markdown: "<!-- kyn.run: session=a -->\n" + bash, want: []string{"1: bad kyn-run marker"}},
+		{name: "words swapped", markdown: "<!-- run-kyn: session=a -->\n" + bash, want: []string{"1: bad kyn-run marker"}},
+		{name: "letters swapped", markdown: "<!-- kyn-rnu: session=a -->\n" + bash, want: []string{"1: bad kyn-run marker"}},
+		{name: "not at the start", markdown: "<!-- the kyn-run: session=a -->\n" + bash, want: []string{"1: bad kyn-run marker"}},
+		{name: "split over lines", markdown: "<!--\nkyn-run: session=a -->\n" + bash, want: []string{"1: split over lines"}},
+		{name: "split in a block quote", markdown: "> <!--\n> Kyn run\n> -->\n", want: []string{"1: split over lines"}},
+		{name: "cut after the name", markdown: "<!-- kyn-run:\nsession=a -->\n" + bash, want: []string{"1: whole line"}},
+		{name: "other comments", markdown: "<!-- more --> A kyn-run marker.\n<!--\nA note about kyn.\n-->\n" + bash},
 		{name: "above sh", markdown: "<!-- kyn-run: session=a -->\n" + docsFence("sh", "x"), want: []string{"1: must be above a bash block"}},
 		{name: "misspelled", markdown: "<!-- kyn_run: session=a -->\n" + bash, want: []string{"1: bad kyn-run marker"}},
 		{name: "after text", markdown: "Run: <!-- kyn-run: session=a -->\n" + bash, want: []string{"1: whole line"}},
@@ -1311,6 +1452,11 @@ func TestDocsExamplesChecker(t *testing.T) {
 			markdown: marked("session=a", "false") + marked("session=a", "true"),
 			want:     []string{"2: exited 1", `6: not run: session "a" already failed at line 2`},
 		},
+		{name: "JSON output", markdown: marked("session=a", "echo '{}'") + docsFence("json", "{}")},
+		{
+			name: "wrong JSON output", markdown: marked("session=a", "echo '{}'") + docsFence("json", "[]"),
+			want: []string{`6: the page has "[]\n", kyn printed "{}\n"`},
+		},
 		{name: "a project", markdown: marked("project=go-api", "cat go.mod >/dev/null", "test -f kyn.config.yaml")},
 		{name: "no such project", markdown: marked("project=nonesuch", "true"), want: []string{"1: no e2e/projects/nonesuch"}},
 		{name: "no config above", markdown: marked(`files="a"`, "true") + config, want: []string{"1: needs a complete config"}},
@@ -1322,10 +1468,23 @@ func TestDocsOutputChecker(t *testing.T) {
 	marked := "<!-- kyn-run: session=a -->\n" + docsFence("bash", "kyn check") // lines 1 to 4
 	cases := []docsCase{
 		{name: "after a marked block", markdown: marked + "Then:\n\n" + docsFence("text", "NON-BLOCKING", "x")},
-		{name: "not output", markdown: docsFence("text", "PASSWORD")},
+		{name: "JSON after a marked block", markdown: marked + docsFence("json", "{}")},
+		{name: "a command after a marked block", markdown: marked + docsFence("bash", "ls") + docsFence("", "layout")},
+		{name: "not output", markdown: docsFence("", "PASSWORD") + docsFence("json", "{}") + docsFence("sh", "--- FAIL: x")},
+		{name: "a config", markdown: docsFence("yaml", "message: |", "  FAIL") + docsFence("yml", "PASS: 1")},
+		{name: "a marked command", markdown: "<!-- kyn-run: session=a -->\n" + docsFence("bash", "cat <<X", "FAIL", "X")},
 		{name: "unmarked", markdown: docsFence("bash", "kyn check") + docsFence("text", "PASS"), want: []string{"4: nothing runs"}},
+		{name: "a text block alone", markdown: docsFence("text", "changed files"), want: []string{"1: nothing runs"}},
 		{name: "alone", markdown: docsFence("text", "", "FAIL"), want: []string{"1: nothing runs"}},
-		{name: "not a text block", markdown: marked + docsFence("", "PASS (nothing matched)"), want: []string{"5: nothing runs"}},
+		{name: "a transcript", markdown: docsFence("console", "$ kyn check", "FAIL"), want: []string{"1: nothing runs"}},
+		{name: "a shell transcript", markdown: docsFence("sh", "$ kyn check", "PASS (nothing matched)"), want: []string{"1: nothing runs"}},
+		{name: "an indented headline", markdown: docsFence("", "output:", "    NON-BLOCKING"), want: []string{"1: nothing runs"}},
+		{name: "a headline in JSON", markdown: docsFence("json", "FAIL"), want: []string{"1: nothing runs"}},
+		{name: "unlabelled after marked", markdown: marked + docsFence("", "x"), want: []string{"5: after a marked block"}},
+		{name: "console after marked", markdown: marked + docsFence("console", "x"), want: []string{"5: after a marked block"}},
+		{name: "txt after marked", markdown: marked + "Prints:\n\n" + docsFence("txt", "x"), want: []string{"7: after a marked block"}},
+		{name: "sarif after marked", markdown: marked + docsFence("sarif", "{}"), want: []string{"5: after a marked block"}},
+		{name: "a headline after marked", markdown: marked + docsFence("", "PASS (nothing matched)"), want: []string{"5: after a marked block"}},
 		{
 			name: "a second block", markdown: marked + docsFence("text", "PASS") + docsFence("text", "FAIL"),
 			want: []string{"8: nothing runs"},
@@ -1406,6 +1565,42 @@ func TestDocsPipedInputChecker(t *testing.T) {
 			want: []string{"2: without the producer lines"},
 		},
 		{
+			name: "a preview", markdown: docsFence("bash", "git ls-files | kyn check --stdin --dry-run-resolve --fail-on-empty",
+				"git ls-files | sort | kyn check --dry-run-resolve=true --stdin", `kyn check --dry-run-resolve --files "$(git ls-files)"`,
+				"kyn check --stdin --dry-run-resolve < <(git ls-files)", "{ git diff main; git ls-files -o; } | kyn check --stdin --dry-run-resolve"),
+		},
+		{
+			name: "a preview turned off", markdown: docsFence("sh", "git ls-files | kyn check --stdin --dry-run-resolve=false"),
+			want: []string{"2: without the producer lines"},
+		},
+		{
+			name: "a preview elsewhere on the line",
+			markdown: docsFence("sh", "kyn check --dry-run-resolve && git ls-files | kyn check --stdin",
+				`kyn check --files "$(git ls-files)" && kyn check --dry-run-resolve`,
+				"git ls-files | kyn check --stdin # --dry-run-resolve"),
+			want: []string{"2: without the producer lines", "3: without the producer lines", "4: without the producer lines"},
+		},
+		{
+			name: "a brace group", markdown: docsFence("bash", "{ git diff main; git ls-files -o; } | kyn check --stdin"),
+			want: []string{"2: without the producer lines"},
+		},
+		{
+			name: "a subshell, then a filter", markdown: docsFence("bash", "(cd sub && git diff main; echo x) | sort -u | kyn check --stdin"),
+			want: []string{"2: without the producer lines"},
+		},
+		{
+			name:     "a group over lines",
+			markdown: docsFence("bash", "{", "  echo a", "  git diff main # changed", "  git ls-files -o", "} |", "  kyn check --stdin"),
+			want:     []string{"4: without the producer lines"},
+		},
+		{
+			name:     "a group closed before its pipe",
+			markdown: docsFence("bash", "(", "  git ls-files -o", ")", "| kyn check --stdin"),
+			want:     []string{"3: without the producer lines"},
+		},
+		{name: "a group without git", markdown: docsFence("bash", "{ cat a; cat b; } | kyn check --stdin", "git fetch; echo ${X} | kyn check --stdin")},
+		{name: "the recipe in a subshell", markdown: docsFence("bash", "(", setLine, gitLine, consumer, ")")},
+		{
 			name: "a second, wrong pipe", markdown: docsFence("bash", setLine, gitLine, consumer, "git diff | kyn check --stdin"),
 			want: []string{"5: without the producer lines"},
 		},
@@ -1448,10 +1643,33 @@ func TestDocsVersionPinsChecker(t *testing.T) {
 		"VERSION=0.1.3",
 		"winget install --id DylanSteele.Kyn --version 0.1.3",
 	}, "\n")
+	more := strings.Join([]string{
+		"KYN_VERSION=0.1.3",
+		"  KYN_VERSION: 0.1.3",
+		"  VERSION: v0.1.3",
+		`$Version = "0.1.3"`,
+		"git tag v0.1.3",
+		"git push origin v0.1.3",
+		"gh release download v0.1.3",
+		"See https://github.com/dills122/kyn/releases/tag/v0.1.3 now.",
+		"winget install DylanSteele.Kyn -v 0.1.3",
+		"git tag -a v0.1.3 -m x",
+		"$env:KYN_VERSION = 'v0.1.3'",
+		"docker run --rm kyn:0.1",
+	}, "\n")
 	cases := []docsCase{
 		{name: "current", markdown: strings.ReplaceAll(old, "0.1.3", "0.2.0")},
 		{name: "not pins", markdown: "Kyn v0.1.3 reads version 2. [notes](releases/v0.1.3.md) goreleaser v2.17.1 kyn@latest\n"},
 		{name: "old", markdown: old, want: []string{"1: 0.1.3", "2: 0.1.3", "3: 0.1.3", "4: 0.1.3", "5: 0.1.3", "6: 0.1.3"}},
+		{name: "other current forms", markdown: strings.NewReplacer("0.1.3", "0.2.0", "kyn:0.1", "kyn:0.2.0").Replace(more)},
+		{name: "more old forms", markdown: more, want: []string{
+			"1: 0.1.3", "2: 0.1.3", "3: 0.1.3", "4: 0.1.3", "5: 0.1.3", "6: 0.1.3", "7: 0.1.3", "8: 0.1.3", "9: 0.1.3",
+			"10: 0.1.3", "11: 0.1.3", "12: 0.1,",
+		}},
+		{name: "other tools", markdown: strings.Join([]string{
+			"GO_VERSION=1.27.1", `go-version: "1.27.1"`, "version: v2.12.2", "GOLANGCI_VERSION: 2.12.2",
+			"https://github.com/goreleaser/goreleaser/releases/tag/v2.17.1", "python-version: 3.12.1",
+		}, "\n")},
 	}
 	docsRunCases(t, cases, func(_ *testing.T, p *docsPage) []docsProblem { return checkVersionPins(p, "0.2.0") })
 	for _, name := range []string{"docs/site/upgrade.md", "docs/site/releases/v0.2.0.md"} {

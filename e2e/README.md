@@ -109,11 +109,16 @@ Exactly one attribute chooses the directory the block runs in:
 - `kyn` on the `PATH` is the binary built from this checkout. There is no
   user git config; a git identity is provided, and `KYN_BASE_REF` and
   `KYN_HEAD_REF` are unset. Name the branch with `git init -b main`.
-- If the next code block after a marked one is a `text` block, it must equal
-  the block's stdout, whole. Stderr is not compared: add `2>&1` to show an
-  error message. Do not put an unrelated `text` block next.
-- A block that starts with `PASS`, `FAIL` or `NON-BLOCKING` must be such a
-  `text` block.
+- If the next code block after a marked one is a `text` or `json` block, it
+  must equal the block's stdout, whole. Stderr is not compared: add `2>&1` to
+  show an error message. Do not put an unrelated block of those languages next.
+- The next block may not be `console`, `txt`, `sarif` or unlabelled, which
+  would show output that is not compared.
+- Every `text` block must be such output. Apart from that output, `yaml`
+  blocks and marked blocks, no line of a code block may start, after blanks,
+  with `PASS`, `FAIL` or `NON-BLOCKING`.
+- A marker is one line. Any comment that starts with `kyn`, or has `kyn-run`
+  in it, must be a well-formed marker.
 
 ### Every page
 
@@ -125,8 +130,11 @@ Exactly one attribute chooses the directory the block runs in:
 - No code may use the name-only form of `git diff`. Git piped into kyn, in
   any language, must start with the first two lines of the recipe in
   [`02-semantics.md`](../docs/design/v3/02-semantics.md) section 6, exactly.
-- A pinned kyn version (`kyn@v...`, an image tag, a download URL or archive
-  name, `VERSION=`) must equal `extra.release.version` in `mkdocs.yml`.
+  A pipe into `--dry-run-resolve` is exempt: it previews and gates nothing.
+- A pinned kyn version (`kyn@v...`, an image tag, a release URL or archive
+  name, `VERSION`, `KYN_VERSION` or `$Version`, `git tag`, `git push`,
+  `gh release download`, `winget`) must equal `extra.release.version` in
+  `mkdocs.yml`.
   `upgrade.md` and `releases/` are exempt.
 - The words and field names of the v2 format are rejected outside URLs
   (`docsVocabulary` in `docs_test.go`). `upgrade.md` and
