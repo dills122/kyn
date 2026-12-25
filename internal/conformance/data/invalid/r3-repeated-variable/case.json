@@ -1,0 +1,17 @@
+{
+  "args": [
+    "check",
+    "-c",
+    "kyn.config.yaml",
+    "--files",
+    "a.go"
+  ],
+  "files": [
+    "a.go"
+  ],
+  "disk": [
+    "a.go"
+  ],
+  "exit": 2,
+  "stderr": "invalid config: kyn.config.yaml:5:5: rule \"r\": related \"{dir}/{a}-{b}-{a}.spec.ts\": {a} is used more than once, so it must be the only variable in every segment that contains it, and segment \"{a}-{b}-{a}.spec.ts\" also holds {b}"
+}

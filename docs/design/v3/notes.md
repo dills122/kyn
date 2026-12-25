@@ -221,3 +221,7 @@ so the combination is rejected outright, as the other two reviews' tables show.
 4. A JSON Schema ships with the loader, CI-checked against it (D20).
 5. Before release, the set-aside measurement in `07` is run once; if production
    files are commonly set aside, the shape is revisited then.
+6. (Decided, maintainer, 2026-12-25.) A `related` variable used more than once
+   is the only variable in every segment that contains it (`04` rule 3). Without
+   the limit, the related shape of `{dir}/{a}-{b}-{c}-{b}-{a}.ts` took 10 s on
+   one supplied path with a 1,000-character name.

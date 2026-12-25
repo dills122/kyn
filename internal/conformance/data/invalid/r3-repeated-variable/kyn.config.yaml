@@ -1,0 +1,6 @@
+version: 3
+rules:
+  r:
+    match: "src/**/{a}-{b}.ts"
+    related: "{dir}/{a}-{b}-{a}.spec.ts"
+    expect: exists

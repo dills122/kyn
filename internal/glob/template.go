@@ -161,11 +161,12 @@ var v2Vars = map[string]bool{"name": true, "base": true, "ext": true, "file": tr
 // ParseTemplateWith validates a related template against the rule's selector:
 // a clean-looking relative path with no wildcard, using only {dir} and captured
 // names, never two variables side by side, at most one variable that can contain
-// a slash, whole segments for {dir} and {**name}, and every capture used. It
-// then applies rule 3's coverage test to every match glob: with ExcludeRelated a
-// glob whose every path is related-shaped is rejected (it could never select a
-// source), and without it a glob whose every path resolves to itself is
-// rejected. On success the template's shape is attached to the selector.
+// a slash, whole segments for {dir} and {**name}, no other variable in a
+// segment that holds a repeated one, and every capture used. It then applies
+// rule 3's coverage test to every match glob: with ExcludeRelated a glob whose
+// every path is related-shaped is rejected (it could never select a source),
+// and without it a glob whose every path resolves to itself is rejected. On
+// success the template's shape is attached to the selector.
 func ParseTemplateWith(tpl string, s *Selector, opt Options) (*Template, error) {
 	vars, err := templateVars(tpl)
 	if err != nil {
@@ -195,6 +196,9 @@ func ParseTemplateWith(tpl string, s *Selector, opt Options) (*Template, error) 
 		return nil, fmt.Errorf("related uses more than one variable that can contain /; use at most one of {dir} and the {**name} capture")
 	}
 	if err := wholeSegments(tpl, multi); err != nil {
+		return nil, err
+	}
+	if err := aloneWhenRepeated(tpl); err != nil {
 		return nil, err
 	}
 	for _, c := range s.caps {

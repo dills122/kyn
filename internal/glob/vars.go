@@ -93,6 +93,32 @@ func wholeSegments(tpl, multi string) error {
 	return nil
 }
 
+// aloneWhenRepeated requires a variable that related uses more than once to be
+// the only variable in every segment that contains it. The related shape has to
+// find one value that every use repeats; with another variable beside a
+// repeated one, that search grows with the cube of the path length. The first
+// offending segment is reported, so the message is stable.
+func aloneWhenRepeated(tpl string) error {
+	uses := map[string]int{}
+	for _, m := range varRe.FindAllStringSubmatch(tpl, -1) {
+		uses[m[1]]++
+	}
+	for _, sg := range strings.Split(tpl, "/") {
+		vars := varRe.FindAllStringSubmatch(sg, -1)
+		for _, m := range vars {
+			if uses[m[1]] < 2 {
+				continue
+			}
+			for _, other := range vars {
+				if other[1] != m[1] {
+					return fmt.Errorf("related %q: {%s} is used more than once, so it must be the only variable in every segment that contains it, and segment %q also holds {%s}", tpl, m[1], sg, other[1])
+				}
+			}
+		}
+	}
+	return nil
+}
+
 func sortedStrings(s []string) []string {
 	c := append([]string(nil), s...)
 	sort.Strings(c)
