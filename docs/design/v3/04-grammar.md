@@ -523,6 +523,7 @@ when there is one:
 - never passes: `expect <expect> can never pass with <gate>, so the rule could only fail; change expect or skipIf`
 - never fails: `expect <expect> can never fail with <gate>, so it checks nothing; use expect: none with flags to report without failing`
 - rule 6, `skipIf: absent` on an asserting rule (field `skipIf`, so the prefix is omitted): `skipIf: absent is allowed only with expect: none; a removal never skips a rule that asserts something`
+- rule 3, a repeated variable beside another (field `related`, so the prefix is omitted): `related "<template>": {<repeated>} is used more than once, so it must be the only variable in every segment that contains it, and segment "<segment>" also holds {<other>}`. When several segments offend, `<segment>` is the first of them from the left; `<repeated>` is the first variable in that segment, in order of appearance, that `related` uses more than once, and `<other>` is the first variable in it that is not `<repeated>`
 
 The example messages elsewhere in this document show only the tail after
 `invalid config: <path>:<line>:<column>: `, wrapped for reading; the real

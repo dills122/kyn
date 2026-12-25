@@ -258,15 +258,15 @@ func TestShapeSteps(t *testing.T) {
 	}
 }
 
-// TestRepeatedShapeWorkBound is the bound rule 3 buys: a template that repeats
-// a variable and that ParseTemplate accepts answers RelatedShaped on a path of
-// about 4,096 code points within 100 ms (min of 5). The rows are the costliest
-// accepted shapes: every end of a repeated variable tried, several repeated
-// values live at once (the memo key holds them all), and free variables chained
-// in a segment between two uses. The multi-byte rows make the values longer in
-// bytes. Unlike a repeat-free shape, the cost here is quadratic in the path
-// length and grows with the number of free variables, so the rows stay at the
-// suite's usual size of at most eight.
+// TestRepeatedShapeWorkBound checks that each row below, a template that
+// repeats a variable and that ParseTemplate accepts, with at most eight free
+// variables, answers RelatedShaped on a path of about 4,096 code points within
+// 100 ms (min of 5). The rows are costly accepted shapes: every end of a
+// repeated variable tried, several repeated values live at once (the memo key
+// holds them all), and free variables chained in a segment between two uses.
+// The multi-byte rows make the values longer in bytes. The bound is not claimed
+// for larger templates: unlike a repeat-free shape, the cost here is quadratic
+// in the path length and grows with the number of free variables.
 func TestRepeatedShapeWorkBound(t *testing.T) {
 	const limit = 100 * time.Millisecond
 	const clef = "\U0001D11E" // 4 bytes in UTF-8

@@ -312,6 +312,8 @@ func TestRepeatedVariableTemplates(t *testing.T) {
 		{abc, "{a}-{b}-{a}/{c}", "a", "{a}-{b}-{a}", "b"},
 		// Repeated across segments: each segment that contains it counts.
 		{abc, "{a}/{b}-{a}/{c}", "a", "{b}-{a}", "b"},
+		// Two segments offend: the first from the left is reported.
+		{abc, "{a}/{c}-{b}/{b}-{a}", "b", "{c}-{b}", "c"},
 	}
 	for _, tt := range bad {
 		_, err := ParseTemplate(tt.tpl, tt.sel)
