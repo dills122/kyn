@@ -3,83 +3,71 @@ package cli
 import (
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"strings"
 
 	"github.com/spf13/cobra"
+
+	"github.com/dills122/kyn/internal/changeset"
+	"github.com/dills122/kyn/internal/engine"
+	"github.com/dills122/kyn/internal/policy"
 )
-
-const (
-	ExitOK          = 0
-	ExitRuleFailure = 1
-	ExitUsage       = 2
-	ExitRuntime     = 3
-)
-
-type checkOptions struct {
-	ConfigPath  string
-	FilesCSV    string
-	FilesFrom   string
-	Stdin       bool
-	Base        string
-	Head        string
-	StrictInput bool
-	Cwd         string
-	Format      string
-	FailOn      string
-	FailOnEmpty bool
-	SummaryOnly bool
-	DryRun      bool
-	ShowPasses  bool
-	Verbose     bool
-}
-
-type codedError struct {
-	code int
-	msg  string
-}
-
-func (e codedError) Error() string {
-	return e.msg
-}
-
-func usageError(format string, args ...any) error {
-	return codedError{
-		code: ExitUsage,
-		msg:  fmt.Sprintf(format, args...),
-	}
-}
-
-func runtimeError(format string, args ...any) error {
-	return codedError{
-		code: ExitRuntime,
-		msg:  fmt.Sprintf(format, args...),
-	}
-}
-
-func ruleFailureError() error {
-	return codedError{code: ExitRuleFailure}
-}
 
 // Execute is the entrypoint for the kyn CLI binary.
 func Execute() int {
+	return run(os.Args[1:], os.Stdin, os.Stdout, os.Stderr)
+}
+
+// run runs one command line, the arguments after the binary name, and returns
+// its exit code.
+func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	root := newRootCommand()
-	root.SetOut(os.Stdout)
-	root.SetErr(os.Stderr)
+	// Never nil: cobra reads os.Args when it is.
+	root.SetArgs(append([]string{}, args...))
+	root.SetIn(stdin)
+	root.SetOut(stdout)
+	root.SetErr(stderr)
 
-	if err := root.Execute(); err != nil {
-		var coded codedError
-		if errors.As(err, &coded) {
-			if coded.msg != "" {
-				_, _ = fmt.Fprintln(os.Stderr, coded.Error())
-			}
-			return coded.code
-		}
-		_, _ = fmt.Fprintln(os.Stderr, err.Error())
-		return ExitUsage
+	err := root.Execute()
+	if err == nil {
+		return ExitOK
 	}
+	code, msg := exitFor(err)
+	if msg != "" {
+		_, _ = fmt.Fprintln(stderr, msg)
+	}
+	return code
+}
 
-	return ExitOK
+// exitFor maps the error of a command to its exit code and message.
+func exitFor(err error) (int, string) {
+	var (
+		coded        codedError
+		policyErr    *policy.Error
+		changesetErr *changeset.Error
+		engineErr    *engine.Error
+	)
+	switch {
+	case errors.As(err, &coded):
+		return coded.code, coded.msg
+	case errors.As(err, &policyErr), errors.As(err, &changesetErr), errors.As(err, &engineErr):
+		return engine.ExitCode(err), err.Error()
+	}
+	// Anything else is cobra's: an unknown command or flag, or a bad argument.
+	return ExitUsage, err.Error()
+}
+
+// emit writes one rendering and turns a non-zero exit into its error. A write
+// failure replaces the exit.
+func emit(w io.Writer, exit int, render func(io.Writer) error) error {
+	if err := writeOutput(w, render); err != nil {
+		return err
+	}
+	if exit != ExitOK {
+		return codedError{code: exit}
+	}
+	return nil
 }
 
 func newRootCommand() *cobra.Command {
@@ -95,7 +83,7 @@ then use 'kyn check' as the policy gate. Use 'kyn explain' to investigate why a
 rule applied, passed, failed, or skipped.
 `),
 		Example: dedentExample(`
-  # Generate a version 2 starter config
+  # Generate a starter config
   kyn init --preset web-ui
 
   # Preview one changed file while tuning the config
@@ -116,7 +104,6 @@ rule applied, passed, failed, or skipped.
 	cmd.AddCommand(newCheckCommand())
 	cmd.AddCommand(newExplainCommand())
 	cmd.AddCommand(newInitCommand())
-	cmd.AddCommand(newConfigCommand())
 	cmd.AddCommand(newVersionCommand())
 	return cmd
 }

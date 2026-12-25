@@ -1,7 +1,6 @@
 # v3 design notes
 
-Status: final design; only the matcher is built (`internal/glob`), with nothing
-else implemented. This
+Status: final design, implemented; the CLI reads this format. This
 file is the condensed record behind the specs. The long form (decision log D1 to
 D80, the first nine independent reviews recorded verbatim, 17 measurement
 scripts, a 172-scenario simulator) is in the git history of PR #50

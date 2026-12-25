@@ -8,9 +8,10 @@
     ],
     "wantExitCode": 1,
     "contains": [
-      "[ERROR] story-sync",
-      "src/ui/button/button.stories.ts",
-      "designReviewRequired"
+      "Instance: story-sync src/ui/button/button",
+      "Related:  src/ui/button/button.stories.ts (exists)",
+      "Reason:   not touched",
+      "Flags: designReviewRequired"
     ]
   },
   {
@@ -23,6 +24,7 @@
     ],
     "wantExitCode": 0,
     "contains": [
+      "\"headline\": \"PASS\"",
       "\"ruleId\": \"story-sync\"",
       "\"status\": \"pass\"",
       "\"designReviewRequired\""

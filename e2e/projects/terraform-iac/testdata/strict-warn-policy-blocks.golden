@@ -1,18 +1,11 @@
-kyn check
-
 FAIL
+Instance: terraform-docs-sync terraform/network
+  Status:   fail (warn)
+  Source:   terraform/network/main.tf
+  Related:  terraform/network/README.md (exists)
+  Expected: touched
+  Reason:   not touched
+  Message:  Terraform module changed but module README did not.
 
-Rules failed: 1
-Warnings: 1
-Infos: 0
-
-[WARN] terraform-docs-sync
-Family: terraform-module
-Instance: terraform/network/main
-Status: fail
-Message: Terraform module changed but module README did not.
-Changed files:
-  - terraform/network/main.tf
-Expected files:
-  - terraform/network/README.md
-
+Rules: 1 evaluated, 0 passed, 1 failed, 0 info; Skipped: 0
+Input: paths (no removal information)

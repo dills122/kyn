@@ -1,7 +1,7 @@
 // Package glob is the v3 matcher specified in docs/design/v3/04-grammar.md:
 // its own glob dialect, captures, longest-first binding, related templates and
-// their shape, and the clean-path predicate. It is not wired into the CLI and
-// does not replace internal/matcher.
+// their shape, and the clean-path predicate. internal/policy compiles a config's
+// globs and templates with it, and internal/engine matches paths with them.
 //
 // Binding is defined by enumerating every way a glob can match a path. Bind
 // computes that binding without enumerating parses; reference_test.go keeps

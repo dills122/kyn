@@ -1,9 +1,8 @@
 # v3 grammar
 
 Status: final. This is the contract an implementation is built and tested
-against; the history of how it got here is in [`notes.md`](notes.md). The
-matcher (`internal/glob`) and the loader (`internal/policy`) are built;
-nothing else is implemented.
+against; the history of how it got here is in [`notes.md`](notes.md). It is
+implemented; the CLI reads this format.
 
 The goal is a config a developer can read aloud: *when files like this change,
 that file is expected to be touched too.*

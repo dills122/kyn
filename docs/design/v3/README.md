@@ -1,8 +1,7 @@
 # v3 configuration design
 
-Final design for the v3, rule-centric configuration format. Only the matcher is
-built (`internal/glob`); nothing else is implemented, and nothing here changes
-shipped behavior.
+Final design for the v3, rule-centric configuration format. It is implemented;
+the CLI reads this format.
 
 ```yaml
 version: 3

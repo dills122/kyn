@@ -1,0 +1,9 @@
+version: 3
+
+rules:
+  # A changed .proto needs its generated Go file touched.
+  proto-gen:
+    match: "proto/**/{name}.proto"
+    related: "gen/{dir}/{name}.pb.go"
+    expect: touched
+    skipIf: missing

@@ -22,9 +22,10 @@ Core priorities:
 
 - `cmd/kyn` owns process startup and delegates behavior to the CLI package.
 - `internal/cli` owns command parsing, validation, and exit-code mapping.
-- `internal/config`, `internal/changes`, `internal/family`, `internal/matcher`, and
-  `internal/rules` own their focused policy-domain responsibilities.
-- `internal/report` owns deterministic output serialization and golden fixtures.
+- `internal/glob`, `internal/policy`, `internal/changeset`, and `internal/engine` own their
+  focused policy-domain responsibilities.
+- `internal/render` owns deterministic output serialization.
+- `internal/conformance` owns the hand-written contract data and golden fixtures.
 - `docs/` and `README.md` own user-facing behavior and workflow documentation.
 
 ## Safe Refactor Boundaries
@@ -32,7 +33,7 @@ Core priorities:
 Do not change these without explicit instruction and compatibility evidence:
 
 - CLI flags, command names, and exit-code semantics;
-- configuration schema and migration behavior;
+- configuration schema;
 - report schemas, field meanings, and deterministic ordering;
 - path normalization relative to `--cwd`;
 - golden outputs used as external-contract fixtures.

@@ -1,29 +1,17 @@
-version: 2
-
-families:
-  - id: order-handler
-    groups:
-      source:
-        include:
-          - "internal/**/*_handler.go"
-          - "internal/**/*_service.go"
-      tests:
-        include:
-          - "internal/**/*_test.go"
-    baseName:
-      stripSuffixes:
-        - "_handler"
-        - "_service"
-    kin:
-      test: "{dir}/{name}_test.go"
+version: 3
 
 rules:
-  - id: handler-tests-sync
-    family: order-handler
-    severity: error
-    if:
-      changedAny: [source]
-      kinExists: [test]
-    assert:
-      kinChanged: [test]
-    message: "Handler or service changed but its test file did not."
+  # A changed handler needs its existing test touched.
+  handler-tests-sync:
+    match: "internal/**/{name}_handler.go"
+    related: "{dir}/{name}_handler_test.go"
+    expect: touched
+    skipIf: missing
+    message: "Handler changed but its test file did not."
+  # A changed service needs its existing test touched.
+  service-tests-sync:
+    match: "internal/**/{name}_service.go"
+    related: "{dir}/{name}_service_test.go"
+    expect: touched
+    skipIf: missing
+    message: "Service changed but its test file did not."

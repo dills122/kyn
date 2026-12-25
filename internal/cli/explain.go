@@ -1,98 +1,68 @@
 package cli
 
 import (
+	"io"
 	"strings"
 
-	"github.com/dills122/kyn/internal/report"
-	"github.com/dills122/kyn/internal/rules"
-
 	"github.com/spf13/cobra"
+
+	"github.com/dills122/kyn/internal/engine"
+	"github.com/dills122/kyn/internal/render"
 )
 
 func newExplainCommand() *cobra.Command {
-	opts := checkOptions{}
+	opts := options{}
 	cmd := &cobra.Command{
 		Use:   "explain",
-		Short: "Show per-rule diagnostics for changed files and family instances",
+		Short: "Show why each rule passed, failed or was skipped",
 		Long: strings.TrimSpace(`
-Show per-rule diagnostics for changed files and family instances.
+Show why each rule passed, failed or was skipped.
 
-Happy path:
-  kyn explain -c kyn.config.yaml
-
-Core flags:
-  -c, --config
-  -o, --format
-  --summary-only
+explain is a diagnosis, not a gate: it exits 0 whatever the results. Errors in
+options, config or input exit 2, and git or runtime errors exit 3, as in
+'kyn check'.
 
 Input behavior matches 'kyn check':
   - explicit mode: --files | --files-from | --stdin | --base + --head
-  - auto mode: if none selected and --cwd is a git repo, use origin/main...HEAD
-
-Advanced flags:
-  --strict-input-mode
-  --fail-on
-  --fail-on-empty
-  --verbose
-  --cwd
+  - auto mode: if none is selected and --cwd is in a git repository, use
+    origin/main...HEAD; override the refs with env vars KYN_BASE_REF and
+    KYN_HEAD_REF
 `),
 		Example: dedentExample(`
-  # Fastest happy path
-  kyn explain -c kyn.config.yaml
+  # Explain the current Git change set
+  kyn explain
 
-  # Explain with explicit git refs
-  kyn explain -c kyn.config.yaml --base origin/main --head HEAD
+  # Explain the diff between two git refs
+  kyn explain --base origin/main --head HEAD
 
-  # Explain using stdin list
-  git -c core.quotePath=false diff --name-only origin/main...HEAD | kyn explain -c kyn.config.yaml --stdin
-
-  # Summary-only diagnostics in JSON
-  kyn explain -c kyn.config.yaml --summary-only -o json
+  # The same results as JSON
+  kyn explain -o json
 `),
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			run, err := prepareRun(opts, "explain", false)
+			opts.Given, opts.Repeated = givenFlags(cmd), repeatedFlag(cmd)
+			p, err := prepare(opts, "explain", cmd.InOrStdin())
 			if err != nil {
 				return err
 			}
-
-			summary, err := rules.Explain(run.evalInput())
-			if err != nil {
-				return runtimeError("explain evaluation failed: %v", err)
+			if opts.Verbose {
+				p.verbose(cmd.ErrOrStderr())
 			}
 
-			run.writeVerbose(cmd.ErrOrStderr())
-
-			if run.opts.Format == "json" {
-				var (
-					out []byte
-					err error
-				)
-				if run.opts.SummaryOnly {
-					out, err = report.RenderExplainJSONSummary(summary)
-				} else {
-					out, err = report.RenderExplainJSON(summary)
+			result := engine.Evaluate(p.Resolution, p.Options)
+			return emit(cmd.OutOrStdout(), ExitOK, func(w io.Writer) error {
+				if opts.Format == "json" {
+					return render.ExplainJSON(w, result)
 				}
-				if err != nil {
-					return runtimeError("json render failed: %v", err)
-				}
-				_, _ = cmd.OutOrStdout().Write(out)
-				_, _ = cmd.OutOrStdout().Write([]byte("\n"))
-			} else {
-				_, _ = cmd.OutOrStdout().Write([]byte(report.RenderExplainText(summary, run.opts.SummaryOnly)))
-				_, _ = cmd.OutOrStdout().Write([]byte("\n"))
-			}
-
-			return nil
+				return render.ExplainText(w, result)
+			})
 		},
 	}
 	cmd.SilenceUsage = true
 
 	registerCommonInputFlags(cmd, &opts)
 	cmd.Flags().StringVarP(&opts.Format, "format", "o", "text", "Output format: text|json")
-	cmd.Flags().StringVar(&opts.FailOn, "fail-on", "error", "Severity threshold used for diagnostics: error|warn")
-	cmd.Flags().BoolVar(&opts.FailOnEmpty, "fail-on-empty", false, "Mark diagnostics failed if no family instances match")
-	cmd.Flags().BoolVar(&opts.SummaryOnly, "summary-only", false, "Print only aggregate diagnostics")
+	cmd.Flags().StringVar(&opts.FailOn, "fail-on", "error", "Severity threshold for the text headline: error|warn")
 
 	return cmd
 }

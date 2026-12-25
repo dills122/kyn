@@ -1,8 +1,5 @@
 package changeset
 
-// Adapted from internal/changes/git_command.go (v2). v2's copy is deleted at
-// cutover; this one is the survivor.
-
 import (
 	"bytes"
 	"context"
@@ -12,10 +9,12 @@ import (
 	"time"
 )
 
-const gitCommandTimeout = 30 * time.Second
-
-// gitOutputLimit is a variable only so a test can lower it.
-var gitOutputLimit = 16 * 1024 * 1024
+// gitCommandTimeout and gitOutputLimit are variables only so a test can lower
+// them.
+var (
+	gitCommandTimeout = 30 * time.Second
+	gitOutputLimit    = 16 * 1024 * 1024
+)
 
 var (
 	errGitCommandTimeout = errors.New("git command timed out")

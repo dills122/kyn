@@ -1,0 +1,18 @@
+version: 3
+
+rules:
+  # A changed component needs its existing story touched.
+  story-sync:
+    match: "src/**/{name}.component.{ts,html}"
+    related: "{dir}/{name}.stories.ts"
+    expect: touched
+    skipIf: missing
+    message: "Component changed but its story did not."
+  # A changed component needs its existing spec touched (advisory).
+  tests-sync:
+    match: "src/**/{name}.component.{ts,html}"
+    related: "{dir}/{name}.spec.ts"
+    expect: touched
+    skipIf: missing
+    severity: warn
+    message: "Component changed but its test did not."

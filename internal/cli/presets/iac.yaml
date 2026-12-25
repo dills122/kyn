@@ -1,0 +1,11 @@
+version: 3
+
+rules:
+  # A changed module needs its README touched (advisory).
+  module-readme:
+    match: "terraform/**/*.tf"
+    related: "{dir}/README.md"
+    expect: touched
+    skipIf: missing
+    severity: warn
+    message: "Module changed but its README did not."

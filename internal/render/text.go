@@ -81,13 +81,16 @@ func CheckText(w io.Writer, r *engine.Run, showPasses bool) error {
 		}
 		t.block(res, false)
 	}
-	s := r.Summary
-	t.line("Rules: %d evaluated, %d passed, %d failed, %d info; Skipped: %d", s.Evaluated, s.Passed, s.Failed, s.Info, s.Skipped)
-	aside := make([]string, 0, len(r.SetAside))
-	for _, a := range r.SetAside {
-		aside = append(aside, a.RuleID+" "+engine.Display(a.Path))
-	}
-	t.tail(aside, ", ", r)
+	t.checkTail(r)
+	return t.flush()
+}
+
+// CheckTextSummary writes `check --summary-only --format text`: CheckText
+// without its Instance: blocks.
+func CheckTextSummary(w io.Writer, r *engine.Run) error {
+	t := newTextWriter(w)
+	t.line("%s", r.HeadlineText)
+	t.checkTail(r)
 	return t.flush()
 }
 
@@ -199,6 +202,18 @@ func (t *textWriter) trace(res *engine.Result) {
 		expect = append(expect, fmt.Sprintf("%s: fail (%s)", e.Value, e.Cause.Text()))
 	}
 	t.field("Expect", expect...)
+}
+
+// checkTail writes what follows check's blocks: the counts line, then the
+// tail.
+func (t *textWriter) checkTail(r *engine.Run) {
+	s := r.Summary
+	t.line("Rules: %d evaluated, %d passed, %d failed, %d info; Skipped: %d", s.Evaluated, s.Passed, s.Failed, s.Info, s.Skipped)
+	aside := make([]string, 0, len(r.SetAside))
+	for _, a := range r.SetAside {
+		aside = append(aside, a.RuleID+" "+engine.Display(a.Path))
+	}
+	t.tail(aside, ", ", r)
 }
 
 // tail writes the Set aside:, Without instances: and Flags: lines, each

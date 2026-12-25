@@ -1,36 +1,19 @@
-version: 1
-families:
-  - id: angular-component
-    include:
-      - "libs/**/*.component.ts"
-      - "libs/**/*.component.html"
-    baseName:
-      stripSuffixes:
-        - ".component"
-    kin:
-      story: "{dir}/{base}.stories.ts"
-      figma: "{dir}/figma.{base}.json"
+version: 3
+
 rules:
-  - id: storybook-sync
-    family: angular-component
-    severity: error
-    when:
-      changedAny:
-        - source
-      kinExists:
-        - story
-    require:
-      kinChanged:
-        - story
+  # A changed component needs its existing story touched.
+  storybook-sync:
+    match: "libs/**/{name}.component.{ts,html}"
+    related: "{dir}/{name}.stories.ts"
+    expect: touched
+    skipIf: missing
     message: "Component changed but story did not"
-  - id: figma-publish-required
-    family: angular-component
-    severity: warn
-    when:
-      changedAny:
-        - source
-      kinExists:
-        - figma
-    require:
-      emitFlag: figmaPublishRequired
+  # A component that has a Figma sidecar raises a flag.
+  figma-publish-required:
+    match: "libs/**/{name}.component.{ts,html}"
+    related: "{dir}/figma.{name}.json"
+    expect: none
+    skipIf: absent
+    severity: info
+    flags: [figmaPublishRequired]
     message: "Figma publish may be required"

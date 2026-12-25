@@ -8,6 +8,7 @@ import (
 	"unicode"
 
 	"github.com/dills122/kyn/internal/changeset"
+	"github.com/dills122/kyn/internal/conformance"
 	"github.com/dills122/kyn/internal/engine"
 	"github.com/dills122/kyn/internal/policy"
 )
@@ -585,6 +586,74 @@ func TestTextInputLine(t *testing.T) {
 			}
 		})
 	}
+}
+
+// withoutBlocks drops every line from an Instance: line through the blank
+// line that follows it.
+func withoutBlocks(out string) string {
+	var b strings.Builder
+	inBlock := false
+	for _, l := range strings.SplitAfter(out, "\n") {
+		switch {
+		case inBlock:
+			inBlock = l != "\n"
+		case strings.HasPrefix(l, "Instance: "):
+			inBlock = true
+		default:
+			b.WriteString(l)
+		}
+	}
+	return b.String()
+}
+
+func TestCheckTextSummary(t *testing.T) {
+	summary := func(t *testing.T, r *engine.Run) string {
+		t.Helper()
+		var b bytes.Buffer
+		if err := CheckTextSummary(&b, r); err != nil {
+			t.Fatalf("CheckTextSummary: %v", err)
+		}
+		return b.String()
+	}
+
+	t.Run("scenario", func(t *testing.T) {
+		run, _ := scenarioRun(t, goldenOpt{Command: "check"})
+		want := "FAIL\n" +
+			"Rules: 1 evaluated, 0 passed, 1 failed, 0 info; Skipped: 1\n" +
+			"Set aside: go-test internal/orders/refund_handler_test.go\n" +
+			"Without instances: changelog\n" +
+			"Input: git (removal information: yes)\n"
+		if got := summary(t, run); got != want {
+			t.Errorf("stdout differs (- want, + got):\n%s", lineDiff(want, got))
+		}
+	})
+
+	t.Run("is CheckText without its blocks", func(t *testing.T) {
+		for _, g := range append(conformance.Renderings(), conformance.Empty()...) {
+			opt, err := goldenOpts(g.Args)
+			if err != nil {
+				t.Fatalf("%s: goldenOpts(%q): %v", g.Name, g.Args, err)
+			}
+			run, _ := scenarioRun(t, opt)
+			got := summary(t, run)
+			for _, showPasses := range []bool{false, true} {
+				var full bytes.Buffer
+				if err := CheckText(&full, run, showPasses); err != nil {
+					t.Fatalf("%s: CheckText: %v", g.Name, err)
+				}
+				if want := withoutBlocks(full.String()); got != want {
+					t.Errorf("%s, showPasses=%t (- want, + got):\n%s", g.Name, showPasses, lineDiff(want, got))
+				}
+			}
+		}
+	})
+
+	t.Run("write error", func(t *testing.T) {
+		run, _ := scenarioRun(t, goldenOpt{Command: "check"})
+		if err := CheckTextSummary(failWriter{}, run); !errors.Is(err, errWrite) {
+			t.Errorf("err = %v, want errWrite", err)
+		}
+	})
 }
 
 // failWriter fails every write.
