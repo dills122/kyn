@@ -5,7 +5,9 @@ import (
 	"fmt"
 	"io"
 	"sort"
+	"strconv"
 	"strings"
+	"unicode"
 
 	"github.com/dills122/kyn/internal/changeset"
 	"github.com/dills122/kyn/internal/engine"
@@ -146,14 +148,14 @@ func (t *textWriter) block(res *engine.Result, explain bool) {
 	if res.Status == engine.StatusFail || res.Status == engine.StatusSkipped {
 		t.field("Reason", res.Reason.Text())
 	}
-	if res.Message != "" {
-		t.field("Message", res.Message)
+	if lines := authoredLines(res.Message); len(lines) > 0 {
+		t.field("Message", lines...)
 	}
 	if len(res.Flags) > 0 {
 		t.field("Flags", strings.Join(res.Flags, ", "))
 	}
-	if explain && res.Rule != nil && res.Rule.Why != "" {
-		t.field("Why", res.Rule.Why)
+	if explain && res.Rule != nil {
+		t.field("Why", authoredLines(res.Rule.Why)...)
 	}
 	t.line("")
 }
@@ -251,6 +253,27 @@ func stateText(s engine.State) string {
 		return "related exists"
 	}
 	return "related is " + string(s)
+}
+
+// authoredLines splits an authored message or why into the lines of its
+// field (Ruling R10): trailing newlines trimmed, one entry per remaining
+// line, and a line holding any non-printable rune written through
+// strconv.Quote. It returns nil when nothing is left to print.
+func authoredLines(s string) []string {
+	s = strings.TrimRight(s, "\n")
+	if s == "" {
+		return nil
+	}
+	lines := strings.Split(s, "\n")
+	for i, l := range lines {
+		for _, r := range l {
+			if !unicode.IsPrint(r) {
+				lines[i] = strconv.Quote(l)
+				break
+			}
+		}
+	}
+	return lines
 }
 
 // displaySources lists the sources' paths through engine.Display.

@@ -75,6 +75,15 @@ func TestTextForms(t *testing.T) {
 		Trace: engine.Trace{SkipIf: &engine.SkipIfTrace{Value: "exists", State: engine.StateExists, Skipped: true}, Expect: []engine.ExpectTrace{}},
 	}
 
+	multi := &policy.Rule{ID: "r", Severity: "error", Expect: []policy.Assertion{"touched"}, Message: "first\nsecond\n", Why: "one\ntwo\n"}
+	authored := engine.Result{
+		Instance: engine.Instance{Rule: multi, Name: "a", Sources: []changeset.Change{change("a.go", changeset.Modified)}, Related: "a_test.go", State: engine.StateMissing},
+		Status:   engine.StatusFail, Reason: engine.ReasonMissing, Message: "first\nsecond\n", Flags: []string{},
+		Trace: engine.Trace{Expect: []engine.ExpectTrace{{Value: "touched", Cause: engine.ReasonMissing}}},
+	}
+	tabbed := authored
+	tabbed.Message = "plain line\na\tb"
+
 	flaggedRun := textRun(changeset.ModeGit, "NON-BLOCKING", engine.Summary{Evaluated: 1, Failed: 1, Warnings: 1}, flagged)
 	flaggedRun.Flags = []string{"a", "b"}
 
@@ -333,6 +342,61 @@ func TestTextForms(t *testing.T) {
 			},
 			want: "Input: name-status (removal information: yes)\n" +
 				"Changed: 0; removed: 0; dropped: 0\n",
+		},
+		{
+			name: "R10: two-line message continues at column 12",
+			write: func(b *bytes.Buffer) error {
+				return CheckText(b, textRun(changeset.ModeGit, "FAIL", engine.Summary{Evaluated: 1, Failed: 1}, authored), false)
+			},
+			want: "FAIL\n" +
+				"Instance: r a\n" +
+				"  Status:   fail (error)\n" +
+				"  Source:   a.go\n" +
+				"  Related:  a_test.go (missing)\n" +
+				"  Expected: touched\n" +
+				"  Reason:   does not exist\n" +
+				"  Message:  first\n" +
+				"            second\n" +
+				"\n" +
+				"Rules: 1 evaluated, 0 passed, 1 failed, 0 info; Skipped: 0\n" +
+				"Input: git (removal information: yes)\n",
+		},
+		{
+			name: "R10: two-line why continues at column 12",
+			write: func(b *bytes.Buffer) error {
+				return ExplainText(b, textRun(changeset.ModeGit, "FAIL", engine.Summary{Evaluated: 1, Failed: 1}, authored))
+			},
+			want: "FAIL\n" +
+				"Instance: r a\n" +
+				"  Status:   fail (error)\n" +
+				"  Source:   a.go\n" +
+				"  Related:  a_test.go (missing)\n" +
+				"  Expect:   touched: fail (does not exist)\n" +
+				"  Reason:   does not exist\n" +
+				"  Message:  first\n" +
+				"            second\n" +
+				"  Why:      one\n" +
+				"            two\n" +
+				"\n" +
+				"Input: git (removal information: yes)\n",
+		},
+		{
+			name: "R10: a message line with a tab is quoted",
+			write: func(b *bytes.Buffer) error {
+				return CheckText(b, textRun(changeset.ModeGit, "FAIL", engine.Summary{Evaluated: 1, Failed: 1}, tabbed), false)
+			},
+			want: "FAIL\n" +
+				"Instance: r a\n" +
+				"  Status:   fail (error)\n" +
+				"  Source:   a.go\n" +
+				"  Related:  a_test.go (missing)\n" +
+				"  Expected: touched\n" +
+				"  Reason:   does not exist\n" +
+				"  Message:  plain line\n" +
+				"            \"a\\tb\"\n" +
+				"\n" +
+				"Rules: 1 evaluated, 0 passed, 1 failed, 0 info; Skipped: 0\n" +
+				"Input: git (removal information: yes)\n",
 		},
 	}
 	for _, c := range cases {
