@@ -62,7 +62,7 @@ nav:
       - Getting started: getting-started.md
   - Learn:
       - How Kyn works: concepts.md
-      - Configure families and rules: config.md
+      - Configure rules: config.md
       - Presets: presets.md
   - Recipes:
       - Rule patterns: recipes/patterns.md

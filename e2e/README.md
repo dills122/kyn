@@ -120,6 +120,16 @@ Exactly one attribute chooses the directory the block runs in:
 - A marker is one line. Any comment that starts with `kyn`, or has `kyn-run`
   in it, must be a well-formed marker.
 
+### The landing page
+
+`docs/overrides/home.html` is HTML, so no marker can make it run. Each of its
+`<pre>` elements must be one of two things, with any tags stripped:
+
+- a terminal: `$ kyn ...`, continued with `\`, then the whole stdout of that
+  command in a copy of `e2e/projects/frontend-recipe`, followed outside the
+  element by the `exit N` it has;
+- a complete config, which must load.
+
 ### Every page
 
 - Code is only checked inside fences (or `<pre>` and `<code>` in HTML), not

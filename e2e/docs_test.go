@@ -28,12 +28,7 @@ import (
 // and TestDocsPending fails for one that would pass every check, so the list
 // only shrinks. One entry per line, sorted.
 var docsPending = []string{
-	"README.md",
-	"docs/overrides/404.html",
-	"docs/overrides/home.html",
-	"docs/overrides/partials/logo.html",
 	"docs/release.md",
-	"mkdocs.yml",
 }
 
 // The files whose subject is the v2 format or an older release.
@@ -1205,7 +1200,83 @@ func checkVersionPins(p *docsPage, release string) []docsProblem {
 	return problems
 }
 
+// --- The landing page ---------------------------------------------------
+
+const docsLanding = "docs/overrides/home.html"
+
+var docsExitShown = regexp.MustCompile(`\bexit (\d+)\b`)
+
+// checkLanding checks the pre elements of the landing page. They are HTML, so
+// no marker can make them run. Each is either a terminal, "$ kyn ..." followed
+// by output, whose command must print exactly that in a copy of
+// e2e/projects/frontend-recipe and exit with the code named after the element,
+// or a complete config, which must load.
+func checkLanding(t *testing.T, p *docsPage) []docsProblem {
+	t.Helper()
+	if p.name != docsLanding {
+		return nil
+	}
+	text := strings.Join(p.text[0], "\n")
+	opens := docsPreOpen.FindAllStringIndex(text, -1)
+	var problems []docsProblem
+	terminals, configs := 0, 0
+	for i, open := range opens {
+		end := len(text)
+		if i+1 < len(opens) {
+			end = opens[i+1][0]
+		}
+		closing := docsPreEnd.FindStringIndex(text[open[1]:end])
+		if closing == nil {
+			continue // checkFences reports it
+		}
+		line := 1 + strings.Count(text[:open[1]], "\n")
+		lines := strings.Split(docsStripTags(text[open[1]:open[1]+closing[0]]), "\n")
+		command, isTerminal := strings.CutPrefix(lines[0], "$ ")
+		switch {
+		case isTerminal && strings.HasPrefix(command, "kyn "):
+			terminals++
+			exit := docsExitShown.FindStringSubmatch(text[open[1]+closing[1] : end])
+			if exit == nil {
+				problems = append(problems, p.problem(line, "no \"exit N\" after this terminal"))
+				continue
+			}
+			code, _ := strconv.Atoi(exit[1])
+			n := 1
+			for n < len(lines) && strings.HasSuffix(lines[n-1], `\`) {
+				n++
+			}
+			script := append([]string{command}, lines[1:n]...)
+			marker := &docsMarker{project: "frontend-recipe", exit: code}
+			problems = append(problems, newDocsRunner(t, &docsPage{name: p.name, blocks: []docsBlock{
+				{lang: "bash", line: line, lines: script, marker: marker},
+				{lang: "text", line: line - 1 + n, lines: lines[n:]},
+			}}).run(t, 0)...)
+		case docsVersion3.MatchString(lines[0]):
+			configs++
+			problems = append(problems, checkConfigs(t, &docsPage{
+				name: p.name, blocks: []docsBlock{{lang: "yaml", line: line - 1, lines: lines}},
+			})...)
+		default:
+			problems = append(problems, p.problem(line,
+				"a pre element must start with \"$ kyn \" or \"version: 3\", so that it is checked"))
+		}
+	}
+	if terminals == 0 || configs == 0 {
+		problems = append(problems, p.problem(1, "want terminal output and a config, have %d and %d", terminals, configs))
+	}
+	return problems
+}
+
 // --- Tests over the live pages ------------------------------------------
+
+func TestDocsLandingPage(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the terminals show bash commands")
+	}
+	if !slices.Contains(docsPending, docsLanding) {
+		docsReport(t, checkLanding(t, docsLoadPage(t, docsLanding)))
+	}
+}
 
 func TestDocsFences(t *testing.T) { docsCheckAll(t, checkFences) }
 
@@ -1306,6 +1377,7 @@ func TestDocsPending(t *testing.T) {
 			{"vocabulary", checkVocabulary(p)},
 			{"piped-input", checkPipedInput(p, setLine, gitLine)},
 			{"version-pins", checkVersionPins(p, release)},
+			{"landing", checkLanding(t, p)},
 		} {
 			if len(check.problems) > 0 {
 				failing = append(failing, fmt.Sprintf("%s (%d)", check.name, len(check.problems)))
@@ -1722,5 +1794,57 @@ func TestDocsReleaseNotesParser(t *testing.T) {
 	}
 	if _, err := docsParseReleaseNotes("r.yml", "release:\n  header: |\n    x\n"); err == nil {
 		t.Error("a config without a footer parsed")
+	}
+}
+
+func TestDocsLandingChecker(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the terminals show bash commands")
+	}
+	// Lines 1 to 6: the command takes two, the output four.
+	terminal := func(exit string, output ...string) string {
+		return "<pre><span>$</span> <span>kyn check --files \\\n    \"\"</span>\n<span>" +
+			strings.Join(output, "</span>\n<span>") + "</span></pre>\n<div>" + exit + "</div>\n"
+	}
+	output := []string{
+		"PASS (nothing matched)",
+		"Rules: 0 evaluated, 0 passed, 0 failed, 0 info; Skipped: 0",
+		"Without instances: design-review-signal, story-sync",
+		"Input: paths (no removal information)",
+	}
+	good := terminal("exit 0", output...)
+	config := "<pre>" + docsTestConfig + "</pre>\n"
+	cases := []struct {
+		name string
+		html string
+		want []string // "line: substring"
+	}{
+		{name: "checked", html: good + config},
+		{
+			name: "other output", html: terminal("exit 0", "PASS") + config,
+			want: []string{`3: the page has "PASS\n", kyn printed "PASS (nothing matched)\n"`},
+		},
+		{name: "another exit code", html: terminal("exit 1", output...) + config, want: []string{"1: exited 0, want 1"}},
+		{name: "no exit code", html: terminal("done", output...) + config, want: []string{"1: no \"exit N\""}},
+		{
+			name: "a config that does not load", html: good + "<pre>version: 3\nnonsense: 1\n</pre>\n",
+			want: []string{"9: does not load"},
+		},
+		{name: "unchecked", html: good + config + "<pre>FAIL</pre>\n", want: []string{"15: must start with"}},
+		{name: "no terminal", html: config, want: []string{"1: have 0 and 1"}},
+		{name: "no config", html: good, want: []string{"1: have 1 and 0"}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got := checkLanding(t, docsParseHTML(docsLanding, tc.html))
+			ok := len(got) == len(tc.want)
+			for i := 0; ok && i < len(got); i++ {
+				line, substring, _ := strings.Cut(tc.want[i], ": ")
+				ok = strconv.Itoa(got[i].line) == line && strings.Contains(got[i].msg, substring)
+			}
+			if !ok {
+				t.Errorf("problems = %q, want %q", got, tc.want)
+			}
+		})
 	}
 }

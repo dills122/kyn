@@ -1,5 +1,10 @@
 # Kyn Ergonomics & Adoption Contract
 
+> **Historical design document:** This is the adoption contract proposed for
+> v2. Not all of it shipped, and its examples use removed behavior. Use the
+> [current documentation site](https://dills122.github.io/kyn/) and
+> `kyn <command> --help` for the shipped CLI contract.
+
 ## Objective
 
 A new user should discover Kyn, run it, and integrate it into CI in **10 minutes or less**.

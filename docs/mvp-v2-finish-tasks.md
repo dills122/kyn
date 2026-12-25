@@ -1,5 +1,10 @@
 # Kyn MVP v2 Finish Tasks
 
+> **Historical planning document:** This is the v2 closeout checklist. The v2
+> config format has since been removed. Use the
+> [current documentation site](https://dills122.github.io/kyn/) and
+> `kyn <command> --help` for the shipped CLI contract.
+
 These are the remaining tasks required to close out v2 cleanly.
 
 ## 1. Reporter and Release Correctness

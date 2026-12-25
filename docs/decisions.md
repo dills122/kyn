@@ -2,26 +2,27 @@
 
 This file captures product and implementation decisions locked for MVP.
 
-> **Partly superseded.** Two decisions below are overturned by the v3 design and
-> are kept here because that design cites them as the behavior it changes:
+> **Historical design document:** These are the MVP and v2 decisions, and parts
+> of them are superseded. Use the
+> [current documentation site](https://dills122.github.io/kyn/) and
+> `kyn <command> --help` for the shipped CLI contract.
 >
-> - **Git Change Detection** excludes `D` paths from the change set. Measured
->   consequence: a policy rule is silenced by deleting or renaming away the file
->   it protects. Overturned by the v3 design — see
+> The v3 design changed two decisions that it cites by name:
+>
+> - **Git Change Detection:** excluding `D` paths from the change set is kept,
+>   while their removal metadata is now used. A related file that the change
+>   deletes or renames away is `removed`, which `skipIf: missing` does not skip,
+>   so removing a protected file no longer silences its rule. This needs Git mode
+>   or `--name-status` input. See
 >   [design/v3/02-semantics.md](design/v3/02-semantics.md).
-> - **Family Instance Deduplication** and the `{dir}/{base}` instance key
->   over-partition when the related-path template ignores the source file name.
->   Refined by the v3 design — see
+> - **Family Instance Deduplication:** replaced by one instance per rule and
+>   related path, so a related-path template that ignores the source file name no
+>   longer splits one instance into several. See
 >   [design/v3/03-instances-and-reports.md](design/v3/03-instances-and-reports.md).
 >
-> Everything else — exit codes, input modes, deterministic ordering — still
-> holds. Config-version specifics (`families`, `kin`, `groups`) describe v1/v2,
-> which are slated for removal.
-
-> Rule keys below use v2 naming (`if` / `assert` / `actions`). See
-> [mvp-v2.md](mvp-v2.md) for the v1 -> v2 rename rationale and
-> [migration-v1-to-v2.md](migration-v1-to-v2.md) for migrating existing
-> configs.
+> Rule keys below use v2 naming (`if` / `assert` / `actions`), and config
+> versions 1 and 2 (`families`, `kin`, `groups`) have been removed. See
+> [mvp-v2.md](mvp-v2.md) for the earlier v1 to v2 rename.
 
 ## CLI Input Modes
 

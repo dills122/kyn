@@ -1,5 +1,10 @@
 # Kyn MVP v2 Proposal
 
+> **Historical design document:** This is the v2 proposal. The v2 config
+> format and `kyn config migrate` have been removed. Use the
+> [current documentation site](https://dills122.github.io/kyn/) and
+> `kyn <command> --help` for the shipped CLI contract.
+
 ## Status
 
 Draft design document for breaking-change v2 before first public release.

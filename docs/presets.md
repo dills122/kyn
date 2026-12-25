@@ -1,5 +1,10 @@
 # Presets
 
+> **Historical guide:** These notes describe the v2 presets and config format,
+> which have been removed. Use the
+> [current documentation site](https://dills122.github.io/kyn/) and
+> `kyn <command> --help` for the shipped CLI contract.
+
 Kyn v2 ships starter presets through `kyn init --preset`.
 
 ## Available Presets
