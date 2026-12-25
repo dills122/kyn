@@ -34,13 +34,8 @@ var docsPending = []string{
 	"docs/overrides/partials/logo.html",
 	"docs/release.md",
 	"docs/site/ci.md",
-	"docs/site/concepts.md",
-	"docs/site/config.md",
 	"docs/site/getting-started.md",
 	"docs/site/install.md",
-	"docs/site/presets.md",
-	"docs/site/reference.md",
-	"docs/site/troubleshooting.md",
 	"mkdocs.yml",
 }
 
@@ -1262,6 +1257,25 @@ func TestDocsPipedInput(t *testing.T) {
 func TestDocsVersionPins(t *testing.T) {
 	release := docsRelease(t)
 	docsCheckAll(t, func(p *docsPage) []docsProblem { return checkVersionPins(p, release) })
+}
+
+// TestDocsPresets: presets.md shows every embedded preset whole, as shipped.
+func TestDocsPresets(t *testing.T) {
+	p := docsLoadPage(t, "docs/site/presets.md")
+	files, err := filepath.Glob(filepath.Join("..", "internal", "cli", "presets", "*.yaml"))
+	if err != nil || len(files) == 0 {
+		t.Fatalf("no embedded presets (%v)", err)
+	}
+	for _, file := range files {
+		data, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := normalizeGoldenText(string(data))
+		if !slices.ContainsFunc(p.blocks, func(b docsBlock) bool { return docsIsConfig(b) && b.content() == want }) {
+			t.Errorf("%s has no yaml block equal to internal/cli/presets/%s", p.name, filepath.Base(file))
+		}
+	}
 }
 
 // TestDocsPending: docsPending names live files that still fail a check.
