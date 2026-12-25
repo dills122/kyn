@@ -10,7 +10,7 @@
 
 **Spec:** `docs/design/v3/02-semantics.md` §2–§9; `03-instances-and-reports.md`, all of it (§1 instances, §2 names, §3 ordering, §4 report fields, §5 nothing disappears, §6 headline, `ok` and exit, §8 the nine renderings and the empty-run diagnostic, §9 preview); `04-grammar.md`, Matching, Related-shaped paths, `related`, Validation "At resolve time" and "Always"; `07-conformance.md`, Gate C, Reference algorithm, Layer 1 and Exit criteria 4, 8 and 9. Contract data: `internal/conformance` (`Layer1Git`, `Layer1Plain`, `Renderings`, `Empty`, `Headlines`, `Invalid`, `Scenario`). Roadmap: `docs/superpowers/plans/2026-12-12-v3-engine-roadmap.md`, Plan 5 row and "Known bounds carried forward".
 
-**Depends on:** Plans 1 (#54) and 2 (#55), which are merged, and Plans 3 (#57) and 4 (#56), which must be merged before Task 2 starts. Task 1 depends only on `internal/glob`.
+**Depends on:** Plans 1 (#54), 2 (#55), 3 (#57) and 4 (#56), all merged. Task 1 depends only on `internal/glob`.
 
 ## Global Constraints
 
@@ -59,7 +59,8 @@ The implementer follows these. The PR description lists them for the human revie
 4. **Authored messages** (exit 3 or 2, `*engine.Error`):
    - A non-clean matched source: `rule "<id>": match: "<path>" is selected as a source but is not a clean path (<glob.WhyNotClean reason>); rename the file, or exclude it from that rule`.
    - A symlink escape: `related path "<path>" leaves --cwd through a symbolic link`.
-   - Another `lstat` failure: `cannot read the working tree at "<path>": <error>`.
+   - Another `lstat` failure: `cannot read the working tree at "<path>": <error>`, where `<error>` is only the underlying errno text (`(*fs.PathError).Err`). It never includes the absolute path the OS error carries.
+   - In each of these, `"<path>"` is written with `%q`, the form `glob.Selector.Bind` and the r9–r11 corpus already use, so every engine error stays on one printable line (Decision 8).
 5. **The `explain` trace when `changeType` excludes an instance.** The `skipIf` trace is still present, because `03` §8 says it is present when the rule has one. It reports the state seen and whether `skipIf` alone would skip. `expect` is `[]`, and the status reason is `change_type`.
 6. **Text forms `03` §8 does not show:**
    - Labels are padded to a ten-character column (`"  %-10s"`). A longer label (`ChangeType:`) is followed by one space. Each continuation line (more sources, more `Expect:` values) is indented 12 spaces.
@@ -71,6 +72,9 @@ The implementer follows these. The PR description lists them for the human revie
    - The `explain` tail is `Set aside:`, `Without instances:`, `Flags:` and `Input:`, each only when non-empty except `Input:`. `Set aside:` entries are joined with `; `, because each entry contains a comma.
    - In preview text, a related-less instance prints `  <name>: <sources>` with no arrow. `--verbose` adds `Changed files:`, `Removed files:` and `Dropped files:` lines after the `Changed:` line, each only when non-empty, entries joined with `, `.
 7. **`explain`'s headline** is computed with `explain`'s own `--fail-on` and with `FailOnEmpty` false.
+8. **One printable line.** `policy` and `changeset` never let a path break an error line: `changeset`'s unexported `display` writes a path bare when every rune is `unicode.IsPrint`, and as `strconv.Quote` otherwise. The engine follows the same rule in two places.
+   - **Errors.** Every path in an engine error (Decision 4, and rules 9–11 through `Rule.Errorf`) is written with `%q`, which is `strconv.Quote` inside the quotes the messages already have.
+   - **Text renderings.** Sources and related paths are clean, so they never hold a non-printable rune. Paths that skip the clean check can: set-aside paths, which are set aside before it, and the preview's removed and changed files. The text renderers write every path through `engine.Display`, an exported copy of `display`'s rule. JSON, SARIF, RDJSON and Checkstyle carry the exact path, because their encoders escape it.
 
 ---
 
@@ -142,6 +146,10 @@ func (e *Error) Error() string { return e.Msg }
 // *policy.Error 2, *changeset.Error its Exit, *Error its Exit, and anything else 3.
 func ExitCode(err error) int
 
+// Display is changeset's display rule (Decision 8): p unchanged when every
+// rune is unicode.IsPrint, else strconv.Quote(p). The text renderers use it.
+func Display(p string) string
+
 // Lstat returns the default presence function: a directory entry for rel exists
 // under cwd. It is lstat on the last component, so a dangling symlink exists. A
 // directory component that is a symlink is followed, and must stay inside
@@ -161,7 +169,7 @@ func Lstat(cwd string) func(rel string) (bool, error)
   - `link/x.txt`, where `link` points to a sibling of the temp dir, gives an `*Error` with exit 3 and message `related path "link/x.txt" leaves --cwd through a symbolic link`.
   - `inner/x.txt`, where `inner` points to a directory inside cwd, follows it.
 
-  On Windows the symlink rows are skipped when `os.Symlink` fails with a privilege error. Also write `TestExitCode`, a table over the five cases of `ExitCode`.
+  On Windows the symlink rows are skipped when `os.Symlink` fails with a privilege error. Also write `TestExitCode`, a table over the five cases of `ExitCode`, and `TestDisplay`: `src/a.go` and `src/ü a.go` come back unchanged, and `a\nb.go` and `a\tb.go` come back quoted (`"a\\nb.go"`). An `lstat` failure message contains neither the absolute temp dir nor a newline.
 - [ ] **Step 2: Run them.** `go test ./internal/engine/ -count=1` should FAIL to compile.
 - [ ] **Step 3: Implement** `engine.go` and `presence.go`.
 - [ ] **Step 4: Run them again.** They should PASS.
@@ -505,6 +513,7 @@ The golden harness in `golden_test.go`:
 - Modify: `internal/render/golden_test.go` (dispatch for the text goldens)
 
 **Interfaces:**
+- Consumes: `engine.Display` (Task 2), which every path in text output goes through (Decision 8).
 - Produces:
 
 ```go
@@ -537,6 +546,7 @@ The rules are `03` §8 "Rules for the text form", plus Decision 6.
   - the preview `--verbose` lines
   - a related-less preview instance
   - the `Input:` line for each of the three modes
+  - **Decision 8:** a set-aside path `src/a\nb_test.go` prints as `Set aside: r "src/a\\nb_test.go"`, and a removed file `a\tb.txt` in the preview `--verbose` list prints quoted. Every text output stays one entry per line
 - [ ] **Step 3: Run them.** They should FAIL.
 - [ ] **Step 4: Implement** `text.go`.
 - [ ] **Step 5: Run them again.** They should PASS.
@@ -728,7 +738,7 @@ Run on `Seeds(<base>, Iterations(200))`, rendering every successful generated `R
 - [ ] **Step 4: Check the exit criteria this plan owns.** Gate C passes (Task 3). Layer 1 passes: 95 git cells, 76 plain cells, and the positive assertions (Task 4). The empty-run and preview contracts of `03` §6, §8 and §9 pass in process (Tasks 3, 4 and 8). All nine renderings and five empty outputs match without regeneration (Tasks 6–8). Every invalid resolve-time corpus case gives its exact stderr (Task 3).
 - [ ] **Step 5: Open the PR,** `feat(engine,render): v3 engine and renderers (Plan 5)`. The description must include:
   - the Task 1 step counts and the 100 ms timings
-  - Decisions 1 to 7, for review
+  - Decisions 1 to 8, for review
   - the authored messages (Decision 4)
   - the generator pools, the properties and the reference model, flagged as oracles needing human review
   - the measured generated-test time
