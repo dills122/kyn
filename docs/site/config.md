@@ -422,6 +422,40 @@ rules:
 
 An anchor has to sit inside a rule, because the file has no other place for it.
 
+## Editor setup
+
+A [JSON Schema](schema/v3.json) for version 3 configs gives an editor completion,
+descriptions and error marks as you type. With the YAML language server, which
+the YAML extension for VS Code and many other editors use, name the schema in a
+comment at the top of the config, above `version: 3`:
+
+```yaml
+# yaml-language-server: $schema=https://dills122.github.io/kyn/schema/v3.json
+```
+
+Or leave the file as it is and map the names in the VS Code `settings.json`:
+
+```json
+{
+  "yaml.schemas": {
+    "https://dills122.github.io/kyn/schema/v3.json": [
+      "kyn.config.yaml",
+      "kyn.config.yml",
+      ".kyn.yaml",
+      ".kyn.yml"
+    ]
+  }
+}
+```
+
+The schema covers key names and the shape and allowed values of each field. It
+does not cover how fields combine, the syntax of globs and `related`, or your
+files, so Kyn can still reject a config that the editor accepts:
+[check it](#check-a-config) with Kyn too. In one case the editor is stricter:
+Kyn reads an unquoted number or `true` as text, as in `message: 42`, and the
+schema asks for `"42"`. An editor that does not expand
+[merge keys](#share-globs) also marks `<<`, which Kyn accepts.
+
 ## Check a config
 
 Kyn checks the whole file before it looks at any path, and stops at the first
