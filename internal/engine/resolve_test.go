@@ -72,6 +72,16 @@ rules:
     expect: touched
 `
 
+// linkSrcOutside makes cwd/src a symlink to a directory outside cwd that
+// holds a.go and README.md.
+func linkSrcOutside(t *testing.T, cwd string) {
+	t.Helper()
+	outside := t.TempDir()
+	writeFile(t, filepath.Join(outside, "a.go"))
+	writeFile(t, filepath.Join(outside, "README.md"))
+	symlink(t, outside, filepath.Join(cwd, "src"))
+}
+
 func TestResolveOrderAndChecks(t *testing.T) {
 	srcGo := oneRule("{dir}/README.md", "src/*.go")
 	twoSrcRules := `version: 3
@@ -151,6 +161,17 @@ rules:
 			name: "no drop without a rule", config: srcGo,
 			set: plainSet("docs/x.md", "src/gone.go"), exists: diskSet(),
 			dropped: []string{"src/gone.go"},
+		},
+		{
+			// Ruling R18: the drop step names a source as a source.
+			name: "source path leaves cwd, paths", config: srcGo,
+			set: plainSet("src/a.go"), setup: linkSrcOutside,
+			wantErr: `source path "src/a.go" leaves --cwd through a symbolic link`, wantExit: 3,
+		},
+		{
+			name: "related path leaves cwd, git", config: srcGo,
+			set: gitSet(modified("src/a.go"), nil), setup: linkSrcOutside,
+			wantErr: `related path "src/README.md" leaves --cwd through a symbolic link`, wantExit: 3,
 		},
 		{
 			name: "no drop in git mode", config: srcGo,
@@ -267,7 +288,7 @@ rules:
 			if err != nil {
 				t.Fatalf("Resolve: %v", err)
 			}
-			if res.Instances == nil || res.SetAside == nil || res.Set.Dropped == nil {
+			if res.Instances == nil || res.SetAside == nil || res.Set.Dropped == nil || res.Set.Touched == nil || res.Set.Removed == nil {
 				t.Errorf("nil list in %+v", res)
 			}
 			want := tc.inst

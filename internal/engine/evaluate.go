@@ -125,7 +125,8 @@ type Run struct {
 // skipIf, then expect (02-semantics.md §3 to §5, §7), then the summary, the
 // flags, the headline and the exit (03-instances-and-reports.md §5, §6).
 // Results keep the Instances order. Only opt.FailOn and opt.FailOnEmpty are
-// read.
+// read. explain calls Evaluate with FailOnEmpty false and always exits 0,
+// whatever Run.Exit says (Decision 7).
 func Evaluate(r *Resolution, opt Options) *Run {
 	run := &Run{
 		Mode:                  r.Set.Mode,

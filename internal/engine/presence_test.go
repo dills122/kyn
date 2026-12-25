@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -214,6 +215,27 @@ func TestLstat(t *testing.T) {
 			rel: "inner/x.txt",
 		},
 		{
+			// Windows only. A directory junction needs no privilege, and it is
+			// caught only because it reports os.ModeSymlink: that holds while
+			// go.mod's "go 1.22" keeps GODEBUG winsymlink=0 (the default from
+			// go 1.23 on reports a junction as os.ModeIrregular). If that ever
+			// changes, the walk passes through the junction and this row must
+			// fail loudly, never be skipped or loosened.
+			name: "directory junction outside cwd",
+			setup: func(t *testing.T, cwd, outside string) {
+				if runtime.GOOS != "windows" {
+					t.Skip("directory junctions are Windows-only")
+				}
+				writeFile(t, filepath.Join(outside, "x.txt"))
+				link := filepath.Join(cwd, "junction")
+				if out, err := exec.Command("cmd", "/c", "mklink", "/J", link, outside).CombinedOutput(); err != nil {
+					t.Skipf("mklink /J failed: %v: %s", err, out)
+				}
+			},
+			rel:     "junction/x.txt",
+			wantErr: `related path "junction/x.txt"` + escape,
+		},
+		{
 			name: "symlink loop",
 			setup: func(t *testing.T, cwd, _ string) {
 				symlink(t, "loop", filepath.Join(cwd, "loop"))
@@ -271,13 +293,20 @@ func TestLstatFailureMessage(t *testing.T) {
 
 func TestLstatMissingCwd(t *testing.T) {
 	cwd := filepath.Join(t.TempDir(), "gone")
-	_, err := engine.Lstat(cwd)("a.go")
-	var e *engine.Error
-	if !errors.As(err, &e) || e.Exit != 3 {
-		t.Fatalf("error = %v, want *engine.Error with exit 3", err)
-	}
-	if strings.Contains(e.Msg, cwd) {
-		t.Errorf("message = %q holds the absolute path", e.Msg)
+	exists := engine.Lstat(cwd)
+	// cwd is resolved once, on the first call; every call reports its error.
+	for _, rel := range []string{"a.go", "b.go"} {
+		_, err := exists(rel)
+		var e *engine.Error
+		if !errors.As(err, &e) || e.Exit != 3 {
+			t.Fatalf("%s: error = %v, want *engine.Error with exit 3", rel, err)
+		}
+		if !strings.Contains(e.Msg, `"`+rel+`"`) {
+			t.Errorf("message = %q does not name %q", e.Msg, rel)
+		}
+		if strings.Contains(e.Msg, cwd) {
+			t.Errorf("message = %q holds the absolute path", e.Msg)
+		}
 	}
 }
 
@@ -309,6 +338,8 @@ func TestDisplay(t *testing.T) {
 		{"src/ü a.go", "src/ü a.go"},
 		{"a\nb.go", `"a\nb.go"`},
 		{"a\tb.go", `"a\tb.go"`},
+		{"a\xffb.go", `"a\xffb.go"`}, // R17: invalid UTF-8 is quoted
+		{"a\u202eb.go", `"a\u202eb.go"`},
 	}
 	for _, tt := range tests {
 		if got := engine.Display(tt.in); got != tt.want {

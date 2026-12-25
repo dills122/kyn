@@ -127,6 +127,10 @@ func TestRelatedLessInfo(t *testing.T) {
 	if r.Trace.ChangeType != nil || r.Trace.SkipIf != nil {
 		t.Errorf("trace = %+v, want no changeType or skipIf clause", r.Trace)
 	}
+	// Ruling R7: the applied expect: none is traced as one passing entry.
+	if want := []engine.ExpectTrace{{Value: "none", Passed: true}}; !reflect.DeepEqual(r.Trace.Expect, want) {
+		t.Errorf("trace expect = %+v, want %+v", r.Trace.Expect, want)
+	}
 	if run.Summary != (engine.Summary{Evaluated: 1, Info: 1}) || run.Headline != "PASS" || run.HeadlineText != "PASS" || run.Exit != 0 || !run.OK {
 		t.Errorf("summary %+v, headline %s %q, exit %d, ok %v", run.Summary, run.Headline, run.HeadlineText, run.Exit, run.OK)
 	}

@@ -43,9 +43,10 @@ type Resolution struct {
 // to 11, an *Error for a non-clean matched source (exit 3 in git mode, else
 // 2), or the presence function's error.
 func Resolve(p *policy.Policy, set changeset.Set, opt Options) (*Resolution, error) {
-	exists := opt.Exists
-	if exists == nil {
-		exists = Lstat(opt.Cwd)
+	exists := lstat(opt.Cwd)
+	if opt.Exists != nil {
+		custom := opt.Exists
+		exists = func(_, rel string) (bool, error) { return custom(rel) }
 	}
 	rs := &resolver{
 		set:      set,
@@ -58,7 +59,7 @@ func Resolve(p *policy.Policy, set changeset.Set, opt Options) (*Resolution, err
 	for _, r := range set.Removed {
 		rs.removed[r] = true
 	}
-	touched := append([]changeset.Change(nil), set.Touched...)
+	touched := append(make([]changeset.Change, 0, len(set.Touched)), set.Touched...)
 	sort.Slice(touched, func(i, j int) bool { return touched[i].Path < touched[j].Path })
 	for _, c := range touched {
 		rs.touched[c.Path] = true
@@ -86,7 +87,7 @@ func Resolve(p *policy.Policy, set changeset.Set, opt Options) (*Resolution, err
 
 	res.Set = set
 	res.Set.Touched = touched
-	res.Set.Removed = append([]string(nil), set.Removed...)
+	res.Set.Removed = append(make([]string, 0, len(set.Removed)), set.Removed...)
 	res.Set.Dropped = make([]string, 0, len(rs.dropped))
 	for d := range rs.dropped {
 		res.Set.Dropped = append(res.Set.Dropped, d)
@@ -96,22 +97,23 @@ func Resolve(p *policy.Policy, set changeset.Set, opt Options) (*Resolution, err
 }
 
 // resolver holds the per-run lookups. presence caches the presence function,
-// so each distinct path is read at most once per run.
+// so each distinct path is read at most once per run. exists takes the role
+// its escape error names (roleSource or roleRelated).
 type resolver struct {
 	set      changeset.Set
-	exists   func(rel string) (bool, error)
+	exists   func(role, rel string) (bool, error)
 	presence map[string]bool
 	removed  map[string]bool
 	touched  map[string]bool
 	dropped  map[string]bool
 }
 
-// present is the presence function, cached.
-func (rs *resolver) present(p string) (bool, error) {
+// present is the presence function, cached. role is what an error calls p.
+func (rs *resolver) present(role, p string) (bool, error) {
 	if on, ok := rs.presence[p]; ok {
 		return on, nil
 	}
-	on, err := rs.exists(p)
+	on, err := rs.exists(role, p)
 	if err != nil {
 		return false, err
 	}
@@ -124,7 +126,7 @@ func (rs *resolver) state(q string) (State, error) {
 	if rs.removed[q] {
 		return StateRemoved, nil
 	}
-	on, err := rs.present(q)
+	on, err := rs.present(roleRelated, q)
 	if err != nil {
 		return "", err
 	}
@@ -155,6 +157,9 @@ func (rs *resolver) rule(r *policy.Rule, touched []changeset.Change) ([]Instance
 	group := map[string]int{} // instance key -> index in insts
 	for _, c := range touched {
 		p := c.Path
+		// The shape check runs twice per (rule, path): once in SetAside and
+		// again inside Selector.Bind. That doubles the worst case of Ruling R3
+		// (see the roadmap's "Known bounds carried forward").
 		if r.Selector.SetAside(p) {
 			if selects(matchGlobs, p) {
 				aside = append(aside, SetAside{RuleID: r.ID, Path: p, Template: r.RelatedText})
@@ -166,7 +171,7 @@ func (rs *resolver) rule(r *policy.Rule, touched []changeset.Change) ([]Instance
 			continue // excluded or unmatched
 		}
 		if rs.set.Mode == changeset.ModePaths {
-			on, err := rs.present(p)
+			on, err := rs.present(roleSource, p)
 			if err != nil {
 				return nil, nil, err
 			}

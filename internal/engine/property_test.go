@@ -866,14 +866,20 @@ func TestPropStdinEqualsFilesFrom(t *testing.T) {
 		if err := os.WriteFile(list, []byte(lines), 0o644); err != nil {
 			t.Fatal(err)
 		}
-		f, err := os.Open(list)
-		if err != nil {
-			t.Fatal(err)
-		}
-
 		stdin := runSupplied(t, p, seed, cwd, changeset.Input{Cwd: cwd, Stream: strings.NewReader(lines), Source: "stdin", NameStatus: ns})
-		file := runSupplied(t, p, seed, cwd, changeset.Input{Cwd: cwd, Stream: f, Source: "--files-from list.txt", NameStatus: ns})
-		f.Close()
+		// The deferred Close runs even when runSupplied calls t.Fatalf, so
+		// Windows can remove the temp dir.
+		file, closeErr := func() (run suppliedRun, closeErr error) {
+			f, err := os.Open(list)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer func() { closeErr = f.Close() }()
+			return runSupplied(t, p, seed, cwd, changeset.Input{Cwd: cwd, Stream: f, Source: "--files-from list.txt", NameStatus: ns}), nil
+		}()
+		if closeErr != nil {
+			t.Fatalf("close %s: %v", list, closeErr)
+		}
 
 		ctx := fmt.Sprintf("%s--- options\n%s nameStatus=%t\n--- lines\n%s--- rerun: KYN_GEN_SEED=%d go test ./internal/engine -run TestPropStdinEqualsFilesFrom",
 			c, propOptions(seed), ns, lines, seed)

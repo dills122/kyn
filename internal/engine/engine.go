@@ -6,6 +6,7 @@ import (
 	"errors"
 	"strconv"
 	"unicode"
+	"unicode/utf8"
 
 	"github.com/dills122/kyn/internal/changeset"
 	"github.com/dills122/kyn/internal/policy"
@@ -23,7 +24,7 @@ const (
 // Options configures a run.
 type Options struct {
 	Cwd         string                         // absolute
-	Exists      func(rel string) (bool, error) // nil means Lstat(Cwd)
+	Exists      func(rel string) (bool, error) // nil means Lstat(Cwd), naming a plain-mode source as a source path (R18)
 	FailOn      policy.Severity                // "error" (also the zero value) or "warn"
 	FailOnEmpty bool
 }
@@ -58,10 +59,14 @@ func ExitCode(err error) int {
 	return 3
 }
 
-// Display renders a path for a text report: p unchanged when every rune is
-// unicode.IsPrint, else strconv.Quote(p). It is the rule changeset uses for
-// its messages.
+// Display renders a path for a text report: p unchanged when it is valid
+// UTF-8 and every rune is unicode.IsPrint, else strconv.Quote(p). Invalid
+// UTF-8 can reach set-aside and changed paths in git mode (Ruling R17). It is
+// the rule changeset uses for its messages, plus that UTF-8 check.
 func Display(p string) string {
+	if !utf8.ValidString(p) {
+		return strconv.Quote(p)
+	}
 	for _, r := range p {
 		if !unicode.IsPrint(r) {
 			return strconv.Quote(p)
