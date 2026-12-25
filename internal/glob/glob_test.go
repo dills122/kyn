@@ -426,6 +426,26 @@ func TestResolve(t *testing.T) {
 	if _, err := one.Resolve(b); err == nil || !strings.Contains(err.Error(), "whitespace") {
 		t.Errorf("an edge blank in a resolved segment: error = %v", err)
 	}
+
+	// Substitute is Resolve without the clean check: the engine names the
+	// unclean path in the rule 11 message with it.
+	md, _ := NewSelector([]string{"src/{name}.go"}, nil)
+	dirName, err := ParseTemplate("{dir}/{name}.md", md)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tt := range []struct {
+		tp   *Template
+		b    Bindings
+		want string
+	}{
+		{two, Bindings{"n": ".."}, "../../x.txt"},
+		{dirName, Bindings{"dir": "", "name": "a"}, "a.md"},
+	} {
+		if got := tt.tp.Substitute(tt.b); got != tt.want {
+			t.Errorf("Substitute(%v) = %q, want %q", tt.b, got, tt.want)
+		}
+	}
 }
 
 // Paths the user supplies are repaired in two ways only, then checked for the
