@@ -1484,7 +1484,7 @@ func TestDocsExamplesChecker(t *testing.T) {
 			name: "files and whole output",
 			markdown: config + marked(`files="src/a.go src/a_test.go"`, `kyn check --files ""`) +
 				report("PASS (nothing matched)",
-					"Rules: 0 evaluated, 0 passed, 0 failed, 0 info; Skipped: 0",
+					"Instances: 0 evaluated, 0 passed, 0 failed, 0 info; Skipped: 0",
 					"Without instances: go-test",
 					"Input: paths (no removal information)"),
 		},
@@ -1762,7 +1762,7 @@ func TestDocsLandingChecker(t *testing.T) {
 	}
 	output := []string{
 		"PASS (nothing matched)",
-		"Rules: 0 evaluated, 0 passed, 0 failed, 0 info; Skipped: 0",
+		"Instances: 0 evaluated, 0 passed, 0 failed, 0 info; Skipped: 0",
 		"Without instances: design-review-signal, story-sync",
 		"Input: paths (no removal information)",
 	}

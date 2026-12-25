@@ -148,7 +148,7 @@ func (t *textWriter) block(res *engine.Result, explain bool) {
 		ruleID, severity = res.Rule.ID, string(res.Rule.Severity)
 	}
 	t.line("Instance: %s %s", ruleID, engine.Display(res.Name))
-	t.field("Status", fmt.Sprintf("%s (%s)", res.Status, severity))
+	t.field("Status", fmt.Sprintf("%s (severity: %s)", res.Status, severity))
 	t.field("Source", displaySources(res.Sources)...)
 	if res.Related != "" {
 		t.field("Related", fmt.Sprintf("%s (%s)", engine.Display(res.Related), res.State))
@@ -208,7 +208,7 @@ func (t *textWriter) trace(res *engine.Result) {
 // tail.
 func (t *textWriter) checkTail(r *engine.Run) {
 	s := r.Summary
-	t.line("Rules: %d evaluated, %d passed, %d failed, %d info; Skipped: %d", s.Evaluated, s.Passed, s.Failed, s.Info, s.Skipped)
+	t.line("Instances: %d evaluated, %d passed, %d failed, %d info; Skipped: %d", s.Evaluated, s.Passed, s.Failed, s.Info, s.Skipped)
 	aside := make([]string, 0, len(r.SetAside))
 	for _, a := range r.SetAside {
 		aside = append(aside, a.RuleID+" "+engine.Display(a.Path))

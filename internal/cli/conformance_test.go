@@ -181,7 +181,7 @@ func TestSummaryOnly(t *testing.T) {
 	dir := scenarioDir(t)
 	base := []string{"check", "--cwd", dir, "--base", "origin/main", "--head", "HEAD", "--summary-only"}
 	const text = "FAIL\n" +
-		"Rules: 1 evaluated, 0 passed, 1 failed, 0 info; Skipped: 1\n" +
+		"Instances: 1 evaluated, 0 passed, 1 failed, 0 info; Skipped: 1\n" +
 		"Set aside: go-test internal/orders/refund_handler_test.go\n" +
 		"Without instances: changelog\n" +
 		"Input: git (removal information: yes)\n"

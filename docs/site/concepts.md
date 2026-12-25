@@ -43,14 +43,14 @@ kyn check --files internal/order/order_handler.go
 ```text
 FAIL
 Instance: handler-test internal/order/order
-  Status:   fail (error)
+  Status:   fail (severity: error)
   Source:   internal/order/order_handler.go
   Related:  internal/order/order_handler_test.go (exists)
   Expected: touched
   Reason:   not touched
   Message:  handler-test: internal/order/order_handler_test.go was not touched
 
-Rules: 1 evaluated, 0 passed, 1 failed, 0 info; Skipped: 0
+Instances: 1 evaluated, 0 passed, 1 failed, 0 info; Skipped: 0
 Input: paths (no removal information)
 ```
 
@@ -113,14 +113,14 @@ printf 'M\tinternal/order/order_handler.go\nD\tinternal/order/order_handler_test
 ```text
 FAIL
 Instance: handler-test internal/order/order
-  Status:   fail (error)
+  Status:   fail (severity: error)
   Source:   internal/order/order_handler.go
   Related:  internal/order/order_handler_test.go (removed)
   Expected: touched
   Reason:   removed by this change
   Message:  handler-test: internal/order/order_handler_test.go was removed by this change
 
-Rules: 1 evaluated, 0 passed, 1 failed, 0 info; Skipped: 0
+Instances: 1 evaluated, 0 passed, 1 failed, 0 info; Skipped: 0
 Input: name-status (removal information: yes)
 ```
 
@@ -133,7 +133,7 @@ kyn check --files internal/order/order_handler.go,internal/order/order_handler_t
 
 ```text
 PASS (nothing evaluated: 1 skipped)
-Rules: 0 evaluated, 0 passed, 0 failed, 0 info; Skipped: 1
+Instances: 0 evaluated, 0 passed, 0 failed, 0 info; Skipped: 1
 Input: paths (no removal information)
 ```
 
@@ -247,14 +247,14 @@ kyn check --files terraform/network/main.tf
 ```text
 NON-BLOCKING
 Instance: terraform-docs-sync terraform/network
-  Status:   fail (warn)
+  Status:   fail (severity: warn)
   Source:   terraform/network/main.tf
   Related:  terraform/network/README.md (exists)
   Expected: touched
   Reason:   not touched
   Message:  Terraform module changed but module README did not.
 
-Rules: 1 evaluated, 0 passed, 1 failed, 0 info; Skipped: 0
+Instances: 1 evaluated, 0 passed, 1 failed, 0 info; Skipped: 0
 Input: paths (no removal information)
 ```
 

@@ -68,7 +68,7 @@ kyn check --files src/ui/button/button.component.ts,src/ui/button/button.compone
 ```text
 FAIL
 Instance: story-sync src/ui/button/button
-  Status:   fail (error)
+  Status:   fail (severity: error)
   Source:   src/ui/button/button.component.html
             src/ui/button/button.component.ts
   Related:  src/ui/button/button.stories.ts (exists)
@@ -76,7 +76,7 @@ Instance: story-sync src/ui/button/button
   Reason:   not touched
   Message:  Component changed but its existing story did not.
 
-Rules: 2 evaluated, 0 passed, 1 failed, 1 info; Skipped: 0
+Instances: 2 evaluated, 0 passed, 1 failed, 1 info; Skipped: 0
 Flags: designReviewRequired
 Input: paths (no removal information)
 ```
@@ -98,7 +98,7 @@ kyn check --files src/ui/button/button.component.ts,src/ui/button/button.compone
 ```text
 PASS
 Instance: design-review-signal src/ui/button/button
-  Status:   info (info)
+  Status:   info (severity: info)
   Source:   src/ui/button/button.component.html
             src/ui/button/button.component.ts
   Related:  src/ui/button/figma.button.json (exists)
@@ -106,12 +106,12 @@ Instance: design-review-signal src/ui/button/button
   Flags:    designReviewRequired
 
 Instance: story-sync src/ui/button/button
-  Status:   pass (error)
+  Status:   pass (severity: error)
   Source:   src/ui/button/button.component.html
             src/ui/button/button.component.ts
   Related:  src/ui/button/button.stories.ts (exists)
 
-Rules: 2 evaluated, 1 passed, 0 failed, 1 info; Skipped: 0
+Instances: 2 evaluated, 1 passed, 0 failed, 1 info; Skipped: 0
 Flags: designReviewRequired
 Input: paths (no removal information)
 ```

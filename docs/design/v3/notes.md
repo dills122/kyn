@@ -212,6 +212,15 @@ One review's rule 7 finding (that `skipIf: missing` with `[untouched, absent]`
 was a missing plain-mode vacuity) was wrong: `untouched` is false on `removed`,
 so the combination is rejected outright, as the other two reviews' tables show.
 
+## Text report wording (2026-12-25)
+
+The usability trials showed two lines being misread before anything was
+released, so the text form of `check` and `explain` changed. `Rules: 2
+evaluated` in a one-rule config counted instances; the counts line is now
+labelled `Instances:`. `Status: skipped (error)` read as a failure; the
+parenthesis is the rule's severity and now says so, `(severity: error)`. JSON,
+SARIF, RDJSON and Checkstyle, key names included, are unchanged (`03` §8).
+
 ## Open items
 
 1. OS7 and OS16 are fixed in v2 (PRs #51 and #52). OS11 (`api` preset) and OS12

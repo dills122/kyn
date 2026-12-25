@@ -63,12 +63,12 @@ kyn check --files internal/order/order_handler.go --show-passes
 ```text
 PASS (nothing evaluated: 1 skipped)
 Instance: handler-test internal/order/order_
-  Status:   skipped (error)
+  Status:   skipped (severity: error)
   Source:   internal/order/order_handler.go
   Related:  internal/order/order_handler_test.go (missing)
   Reason:   related is missing
 
-Rules: 0 evaluated, 0 passed, 0 failed, 0 info; Skipped: 1
+Instances: 0 evaluated, 0 passed, 0 failed, 0 info; Skipped: 1
 Input: paths (no removal information)
 ```
 
@@ -106,7 +106,7 @@ kyn check --files src/ui/button.component.ts
 ```text
 FAIL
 Instance: story-sync src/ui/button
-  Status:   fail (error)
+  Status:   fail (severity: error)
   Source:   src/ui/button.component.ts
   Related:  src/ui/button.stories.ts (exists)
   Expected: touched
@@ -114,14 +114,14 @@ Instance: story-sync src/ui/button
   Message:  Component changed but its story did not.
 
 Instance: tests-sync src/ui/button
-  Status:   fail (warn)
+  Status:   fail (severity: warn)
   Source:   src/ui/button.component.ts
   Related:  src/ui/button.spec.ts (exists)
   Expected: touched
   Reason:   not touched
   Message:  Component changed but its test did not.
 
-Rules: 2 evaluated, 0 passed, 2 failed, 0 info; Skipped: 0
+Instances: 2 evaluated, 0 passed, 2 failed, 0 info; Skipped: 0
 Input: paths (no removal information)
 ```
 
@@ -251,14 +251,14 @@ kyn check --files proto/billing/v1/invoice.proto
 ```text
 FAIL
 Instance: proto-gen proto/billing/v1/invoice
-  Status:   fail (error)
+  Status:   fail (severity: error)
   Source:   proto/billing/v1/invoice.proto
   Related:  gen/proto/billing/v1/invoice.pb.go (missing)
   Expected: exists
   Reason:   does not exist
   Message:  proto-gen: gen/proto/billing/v1/invoice.pb.go does not exist
 
-Rules: 1 evaluated, 0 passed, 1 failed, 0 info; Skipped: 0
+Instances: 1 evaluated, 0 passed, 1 failed, 0 info; Skipped: 0
 Input: paths (no removal information)
 ```
 

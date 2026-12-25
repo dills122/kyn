@@ -124,14 +124,14 @@ kyn check -c kyn.config.yaml --files internal/order/order_handler.go
 ```text
 FAIL
 Instance: handler-tests-sync internal/order/order
-  Status:   fail (error)
+  Status:   fail (severity: error)
   Source:   internal/order/order_handler.go
   Related:  internal/order/order_handler_test.go (exists)
   Expected: touched
   Reason:   not touched
   Message:  Handler changed but its test file did not.
 
-Rules: 1 evaluated, 0 passed, 1 failed, 0 info; Skipped: 0
+Instances: 1 evaluated, 0 passed, 1 failed, 0 info; Skipped: 0
 Input: paths (no removal information)
 ```
 

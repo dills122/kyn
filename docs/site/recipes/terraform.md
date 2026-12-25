@@ -46,14 +46,14 @@ kyn check --files terraform/network/main.tf
 ```text
 NON-BLOCKING
 Instance: terraform-docs-sync terraform/network
-  Status:   fail (warn)
+  Status:   fail (severity: warn)
   Source:   terraform/network/main.tf
   Related:  terraform/network/README.md (exists)
   Expected: touched
   Reason:   not touched
   Message:  Terraform module changed but module README did not.
 
-Rules: 1 evaluated, 0 passed, 1 failed, 0 info; Skipped: 0
+Instances: 1 evaluated, 0 passed, 1 failed, 0 info; Skipped: 0
 Input: paths (no removal information)
 ```
 
@@ -73,14 +73,14 @@ kyn check --files terraform/network/main.tf --fail-on warn
 ```text
 FAIL
 Instance: terraform-docs-sync terraform/network
-  Status:   fail (warn)
+  Status:   fail (severity: warn)
   Source:   terraform/network/main.tf
   Related:  terraform/network/README.md (exists)
   Expected: touched
   Reason:   not touched
   Message:  Terraform module changed but module README did not.
 
-Rules: 1 evaluated, 0 passed, 1 failed, 0 info; Skipped: 0
+Instances: 1 evaluated, 0 passed, 1 failed, 0 info; Skipped: 0
 Input: paths (no removal information)
 ```
 
@@ -99,11 +99,11 @@ kyn check --files terraform/network/main.tf,terraform/network/README.md \
 ```text
 PASS
 Instance: terraform-docs-sync terraform/network
-  Status:   pass (warn)
+  Status:   pass (severity: warn)
   Source:   terraform/network/main.tf
   Related:  terraform/network/README.md (exists)
 
-Rules: 1 evaluated, 1 passed, 0 failed, 0 info; Skipped: 0
+Instances: 1 evaluated, 1 passed, 0 failed, 0 info; Skipped: 0
 Input: paths (no removal information)
 ```
 

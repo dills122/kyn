@@ -211,7 +211,7 @@ func l2Field(b *strings.Builder, label string, values ...string) {
 func (r l2Result) block(explain bool) string {
 	var b strings.Builder
 	b.WriteString("Instance: " + r.rule + " " + r.instance + "\n")
-	l2Field(&b, "Status", r.status+" ("+r.severity+")")
+	l2Field(&b, "Status", r.status+" (severity: "+r.severity+")")
 	l2Field(&b, "Source", r.sources...)
 	if r.related != "" {
 		l2Field(&b, "Related", r.related+" ("+r.state+")")
@@ -291,7 +291,7 @@ func (w wantRun) checkText(listed []l2Result) string {
 		b.WriteString(r.block(false))
 	}
 	s := w.summary()
-	b.WriteString("Rules: " + strconv.Itoa(s.Evaluated) + " evaluated, " + strconv.Itoa(s.Passed) + " passed, " +
+	b.WriteString("Instances: " + strconv.Itoa(s.Evaluated) + " evaluated, " + strconv.Itoa(s.Passed) + " passed, " +
 		strconv.Itoa(s.Failed) + " failed, " + strconv.Itoa(s.Info) + " info; Skipped: " + strconv.Itoa(s.Skipped) + "\n")
 	var aside []string
 	for _, a := range w.setAside {

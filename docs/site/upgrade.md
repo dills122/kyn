@@ -222,14 +222,14 @@ printf 'M\tinternal/order/order_handler.go\nD\tinternal/order/order_handler_test
 ```text
 FAIL
 Instance: handler-tests-sync internal/order/order
-  Status:   fail (error)
+  Status:   fail (severity: error)
   Source:   internal/order/order_handler.go
   Related:  internal/order/order_handler_test.go (removed)
   Expected: touched
   Reason:   removed by this change
   Message:  Handler changed but its existing test file did not.
 
-Rules: 1 evaluated, 0 passed, 1 failed, 0 info; Skipped: 0
+Instances: 1 evaluated, 0 passed, 1 failed, 0 info; Skipped: 0
 Input: name-status (removal information: yes)
 ```
 
@@ -286,7 +286,7 @@ the new reports in full.
 | | `changedFiles` (array) | `sources` (array) |
 | | `expectedFiles` (array) | `related` (string) |
 | | *(none)* | `reason`, `relatedState`, `touched`, `flags` |
-| `check` text | `kyn check` title, `Rules failed:`/`Warnings:`/`Infos:` lines, `[ERROR] id` block header, `Family:`, `Changed files:`, `Expected files:` | headline first, `Instance: <ruleId> <instanceName>` blocks with `Status:`, `Source:`, `Related:`, `Expected:`, `Reason:`, `Message:`; one counts line; `Set aside:`, `Without instances:`, `Flags:`, `Input:` lines |
+| `check` text | `kyn check` title, `Rules failed:`/`Warnings:`/`Infos:` lines, `[ERROR] id` block header, `Family:`, `Changed files:`, `Expected files:` | headline first, `Instance: <ruleId> <instanceName>` blocks with `Status:`, `Source:`, `Related:`, `Expected:`, `Reason:`, `Message:`; one `Instances:` counts line; `Set aside:`, `Without instances:`, `Flags:`, `Input:` lines |
 | `explain` JSON | `ok` and the counts; per result `familyId`, `familyName`, `if`/`assert` traces | no `ok` or counts; `inputMode`, `removalInfo`, `rulesWithoutInstances`, `setAside`, `results`; result = `check` result + `why` + `trace` (`changeType`, `skipIf`, `expect`) |
 | `explain` text | `If:`, `Assert:`, `Emitted flags:` | `ChangeType:`, `SkipIf:`, `Expect:`, `Why:` |
 | `explain` flags | `--fail-on-empty`, `--summary-only` | removed |

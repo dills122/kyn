@@ -50,7 +50,7 @@ kyn check --files src/main/java/com/acme/Invoice.java,src/main/java/App.java
 ```text
 FAIL
 Instance: java-test App
-  Status:   fail (error)
+  Status:   fail (severity: error)
   Source:   src/main/java/App.java
   Related:  src/test/java/AppTest.java (exists)
   Expected: touched
@@ -58,14 +58,14 @@ Instance: java-test App
   Message:  java-test: src/test/java/AppTest.java was not touched
 
 Instance: java-test com/acme/Invoice
-  Status:   fail (error)
+  Status:   fail (severity: error)
   Source:   src/main/java/com/acme/Invoice.java
   Related:  src/test/java/com/acme/InvoiceTest.java (exists)
   Expected: touched
   Reason:   not touched
   Message:  java-test: src/test/java/com/acme/InvoiceTest.java was not touched
 
-Rules: 2 evaluated, 0 passed, 2 failed, 0 info; Skipped: 0
+Instances: 2 evaluated, 0 passed, 2 failed, 0 info; Skipped: 0
 Input: paths (no removal information)
 ```
 
@@ -98,14 +98,14 @@ kyn check --files internal/store/store.go,internal/store/mocks/store_mock.go,int
 ```text
 FAIL
 Instance: go-test internal/store/store
-  Status:   fail (error)
+  Status:   fail (severity: error)
   Source:   internal/store/store.go
   Related:  internal/store/store_test.go (exists)
   Expected: touched
   Reason:   not touched
   Message:  go-test: internal/store/store_test.go was not touched
 
-Rules: 1 evaluated, 0 passed, 1 failed, 0 info; Skipped: 0
+Instances: 1 evaluated, 0 passed, 1 failed, 0 info; Skipped: 0
 Input: paths (no removal information)
 ```
 
@@ -139,14 +139,14 @@ kyn check --files src/a_test.go
 ```text
 FAIL
 Instance: test-has-source src/a
-  Status:   fail (error)
+  Status:   fail (severity: error)
   Source:   src/a_test.go
   Related:  src/a.go (missing)
   Expected: exists
   Reason:   does not exist
   Message:  test-has-source: src/a.go does not exist
 
-Rules: 1 evaluated, 0 passed, 1 failed, 0 info; Skipped: 0
+Instances: 1 evaluated, 0 passed, 1 failed, 0 info; Skipped: 0
 Input: paths (no removal information)
 ```
 
@@ -179,19 +179,19 @@ kyn check --files src/ui/button.component.ts,src/ui/card.component.ts --show-pas
 ```text
 PASS
 Instance: design-review src/ui/button
-  Status:   info (info)
+  Status:   info (severity: info)
   Source:   src/ui/button.component.ts
   Related:  src/ui/figma.button.json (exists)
   Message:  A component with a Figma sidecar changed.
   Flags:    designReviewRequired
 
 Instance: design-review src/ui/card
-  Status:   skipped (info)
+  Status:   skipped (severity: info)
   Source:   src/ui/card.component.ts
   Related:  src/ui/figma.card.json (missing)
   Reason:   related is absent
 
-Rules: 1 evaluated, 0 passed, 0 failed, 1 info; Skipped: 1
+Instances: 1 evaluated, 0 passed, 0 failed, 1 info; Skipped: 1
 Flags: designReviewRequired
 Input: paths (no removal information)
 ```
@@ -222,7 +222,7 @@ kyn check --files src/api.ts,src/cli.ts,src/store/db.ts
 ```text
 FAIL
 Instance: changelog (all)
-  Status:   fail (error)
+  Status:   fail (severity: error)
   Source:   src/api.ts
             src/cli.ts
             src/store/db.ts
@@ -231,7 +231,7 @@ Instance: changelog (all)
   Reason:   not touched
   Message:  Source changed; add a CHANGELOG.md entry.
 
-Rules: 1 evaluated, 0 passed, 1 failed, 0 info; Skipped: 0
+Instances: 1 evaluated, 0 passed, 1 failed, 0 info; Skipped: 0
 Input: paths (no removal information)
 ```
 
@@ -264,14 +264,14 @@ kyn check --files src/acme/billing.py,tests/acme/test_billing.py
 ```text
 FAIL
 Instance: py-test src/acme/billing
-  Status:   fail (error)
+  Status:   fail (severity: error)
   Source:   src/acme/billing.py
   Related:  tests/src/acme/test_billing.py (missing)
   Expected: touched
   Reason:   does not exist
   Message:  py-test: tests/src/acme/test_billing.py does not exist
 
-Rules: 1 evaluated, 0 passed, 1 failed, 0 info; Skipped: 0
+Instances: 1 evaluated, 0 passed, 1 failed, 0 info; Skipped: 0
 Input: paths (no removal information)
 ```
 
@@ -297,11 +297,11 @@ kyn check --files src/acme/billing.py,tests/acme/test_billing.py --show-passes
 ```text
 PASS
 Instance: py-test acme/billing
-  Status:   pass (error)
+  Status:   pass (severity: error)
   Source:   src/acme/billing.py
   Related:  tests/acme/test_billing.py (exists)
 
-Rules: 1 evaluated, 1 passed, 0 failed, 0 info; Skipped: 0
+Instances: 1 evaluated, 1 passed, 0 failed, 0 info; Skipped: 0
 Input: paths (no removal information)
 ```
 
@@ -331,7 +331,7 @@ kyn check --files src/Button.tsx,src/Button.test.tsx
 ```text
 FAIL
 Instance: tests-sync src/Button
-  Status:   fail (error)
+  Status:   fail (severity: error)
   Source:   src/Button.tsx
   Related:  src/Button.test.ts (missing)
   Expected: touched
@@ -339,14 +339,14 @@ Instance: tests-sync src/Button
   Message:  tests-sync: src/Button.test.ts does not exist
 
 Instance: tests-sync src/Button.test
-  Status:   fail (error)
+  Status:   fail (severity: error)
   Source:   src/Button.test.tsx
   Related:  src/Button.test.test.ts (missing)
   Expected: touched
   Reason:   does not exist
   Message:  tests-sync: src/Button.test.test.ts does not exist
 
-Rules: 2 evaluated, 0 passed, 2 failed, 0 info; Skipped: 0
+Instances: 2 evaluated, 0 passed, 2 failed, 0 info; Skipped: 0
 Input: paths (no removal information)
 ```
 
@@ -377,11 +377,11 @@ kyn check --files src/Button.tsx,src/Button.test.tsx --show-passes
 ```text
 PASS
 Instance: tsx-test src/Button
-  Status:   pass (error)
+  Status:   pass (severity: error)
   Source:   src/Button.tsx
   Related:  src/Button.test.tsx (exists)
 
-Rules: 1 evaluated, 1 passed, 0 failed, 0 info; Skipped: 0
+Instances: 1 evaluated, 1 passed, 0 failed, 0 info; Skipped: 0
 Set aside: tsx-test src/Button.test.tsx
 Without instances: ts-test
 Input: paths (no removal information)
@@ -412,14 +412,14 @@ kyn check --files src/acme/__init__.py
 ```text
 FAIL
 Instance: py-test acme/__init__
-  Status:   fail (error)
+  Status:   fail (severity: error)
   Source:   src/acme/__init__.py
   Related:  tests/acme/test___init__.py (missing)
   Expected: touched
   Reason:   does not exist
   Message:  py-test: tests/acme/test___init__.py does not exist
 
-Rules: 1 evaluated, 0 passed, 1 failed, 0 info; Skipped: 0
+Instances: 1 evaluated, 0 passed, 1 failed, 0 info; Skipped: 0
 Input: paths (no removal information)
 ```
 
@@ -445,7 +445,7 @@ kyn check --files src/acme/__init__.py
 
 ```text
 PASS (nothing matched)
-Rules: 0 evaluated, 0 passed, 0 failed, 0 info; Skipped: 0
+Instances: 0 evaluated, 0 passed, 0 failed, 0 info; Skipped: 0
 Without instances: py-test
 Input: paths (no removal information)
 ```
@@ -478,11 +478,11 @@ kyn check --files src/api.go,src/api_test.go --show-passes
 ```text
 PASS
 Instance: go-test src/api
-  Status:   pass (error)
+  Status:   pass (severity: error)
   Source:   src/api.go
   Related:  src/api_test.go (missing)
 
-Rules: 1 evaluated, 1 passed, 0 failed, 0 info; Skipped: 0
+Instances: 1 evaluated, 1 passed, 0 failed, 0 info; Skipped: 0
 Set aside: go-test src/api_test.go
 Input: paths (no removal information)
 ```
@@ -509,14 +509,14 @@ kyn check --files src/api.go,src/api_test.go --show-passes
 ```text
 FAIL
 Instance: go-test src/api
-  Status:   fail (error)
+  Status:   fail (severity: error)
   Source:   src/api.go
   Related:  src/api_test.go (missing)
   Expected: [exists, touched]
   Reason:   does not exist
   Message:  go-test: src/api_test.go does not exist
 
-Rules: 1 evaluated, 0 passed, 1 failed, 0 info; Skipped: 0
+Instances: 1 evaluated, 0 passed, 1 failed, 0 info; Skipped: 0
 Set aside: go-test src/api_test.go
 Input: paths (no removal information)
 ```
@@ -551,12 +551,12 @@ printf 'R100\tinternal/orders/order_handler.go\tinternal/orders/orders_handler.g
 ```text
 PASS (nothing evaluated: 1 skipped)
 Instance: handler-test internal/orders/orders
-  Status:   skipped (error)
+  Status:   skipped (severity: error)
   Source:   internal/orders/orders_handler.go
   Related:  internal/orders/orders_handler_test.go (missing)
   Reason:   related is missing
 
-Rules: 0 evaluated, 0 passed, 0 failed, 0 info; Skipped: 1
+Instances: 0 evaluated, 0 passed, 0 failed, 0 info; Skipped: 1
 Input: name-status (removal information: yes)
 ```
 
@@ -585,13 +585,13 @@ printf 'R100\tinternal/orders/order_handler.go\tinternal/orders/orders_handler.g
 ```text
 FAIL
 Instance: handler-test internal/orders/orders
-  Status:   fail (error)
+  Status:   fail (severity: error)
   Source:   internal/orders/orders_handler.go
   Related:  internal/orders/orders_handler_test.go (missing)
   Expected: touched
   Reason:   does not exist
   Message:  handler-test: internal/orders/orders_handler_test.go does not exist
 
-Rules: 1 evaluated, 0 passed, 1 failed, 0 info; Skipped: 0
+Instances: 1 evaluated, 0 passed, 1 failed, 0 info; Skipped: 0
 Input: name-status (removal information: yes)
 ```

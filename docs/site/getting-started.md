@@ -137,14 +137,14 @@ kyn check --base main --head HEAD
 ```text
 FAIL
 Instance: handler-test internal/orders/order_
-  Status:   fail (error)
+  Status:   fail (severity: error)
   Source:   internal/orders/order_handler.go
   Related:  internal/orders/order_handler_test.go (exists)
   Expected: touched
   Reason:   not touched
   Message:  handler-test: internal/orders/order_handler_test.go was not touched
 
-Rules: 1 evaluated, 0 passed, 1 failed, 0 info; Skipped: 0
+Instances: 1 evaluated, 0 passed, 1 failed, 0 info; Skipped: 0
 Without instances: handler-test-bare, service-test, service-test-bare
 Input: git (removal information: yes)
 ```
@@ -168,11 +168,11 @@ kyn check --base main --head HEAD --show-passes
 ```text
 PASS
 Instance: handler-test internal/orders/order_
-  Status:   pass (error)
+  Status:   pass (severity: error)
   Source:   internal/orders/order_handler.go
   Related:  internal/orders/order_handler_test.go (exists)
 
-Rules: 1 evaluated, 1 passed, 0 failed, 0 info; Skipped: 0
+Instances: 1 evaluated, 1 passed, 0 failed, 0 info; Skipped: 0
 Without instances: handler-test-bare, service-test, service-test-bare
 Input: git (removal information: yes)
 ```
@@ -200,14 +200,14 @@ kyn check --base main --head HEAD
 ```text
 FAIL
 Instance: handler-test internal/orders/order_
-  Status:   fail (error)
+  Status:   fail (severity: error)
   Source:   internal/orders/order_handler.go
   Related:  internal/orders/order_handler_test.go (removed)
   Expected: touched
   Reason:   removed by this change
   Message:  handler-test: internal/orders/order_handler_test.go was removed by this change
 
-Rules: 1 evaluated, 0 passed, 1 failed, 0 info; Skipped: 0
+Instances: 1 evaluated, 0 passed, 1 failed, 0 info; Skipped: 0
 Without instances: handler-test-bare, service-test, service-test-bare
 Input: git (removal information: yes)
 ```
@@ -222,7 +222,7 @@ kyn check --files internal/orders/order_handler.go
 
 ```text
 PASS (nothing evaluated: 1 skipped)
-Rules: 0 evaluated, 0 passed, 0 failed, 0 info; Skipped: 1
+Instances: 0 evaluated, 0 passed, 0 failed, 0 info; Skipped: 1
 Without instances: handler-test-bare, service-test, service-test-bare
 Input: paths (no removal information)
 ```
@@ -253,12 +253,12 @@ kyn check --base no-test --head HEAD --show-passes
 ```text
 PASS (nothing evaluated: 1 skipped)
 Instance: handler-test internal/orders/order_
-  Status:   skipped (error)
+  Status:   skipped (severity: error)
   Source:   internal/orders/order_handler.go
   Related:  internal/orders/order_handler_test.go (missing)
   Reason:   related is missing
 
-Rules: 0 evaluated, 0 passed, 0 failed, 0 info; Skipped: 1
+Instances: 0 evaluated, 0 passed, 0 failed, 0 info; Skipped: 1
 Without instances: handler-test-bare, service-test, service-test-bare
 Input: git (removal information: yes)
 ```
@@ -286,7 +286,7 @@ kyn explain --base no-test --head HEAD
 ```text
 PASS (nothing evaluated: 1 skipped)
 Instance: handler-test internal/orders/order_
-  Status:   skipped (error)
+  Status:   skipped (severity: error)
   Source:   internal/orders/order_handler.go
   Related:  internal/orders/order_handler_test.go (missing)
   SkipIf:   missing: skipped (related is missing)

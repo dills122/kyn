@@ -205,7 +205,7 @@ kyn check --files packages/ui/a.ts,packages/ui/src/b.ts
 ```text
 FAIL
 Instance: package-changelog ui
-  Status:   fail (error)
+  Status:   fail (severity: error)
   Source:   packages/ui/a.ts
             packages/ui/src/b.ts
   Related:  packages/ui/CHANGELOG.md (exists)
@@ -213,7 +213,7 @@ Instance: package-changelog ui
   Reason:   not touched
   Message:  package-changelog: packages/ui/CHANGELOG.md was not touched
 
-Rules: 1 evaluated, 0 passed, 1 failed, 0 info; Skipped: 0
+Instances: 1 evaluated, 0 passed, 1 failed, 0 info; Skipped: 0
 Input: paths (no removal information)
 ```
 
@@ -242,7 +242,7 @@ kyn check --files order/order.go,order/order_test.go
 
 ```text
 PASS
-Rules: 1 evaluated, 1 passed, 0 failed, 0 info; Skipped: 0
+Instances: 1 evaluated, 1 passed, 0 failed, 0 info; Skipped: 0
 Set aside: go-test order/order_test.go
 Input: paths (no removal information)
 ```
@@ -277,14 +277,14 @@ kyn check --files order/refund_test.go
 ```text
 FAIL
 Instance: test-has-source order/refund
-  Status:   fail (error)
+  Status:   fail (severity: error)
   Source:   order/refund_test.go
   Related:  order/refund.go (missing)
   Expected: exists
   Reason:   does not exist
   Message:  test-has-source: order/refund.go does not exist
 
-Rules: 1 evaluated, 0 passed, 1 failed, 0 info; Skipped: 0
+Instances: 1 evaluated, 0 passed, 1 failed, 0 info; Skipped: 0
 Input: paths (no removal information)
 ```
 
@@ -346,20 +346,20 @@ printf 'M\tinternal/order/order_handler.go\nA\tinternal/order/refund_handler.go\
 ```text
 FAIL
 Instance: new-handler-has-test internal/order/order
-  Status:   skipped (error)
+  Status:   skipped (severity: error)
   Source:   internal/order/order_handler.go
   Related:  internal/order/order_handler_test.go (missing)
   Reason:   no source has a listed changeType
 
 Instance: new-handler-has-test internal/order/refund
-  Status:   fail (error)
+  Status:   fail (severity: error)
   Source:   internal/order/refund_handler.go
   Related:  internal/order/refund_handler_test.go (missing)
   Expected: exists
   Reason:   does not exist
   Message:  new-handler-has-test: internal/order/refund_handler_test.go does not exist
 
-Rules: 1 evaluated, 0 passed, 1 failed, 0 info; Skipped: 1
+Instances: 1 evaluated, 0 passed, 1 failed, 0 info; Skipped: 1
 Input: name-status (removal information: yes)
 ```
 
@@ -387,7 +387,7 @@ kyn check --files internal/payments/charge.go
 
 ```text
 PASS
-Rules: 1 evaluated, 0 passed, 0 failed, 1 info; Skipped: 0
+Instances: 1 evaluated, 0 passed, 0 failed, 1 info; Skipped: 0
 Flags: paymentsReviewRequired
 Input: paths (no removal information)
 ```

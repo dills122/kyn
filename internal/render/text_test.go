@@ -160,7 +160,7 @@ func TestTextForms(t *testing.T) {
 			},
 			want: "FAIL\n" +
 				"Instance: r a\n" +
-				"  Status:   fail (error)\n" +
+				"  Status:   fail (severity: error)\n" +
 				"  Source:   a.go\n" +
 				"            a.ts\n" +
 				"  Related:  a_test.go (missing)\n" +
@@ -168,7 +168,7 @@ func TestTextForms(t *testing.T) {
 				"  Reason:   does not exist\n" +
 				"  Message:  r: a_test.go does not exist\n" +
 				"\n" +
-				"Rules: 1 evaluated, 0 passed, 1 failed, 0 info; Skipped: 0\n" +
+				"Instances: 1 evaluated, 0 passed, 1 failed, 0 info; Skipped: 0\n" +
 				"Input: git (removal information: yes)\n",
 		},
 		{
@@ -176,7 +176,7 @@ func TestTextForms(t *testing.T) {
 			write: func(b *bytes.Buffer) error { return CheckText(b, flaggedRun, false) },
 			want: "NON-BLOCKING\n" +
 				"Instance: r a\n" +
-				"  Status:   fail (warn)\n" +
+				"  Status:   fail (severity: warn)\n" +
 				"  Source:   a.go\n" +
 				"  Related:  a.txt (exists)\n" +
 				"  Expected: [exists, touched]\n" +
@@ -184,7 +184,7 @@ func TestTextForms(t *testing.T) {
 				"  Message:  r: a.txt was not touched\n" +
 				"  Flags:    a, b\n" +
 				"\n" +
-				"Rules: 1 evaluated, 0 passed, 1 failed, 0 info; Skipped: 0\n" +
+				"Instances: 1 evaluated, 0 passed, 1 failed, 0 info; Skipped: 0\n" +
 				"Flags: a, b\n" +
 				"Input: git (removal information: yes)\n",
 		},
@@ -195,11 +195,11 @@ func TestTextForms(t *testing.T) {
 			},
 			want: "PASS\n" +
 				"Instance: note pkg/x\n" +
-				"  Status:   info (info)\n" +
+				"  Status:   info (severity: info)\n" +
 				"  Source:   pkg/x/a.go\n" +
 				"  Message:  heads up\n" +
 				"\n" +
-				"Rules: 1 evaluated, 0 passed, 0 failed, 1 info; Skipped: 0\n" +
+				"Instances: 1 evaluated, 0 passed, 0 failed, 1 info; Skipped: 0\n" +
 				"Input: paths (no removal information)\n",
 		},
 		{
@@ -208,14 +208,14 @@ func TestTextForms(t *testing.T) {
 				return CheckText(b, textRun(changeset.ModePaths, "PASS", engine.Summary{Evaluated: 1, Info: 1}, info), false)
 			},
 			want: "PASS\n" +
-				"Rules: 1 evaluated, 0 passed, 0 failed, 1 info; Skipped: 0\n" +
+				"Instances: 1 evaluated, 0 passed, 0 failed, 1 info; Skipped: 0\n" +
 				"Input: paths (no removal information)\n",
 		},
 		{
 			name:  "empty run",
 			write: func(b *bytes.Buffer) error { return CheckText(b, emptyRun, false) },
 			want: "PASS (nothing matched)\n" +
-				"Rules: 0 evaluated, 0 passed, 0 failed, 0 info; Skipped: 0\n" +
+				"Instances: 0 evaluated, 0 passed, 0 failed, 0 info; Skipped: 0\n" +
 				"Without instances: r\n" +
 				"Input: name-status (removal information: yes)\n",
 		},
@@ -223,7 +223,7 @@ func TestTextForms(t *testing.T) {
 			name:  "check Decision 8: set-aside path quoted",
 			write: func(b *bytes.Buffer) error { return CheckText(b, oddAside, false) },
 			want: "PASS (nothing matched)\n" +
-				"Rules: 0 evaluated, 0 passed, 0 failed, 0 info; Skipped: 0\n" +
+				"Instances: 0 evaluated, 0 passed, 0 failed, 0 info; Skipped: 0\n" +
 				"Set aside: r \"src/a\\nb_test.go\"\n" +
 				"Input: paths (no removal information)\n",
 		},
@@ -234,7 +234,7 @@ func TestTextForms(t *testing.T) {
 			},
 			want: "PASS\n" +
 				"Instance: r a\n" +
-				"  Status:   pass (error)\n" +
+				"  Status:   pass (severity: error)\n" +
 				"  Source:   a.go\n" +
 				"  Related:  a_test.go (exists)\n" +
 				"  ChangeType: added, renamed: matched (source added)\n" +
@@ -250,7 +250,7 @@ func TestTextForms(t *testing.T) {
 			},
 			want: "PASS (nothing evaluated: 1 skipped)\n" +
 				"Instance: r a\n" +
-				"  Status:   skipped (error)\n" +
+				"  Status:   skipped (severity: error)\n" +
 				"  Source:   a.go\n" +
 				"            b.go\n" +
 				"            c.go\n" +
@@ -268,7 +268,7 @@ func TestTextForms(t *testing.T) {
 			},
 			want: "PASS (nothing evaluated: 1 skipped)\n" +
 				"Instance: r a\n" +
-				"  Status:   skipped (error)\n" +
+				"  Status:   skipped (severity: error)\n" +
 				"  Source:   a.go\n" +
 				"  Related:  a.txt (exists)\n" +
 				"  SkipIf:   exists: skipped (related exists)\n" +
@@ -281,7 +281,7 @@ func TestTextForms(t *testing.T) {
 			write: func(b *bytes.Buffer) error { return ExplainText(b, flaggedRun) },
 			want: "NON-BLOCKING\n" +
 				"Instance: r a\n" +
-				"  Status:   fail (warn)\n" +
+				"  Status:   fail (severity: warn)\n" +
 				"  Source:   a.go\n" +
 				"  Related:  a.txt (exists)\n" +
 				"  Expect:   exists: pass\n" +
@@ -301,7 +301,7 @@ func TestTextForms(t *testing.T) {
 			},
 			want: "PASS\n" +
 				"Instance: note pkg/x\n" +
-				"  Status:   info (info)\n" +
+				"  Status:   info (severity: info)\n" +
 				"  Source:   pkg/x/a.go\n" +
 				"  Expect:   none: pass\n" +
 				"  Message:  heads up\n" +
@@ -378,7 +378,7 @@ func TestTextForms(t *testing.T) {
 			},
 			want: "FAIL\n" +
 				"Instance: r a\n" +
-				"  Status:   fail (error)\n" +
+				"  Status:   fail (severity: error)\n" +
 				"  Source:   a.go\n" +
 				"  Related:  a_test.go (missing)\n" +
 				"  Expected: touched\n" +
@@ -386,7 +386,7 @@ func TestTextForms(t *testing.T) {
 				"  Message:  first\n" +
 				"            second\n" +
 				"\n" +
-				"Rules: 1 evaluated, 0 passed, 1 failed, 0 info; Skipped: 0\n" +
+				"Instances: 1 evaluated, 0 passed, 1 failed, 0 info; Skipped: 0\n" +
 				"Input: git (removal information: yes)\n",
 		},
 		{
@@ -396,7 +396,7 @@ func TestTextForms(t *testing.T) {
 			},
 			want: "FAIL\n" +
 				"Instance: r a\n" +
-				"  Status:   fail (error)\n" +
+				"  Status:   fail (severity: error)\n" +
 				"  Source:   a.go\n" +
 				"  Related:  a_test.go (missing)\n" +
 				"  Expect:   touched: fail (does not exist)\n" +
@@ -415,7 +415,7 @@ func TestTextForms(t *testing.T) {
 			},
 			want: "FAIL\n" +
 				"Instance: r a\n" +
-				"  Status:   fail (error)\n" +
+				"  Status:   fail (severity: error)\n" +
 				"  Source:   a.go\n" +
 				"  Related:  a_test.go (missing)\n" +
 				"  Expected: touched\n" +
@@ -423,7 +423,7 @@ func TestTextForms(t *testing.T) {
 				"  Message:  plain line\n" +
 				"            \"a\\tb\"\n" +
 				"\n" +
-				"Rules: 1 evaluated, 0 passed, 1 failed, 0 info; Skipped: 0\n" +
+				"Instances: 1 evaluated, 0 passed, 1 failed, 0 info; Skipped: 0\n" +
 				"Input: git (removal information: yes)\n",
 		},
 		{
@@ -433,7 +433,7 @@ func TestTextForms(t *testing.T) {
 			},
 			want: "FAIL\n" +
 				"Instance: r a\n" +
-				"  Status:   fail (error)\n" +
+				"  Status:   fail (severity: error)\n" +
 				"  Source:   a.go\n" +
 				"  Related:  a_test.go (missing)\n" +
 				"  Expected: touched\n" +
@@ -442,7 +442,7 @@ func TestTextForms(t *testing.T) {
 				"\n" +
 				"            third\n" +
 				"\n" +
-				"Rules: 1 evaluated, 0 passed, 1 failed, 0 info; Skipped: 0\n" +
+				"Instances: 1 evaluated, 0 passed, 1 failed, 0 info; Skipped: 0\n" +
 				"Input: git (removal information: yes)\n",
 		},
 		{
@@ -452,7 +452,7 @@ func TestTextForms(t *testing.T) {
 			},
 			want: "FAIL\n" +
 				"Instance: r a\n" +
-				"  Status:   fail (error)\n" +
+				"  Status:   fail (severity: error)\n" +
 				"  Source:   a.go\n" +
 				"  Related:  a_test.go (missing)\n" +
 				"  Expect:   touched: fail (does not exist)\n" +
@@ -471,7 +471,7 @@ func TestTextForms(t *testing.T) {
 			write: func(b *bytes.Buffer) error { return CheckText(b, forgedRun, false) },
 			want: "NON-BLOCKING\n" +
 				"Instance: r a\n" +
-				"  Status:   fail (warn)\n" +
+				"  Status:   fail (severity: warn)\n" +
 				"  Source:   a.go\n" +
 				"  Related:  a.txt (exists)\n" +
 				"  Expected: touched\n" +
@@ -479,7 +479,7 @@ func TestTextForms(t *testing.T) {
 				"  Message:  r: a.txt was not touched\n" +
 				"  Flags:    \"a\\nInstance: fake\", b\n" +
 				"\n" +
-				"Rules: 1 evaluated, 0 passed, 1 failed, 0 info; Skipped: 0\n" +
+				"Instances: 1 evaluated, 0 passed, 1 failed, 0 info; Skipped: 0\n" +
 				"Flags: \"a\\nInstance: fake\", b\n" +
 				"Input: git (removal information: yes)\n",
 		},
@@ -488,7 +488,7 @@ func TestTextForms(t *testing.T) {
 			write: func(b *bytes.Buffer) error { return ExplainText(b, forgedRun) },
 			want: "NON-BLOCKING\n" +
 				"Instance: r a\n" +
-				"  Status:   fail (warn)\n" +
+				"  Status:   fail (severity: warn)\n" +
 				"  Source:   a.go\n" +
 				"  Related:  a.txt (exists)\n" +
 				"  Expect:   exists: pass\n" +
@@ -507,7 +507,7 @@ func TestTextForms(t *testing.T) {
 			},
 			want: "FAIL\n" +
 				"Instance: r \"a\\u202eb\"\n" +
-				"  Status:   fail (error)\n" +
+				"  Status:   fail (severity: error)\n" +
 				"  Source:   a.go\n" +
 				"            a.ts\n" +
 				"  Related:  a_test.go (missing)\n" +
@@ -515,7 +515,7 @@ func TestTextForms(t *testing.T) {
 				"  Reason:   does not exist\n" +
 				"  Message:  r: a_test.go does not exist\n" +
 				"\n" +
-				"Rules: 1 evaluated, 0 passed, 1 failed, 0 info; Skipped: 0\n" +
+				"Instances: 1 evaluated, 0 passed, 1 failed, 0 info; Skipped: 0\n" +
 				"Input: git (removal information: yes)\n",
 		},
 		{
@@ -619,7 +619,7 @@ func TestCheckTextSummary(t *testing.T) {
 	t.Run("scenario", func(t *testing.T) {
 		run, _ := scenarioRun(t, goldenOpt{Command: "check"})
 		want := "FAIL\n" +
-			"Rules: 1 evaluated, 0 passed, 1 failed, 0 info; Skipped: 1\n" +
+			"Instances: 1 evaluated, 0 passed, 1 failed, 0 info; Skipped: 1\n" +
 			"Set aside: go-test internal/orders/refund_handler_test.go\n" +
 			"Without instances: changelog\n" +
 			"Input: git (removal information: yes)\n"

@@ -1,6 +1,6 @@
 FAIL
 Instance: go-test internal/orders/order_handler
-  Status:   fail (error)
+  Status:   fail (severity: error)
   Source:   internal/orders/order_handler.go
   Related:  internal/orders/order_handler_test.go (removed)
   SkipIf:   missing: applies (related is removed)
@@ -10,7 +10,7 @@ Instance: go-test internal/orders/order_handler
   Why:      Tests document behavior; change them together.
 
 Instance: story-sync src/ui/button
-  Status:   skipped (error)
+  Status:   skipped (severity: error)
   Source:   src/ui/button.component.ts
   Related:  src/ui/button.stories.ts (missing)
   SkipIf:   missing: skipped (related is missing)

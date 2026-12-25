@@ -213,14 +213,14 @@ printf '%s\t%s\n' \
 ```text
 FAIL
 Instance: go-test internal/orders/order_handler
-  Status:   fail (error)
+  Status:   fail (severity: error)
   Source:   internal/orders/order_handler.go
   Related:  internal/orders/order_handler_test.go (removed)
   Expected: touched
   Reason:   removed by this change
   Message:  Go file changed but its test did not.
 
-Rules: 1 evaluated, 0 passed, 1 failed, 0 info; Skipped: 1
+Instances: 1 evaluated, 0 passed, 1 failed, 0 info; Skipped: 1
 Set aside: go-test internal/orders/refund_handler_test.go
 Without instances: changelog
 Input: name-status (removal information: yes)
@@ -229,14 +229,14 @@ Input: name-status (removal information: yes)
 | Line | Shows |
 | --- | --- |
 | `Instance:` | The rule ID and the instance name |
-| `Status:` | `pass`, `fail`, `info` or `skipped`, and the severity |
+| `Status:` | `pass`, `fail`, `info` or `skipped`, then the rule's severity, as `(severity: error)` |
 | `Source:` | The changed files that the rule matched |
 | `Related:` | The related path and its [state](concepts.md#state) |
 | `Expected:` | The rule's `expect`, on a failure |
 | `Reason:` | What went wrong, or why the rule was skipped |
 | `Message:` | The rule's `message`, or a generated one |
 | `Flags:` | The flags the rule raised. At the end of the report, those of all rules |
-| `Rules:` | The counts. Skipped results are not evaluated |
+| `Instances:` | Counts of instances, not of rules: one rule can have several. Skipped instances are not evaluated |
 | `Set aside:` | Paths that are [not a source](config.md#related-shaped-paths) of a rule because they have the shape of its related file |
 | `Without instances:` | Rules that matched nothing |
 | `Input:` | The input mode, and whether it carries deletions |
@@ -370,7 +370,7 @@ printf '%s\t%s\n' \
 ```text
 FAIL
 Instance: go-test internal/orders/order_handler
-  Status:   fail (error)
+  Status:   fail (severity: error)
   Source:   internal/orders/order_handler.go
   Related:  internal/orders/order_handler_test.go (removed)
   SkipIf:   missing: applies (related is removed)
@@ -380,7 +380,7 @@ Instance: go-test internal/orders/order_handler
   Why:      Tests document behavior; change them together.
 
 Instance: story-sync src/ui/button
-  Status:   skipped (error)
+  Status:   skipped (severity: error)
   Source:   src/ui/button.component.ts
   Related:  src/ui/button.stories.ts (missing)
   SkipIf:   missing: skipped (related is missing)

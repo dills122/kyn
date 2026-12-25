@@ -55,14 +55,14 @@ kyn check --files internal/order/order_handler.go
 ```text
 FAIL
 Instance: handler-tests-sync internal/order/order
-  Status:   fail (error)
+  Status:   fail (severity: error)
   Source:   internal/order/order_handler.go
   Related:  internal/order/order_handler_test.go (exists)
   Expected: touched
   Reason:   not touched
   Message:  Handler changed but its test file did not.
 
-Rules: 1 evaluated, 0 passed, 1 failed, 0 info; Skipped: 0
+Instances: 1 evaluated, 0 passed, 1 failed, 0 info; Skipped: 0
 Without instances: service-tests-sync
 Input: paths (no removal information)
 ```
@@ -81,11 +81,11 @@ kyn check --files internal/order/order_handler.go,internal/order/order_handler_t
 ```text
 PASS
 Instance: handler-tests-sync internal/order/order
-  Status:   pass (error)
+  Status:   pass (severity: error)
   Source:   internal/order/order_handler.go
   Related:  internal/order/order_handler_test.go (exists)
 
-Rules: 1 evaluated, 1 passed, 0 failed, 0 info; Skipped: 0
+Instances: 1 evaluated, 1 passed, 0 failed, 0 info; Skipped: 0
 Without instances: service-tests-sync
 Input: paths (no removal information)
 ```
@@ -121,7 +121,7 @@ kyn check --files internal/order/order_handler.go,internal/order/order_service.g
 ```text
 FAIL
 Instance: order-tests-sync internal/order/order
-  Status:   fail (error)
+  Status:   fail (severity: error)
   Source:   internal/order/order_handler.go
             internal/order/order_service.go
   Related:  internal/order/order_test.go (exists)
@@ -129,7 +129,7 @@ Instance: order-tests-sync internal/order/order
   Reason:   not touched
   Message:  Handler or service changed but the shared test did not.
 
-Rules: 1 evaluated, 0 passed, 1 failed, 0 info; Skipped: 0
+Instances: 1 evaluated, 0 passed, 1 failed, 0 info; Skipped: 0
 Input: paths (no removal information)
 ```
 

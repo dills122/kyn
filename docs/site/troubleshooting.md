@@ -245,7 +245,7 @@ kyn check --files README.md
 
 ```text
 PASS (nothing matched)
-Rules: 0 evaluated, 0 passed, 0 failed, 0 info; Skipped: 0
+Instances: 0 evaluated, 0 passed, 0 failed, 0 info; Skipped: 0
 Without instances: handler-tests-sync, service-tests-sync
 Input: paths (no removal information)
 ```
@@ -276,12 +276,12 @@ kyn check --files internal/order/order_handler.go --show-passes
 ```text
 PASS (nothing evaluated: 1 skipped)
 Instance: handler-tests-sync internal/order/order
-  Status:   skipped (error)
+  Status:   skipped (severity: error)
   Source:   internal/order/order_handler.go
   Related:  internal/order/order_handler_test.go (missing)
   Reason:   related is missing
 
-Rules: 0 evaluated, 0 passed, 0 failed, 0 info; Skipped: 1
+Instances: 0 evaluated, 0 passed, 0 failed, 0 info; Skipped: 1
 Without instances: service-tests-sync
 Input: paths (no removal information)
 ```
@@ -343,14 +343,14 @@ kyn check --files src/exp/ABTest.kt
 ```text
 FAIL
 Instance: ab-test (all)
-  Status:   fail (error)
+  Status:   fail (severity: error)
   Source:   src/exp/ABTest.kt
   Related:  src/exp/ABTestTest.kt (exists)
   Expected: touched
   Reason:   not touched
   Message:  ab-test: src/exp/ABTestTest.kt was not touched
 
-Rules: 1 evaluated, 0 passed, 1 failed, 0 info; Skipped: 0
+Instances: 1 evaluated, 0 passed, 1 failed, 0 info; Skipped: 0
 Set aside: kotlin-test src/exp/ABTest.kt
 Without instances: kotlin-test
 Input: paths (no removal information)
