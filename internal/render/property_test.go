@@ -24,7 +24,9 @@ import (
 
 const (
 	propIterations = 200
-	propConfigPath = "kyn.config.yaml"
+	// propRareIterations is for the properties whose floors count rare cases.
+	propRareIterations = 1000
+	propConfigPath     = "kyn.config.yaml"
 	// propSpecial is the pool path holding characters that JSON encoders
 	// escape for HTML by default and that XML must escape.
 	propSpecial = "src/<a&b>.ts"
@@ -59,13 +61,13 @@ func propResolve(t *testing.T, seed uint64) (propCase, error) {
 	return propCase{c: c, run: engine.Evaluate(res, opt), pv: engine.NewPreview(res, opt)}, nil
 }
 
-// propEach calls f for every successful case of the seeds starting at base,
-// then checks the floors: each names something the property must have seen at
-// least that often. Floors are not checked on a KYN_GEN_SEED replay or a
-// lowered KYN_GEN_ITERATIONS.
-func propEach(t *testing.T, base uint64, floors map[string]int, f func(pc propCase, saw func(string))) {
+// propEach calls f for every successful case of the def seeds starting at base
+// (KYN_GEN_ITERATIONS overrides def), then checks the floors: each names
+// something the property must have seen at least that often. Floors are not
+// checked on a KYN_GEN_SEED replay or with fewer than def iterations.
+func propEach(t *testing.T, base uint64, def int, floors map[string]int, f func(pc propCase, saw func(string))) {
 	t.Helper()
-	seeds := enginegen.Seeds(base, enginegen.Iterations(propIterations))
+	seeds := enginegen.Seeds(base, enginegen.Iterations(def))
 	seen := map[string]int{}
 	saw := func(what string) {
 		if _, ok := floors[what]; !ok {
@@ -86,7 +88,7 @@ func propEach(t *testing.T, base uint64, floors map[string]int, f func(pc propCa
 		}
 	}
 	t.Logf("%d cases, %d rendered; exercised: %v", len(seeds), rendered, seen)
-	if len(seeds) < propIterations {
+	if len(seeds) < def {
 		return
 	}
 	for what, floor := range floors {
@@ -161,8 +163,8 @@ func propDecode(t *testing.T, pc propCase, out propOutput, v any) {
 // Checkstyle <file> names a first source, or the config path for the empty-run
 // diagnostic.
 func TestPropOutputsParse(t *testing.T) {
-	floors := map[string]int{"source file": 10, "config file": 15, "file name XML must escape": 1}
-	propEach(t, 46000000, floors, func(pc propCase, saw func(string)) {
+	floors := map[string]int{"source file": 80, "config file": 100, "file name XML must escape": 3}
+	propEach(t, 41000000, propRareIterations, floors, func(pc propCase, saw func(string)) {
 		for _, out := range propJSONOutputs(t, pc) {
 			var doc map[string]any
 			propDecode(t, pc, out, &doc)
@@ -208,7 +210,7 @@ func propLines(out []byte, prefix string) []string {
 // by `, `". Paths are written through engine.Display.
 func TestPropTextCountsEqualJSON(t *testing.T) {
 	floors := map[string]int{"passed": 15, "failed": 13, "info": 10, "skipped": 25, "set aside": 15, "without instances": 70}
-	propEach(t, 42000000, floors, func(pc propCase, saw func(string)) {
+	propEach(t, 42000000, propIterations, floors, func(pc propCase, saw func(string)) {
 		var doc struct {
 			Summary               summaryJSON    `json:"summary"`
 			RulesWithoutInstances []string       `json:"rulesWithoutInstances"`
@@ -283,7 +285,7 @@ func TestPropTextCountsEqualJSON(t *testing.T) {
 // 03 §3: the same input gives byte-identical output.
 func TestPropDeterministic(t *testing.T) {
 	floors := map[string]int{"several results": 20, "set aside": 15, "several flags or rules without instances": 30}
-	propEach(t, 43000000, floors, func(pc propCase, saw func(string)) {
+	propEach(t, 43000000, propIterations, floors, func(pc propCase, saw func(string)) {
 		if len(pc.run.Results) > 1 {
 			saw("several results")
 		}
@@ -309,11 +311,29 @@ func TestPropDeterministic(t *testing.T) {
 	})
 }
 
+// propPreviewSource reports whether some instance of the preview JSON lists
+// path in its sources. The literal check alone is met by changedFiles.
+func propPreviewSource(t *testing.T, pc propCase, out propOutput, path string) bool {
+	t.Helper()
+	var doc previewJSON
+	propDecode(t, pc, out, &doc)
+	for _, r := range doc.Rules {
+		for _, in := range r.Instances {
+			for _, s := range in.Sources {
+				if s == path {
+					return true
+				}
+			}
+		}
+	}
+	return false
+}
+
 // 03 §8: "JSON is written without HTML escaping: `<`, `>` and `&` appear as
 // themselves, never as `\u003c`, `\u003e` or `\u0026`."
 func TestPropNoHTMLEscaping(t *testing.T) {
-	floors := map[string]int{"special source": 6, "special source of a failure": 3, "special first source of a failure": 2}
-	propEach(t, 44000000, floors, func(pc propCase, saw func(string)) {
+	floors := map[string]int{"special source": 20, "special source of a failure": 3, "special first source of a failure": 2}
+	propEach(t, 44000000, propRareIterations, floors, func(pc propCase, saw func(string)) {
 		source, failed, first := false, false, false
 		for _, res := range pc.run.Results {
 			for i, s := range res.Sources {
@@ -342,7 +362,11 @@ func TestPropNoHTMLEscaping(t *testing.T) {
 		if first {
 			saw("special first source of a failure")
 		}
-		for _, out := range propJSONOutputs(t, pc) {
+		outputs := propJSONOutputs(t, pc)
+		for _, out := range outputs {
+			if out.name == "preview json" && source && !propPreviewSource(t, pc, out, propSpecial) {
+				t.Errorf("preview json: no instance lists the source %q\n%s%s", propSpecial, out.b, pc)
+			}
 			for _, esc := range []string{`\u003c`, `\u003e`, `\u0026`} {
 				if bytes.Contains(out.b, []byte(esc)) {
 					t.Errorf("%s holds %s\n%s%s", out.name, esc, out.b, pc)
@@ -362,7 +386,7 @@ func TestPropMachineFormatsFailuresOnly(t *testing.T) {
 		"failure": 15, "failure beside other results": 5, "results but no failure": 30,
 		"empty with --fail-on-empty": 20, "empty without it": 15,
 	}
-	propEach(t, 45000000, floors, func(pc propCase, saw func(string)) {
+	propEach(t, 45000000, propIterations, floors, func(pc propCase, saw func(string)) {
 		s := pc.run.Summary
 		want := s.Failed
 		if pc.run.FailOnEmpty && s.Empty {
