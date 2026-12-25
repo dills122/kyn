@@ -79,3 +79,29 @@ func TestParseValid(t *testing.T) {
 		t.Fatalf("unexpected rules: %+v", pol.Rules)
 	}
 }
+
+// TestRuleIDOrder pins that rule ID checks run in byte-wise ID order, not
+// document order (04, "Always"): the first error does not depend on where a
+// rule sits in the file, and a repeated ID is reported at its later key.
+func TestRuleIDOrder(t *testing.T) {
+	const p = "invalid config: kyn.config.yaml:"
+	body := func(id string) string { return "  " + id + ":\n    match: a.go\n    expect: none\n    message: m\n" }
+	cases := []struct{ name, src, want string }{
+		{"bad IDs, later sorts first", "version: 3\nrules:\n" + body(`"@b"`) + body(`"@a"`),
+			p + `7:3: rules: rule ID "@a" is not allowed; use ASCII letters, digits, ".", "_" and "-", starting with a letter or digit`},
+		{"bad IDs, earlier sorts first", "version: 3\nrules:\n" + body(`"@a"`) + body(`"@b"`),
+			p + `3:3: rules: rule ID "@a" is not allowed; use ASCII letters, digits, ".", "_" and "-", starting with a letter or digit`},
+		{"duplicate after a smaller ID", "version: 3\nrules:\n" + body("b") + body("a") + body("b"),
+			p + `11:3: rules: rule ID "b" appears twice; give each rule a unique ID`},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			for i := 0; i < 20; i++ {
+				_, err := Parse("kyn.config.yaml", []byte(c.src))
+				if err == nil || err.Error() != c.want {
+					t.Fatalf("got %v\nwant %s", err, c.want)
+				}
+			}
+		})
+	}
+}

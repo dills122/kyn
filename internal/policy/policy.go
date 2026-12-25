@@ -174,6 +174,13 @@ func parse(path string, src []byte) (*Policy, *Error) {
 		return nil, &Error{Path: path, Pos: at(rulesKey), Field: "rules",
 			Text: "rules: must be a non-empty mapping of rule IDs to rules, not " + kind}
 	}
+	// Rule IDs are processed in byte-wise order (04, "Always"), including the
+	// ID checks themselves, so the first error does not depend on where a rule
+	// sits in the file. The sort is stable, so a repeated ID is reported at its
+	// later occurrence.
+	sort.SliceStable(rulePairs, func(i, j int) bool {
+		return resolve(rulePairs[i].key).Value < resolve(rulePairs[j].key).Value
+	})
 	seen := map[string]bool{}
 	var rules []*Rule
 	nodes := map[*Rule]*yaml.Node{}
