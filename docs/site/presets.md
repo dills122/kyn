@@ -36,8 +36,10 @@ change deletes that file:
 The third row needs git or `--name-status` input. With `--files`, a deleted file
 [looks as if it never existed](concepts.md#what-a-plain-path-list-loses).
 
-Delete the `skipIf` line to make a rule strict: every source must then have its
-related file.
+Delete the `skipIf` line to make a rule strict: every changed source must then
+have its related file. This holds for git and `--name-status` input only. A
+plain list that names a deleted related file counts it as touched, and the rule
+passes unless it says `expect: [exists, touched]`.
 
 A run where every rule is skipped passes, and says so. If you see this after
 `kyn init`, no related file exists where the preset looks for it:
@@ -159,8 +161,9 @@ Each suffix has two rules because a capture needs at least one character:
 `{name}handler.go` matches `order_handler.go` and `userhandler.go`, but not
 `handler.go`. Keep only the ones your repository uses.
 
-A handler and a service in the same directory each need their own test. If yours
-share one, replace the rules with a single one:
+A handler and a service in the same directory each need their own test. If your
+`order_handler.go` and `order_service.go` share `order_test.go`, use this rule for
+them:
 
 ```yaml
 version: 3
@@ -172,6 +175,11 @@ rules:
     expect: touched
     skipIf: missing
 ```
+
+It covers only names with an underscore before `handler` or `service`. It does
+not match `handler.go`, `service.go` or `userhandler.go`, so keep the preset's
+rules next to it if you have such files. For `order_handler.go`, the preset's rule
+is then skipped as long as there is no `order_handler_test.go`.
 
 ## proto
 

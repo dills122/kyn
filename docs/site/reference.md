@@ -118,7 +118,7 @@ which reads one path per line.
 | `--fail-on-empty` | Off | Exit 1 if no rule produced an instance. Skipped instances count as produced |
 | `--show-passes` | Off | List passed, informational and skipped results in the text report |
 | `--summary-only` | Off | Leave out the individual results. `text` and `json` only |
-| `--dry-run-resolve` | Off | Show what the rules resolve to and evaluate nothing. `text` and `json` only |
+| `--dry-run-resolve` | Off | Show what the rules resolve to and evaluate nothing. `text` and `json` only, and not with `--summary-only` |
 
 ### `kyn init`
 
@@ -133,7 +133,7 @@ which reads one path per line.
 
 Kyn does not guess what a doubtful command line meant. These exit 2:
 
-- Any flag given twice, on any command. A script that adds a second `--fail-on`
+- Any flag of `check`, `explain` or `init` given twice. A script that adds a second `--fail-on`
   cannot relax the first.
 - More than one input mode, or `--name-status` without `--stdin` or
   `--files-from`.

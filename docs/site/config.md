@@ -61,7 +61,7 @@ Fields that take a list also accept a single string.
 | `match` | Glob or list of globs | Required | Selects the source files |
 | `exclude` | Glob or list of globs, without captures | None | Removes paths from `match` |
 | `related` | One path template | Required, unless `expect: none` | Names the related file |
-| `excludeRelated` | `true` or `false` | `true` | `false` keeps [related-shaped paths](#related-shaped-paths) as sources |
+| `excludeRelated` | `true` or `false` | `true` | `false` keeps [related-shaped paths](#related-shaped-paths) as sources. Needs `related` |
 | `expect` | One of, or a list of, `touched`, `untouched`, `exists`, `absent`; or `none` | Required | What must be true of the related file |
 | `skipIf` | `missing`, `exists` or `absent` | Never skip | Skips the rule because of the related file's state |
 | `changeType` | One of, or a list of, `added`, `modified`, `renamed` | All | Applies the rule only when a source changed this way |
@@ -121,8 +121,9 @@ A name in braces, without a comma, captures the text it matches.
 
 ### Several globs
 
-When `match` is a list, every glob must capture the same names. A path that two
-globs match must give the same values in both, or
+When `match` is a list, every glob must capture the same names, each of the
+same kind: `{x}` in all of them or `{**x}` in all of them. A path that two globs
+match must give the same values in both, or
 [the run stops](troubleshooting.md#overlapping-globs). Write globs that do not
 overlap.
 
@@ -130,7 +131,8 @@ overlap.
 
 `exclude` uses the same syntax without captures. You do not need it to keep
 related files out of `match`: Kyn
-[does that already](#related-shaped-paths).
+[does that already](#related-shaped-paths). An `exclude` glob that is identical to
+a `match` glob is rejected; delete that `match` glob instead.
 
 ## Related
 
@@ -147,7 +149,8 @@ An empty value disappears together with its slash, so `{dir}/README.md` is
 - The path is relative and has no `.`, `..`, `\`, `*` or `?`. `[` and `]` are
   ordinary characters here.
 - `{dir}` and a `{**name}` variable fill a whole segment, and a template can use
-  only one of the two.
+  only one of the two. Either can be empty, so a template needs at least one other
+  segment: `{dir}` alone is rejected.
 - Two variables cannot touch, as in `{a}{b}`.
 - A variable used more than once must be the only variable in every segment that
   contains it: `{dir}/{name}/{name}.test.ts` is fine, `{a}-{b}-{a}` is not.
@@ -297,11 +300,18 @@ the glob selects has the shape of `{dir}/{name}.go`.
   and are rejected.
 - `none` stands alone.
 - A rule that could never pass, or never fail, is rejected. For example,
-  `expect: touched` with `skipIf: exists` could only fail.
-- `expect: touched` is usually enough. `[exists, touched]` differs only for plain
-  path lists, where a listed file need not be on disk.
-- `expect: untouched` with `skipIf: missing` protects an existing file from both
-  edits and deletion.
+  `expect: touched` with `skipIf: exists` could only fail. The check assumes git or
+  `--name-status` input. With a plain path list, `expect: exists` with
+  `skipIf: missing` loads but can never fail, and `expect: absent` with
+  `skipIf: missing` can never pass.
+- `expect: touched` is enough for git and `--name-status` input. A plain path list
+  can name a file that is not on disk, and that file counts as touched: there, use
+  `[exists, touched]`.
+- `expect: untouched` with `skipIf: missing` fails when a change touches a source
+  and also edits or deletes the related file. A change to the related file alone
+  is not checked, because no source changed: Kyn
+  [cannot forbid edits to a file](#what-kyn-cannot-express) by itself. Seeing the
+  deletion needs git or `--name-status` input.
 
 ## Skipping
 
@@ -382,7 +392,8 @@ Flags: paymentsReviewRequired
 Input: paths (no removal information)
 ```
 
-The message appears with `--show-passes`, and always in JSON.
+The message appears with `--show-passes`, and in JSON unless you
+use `--summary-only`.
 
 With a `related` path, `skipIf: absent` raises the flag only while the related
 file is there, and `skipIf: exists` only while it is not.
@@ -458,7 +469,7 @@ characters outside ASCII.
 | Forbidding edits with no related file | "Files under `db/migrations/` never change". A file is never related to itself |
 | A capture limited to some texts | `{suffix}` that is only `ts` or `tsx`. Write one rule per extension |
 | Another variable beside a repeated one | `related: "docs/{a}-{b}-{a}.md"` |
-| One failure per related file, always | With `docs/{a}-{b}.md`, two different sources can lead to the same path. Kyn reports both |
+| Guaranteeing one failure per related file | With `docs/{a}-{b}.md`, two different sources can lead to the same path. Kyn reports both |
 
 Kyn also does not notice these, so check them yourself:
 

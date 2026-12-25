@@ -92,8 +92,12 @@ plain list says less than a diff:
 
 - Every listed path counts as `modified`, so `changeType: [added]` never
   applies.
-- Nothing is ever `removed`. A deleted related file looks as if it never
-  existed.
+- Nothing is ever `removed`. A deleted related file is `missing`, as if it had
+  never existed.
+- Every listed path counts as touched, even one that is not on disk. If the list
+  names a deleted related file, as a list of changed names from git does,
+  `expect: touched` **passes** for it. If you have to use a plain list, write
+  `expect: [exists, touched]` and leave out `skipIf`.
 - A listed source that is not on disk is dropped, because a deleted file and a
   typing mistake look the same.
 
@@ -188,10 +192,14 @@ Git mode therefore needs the head commit checked out, and
 | `exists` | skipped | applies | applies |
 | `absent` (only with `expect: none`) | applies | skipped | skipped |
 
-Removing a file never skips a rule that asserts something, so nobody can silence
-a rule by deleting the file it protects. The protection covers one change: a
-test deleted earlier is `missing` now, and `skipIf: missing` skips it. Leave
-`skipIf` out if every source must have its related file.
+A `removed` file never skips a rule that asserts something, so with git or
+`--name-status` input nobody can silence a rule by deleting the file it protects.
+A plain path list [cannot see the deletion](#what-a-plain-path-list-loses).
+
+The protection covers one change: a test deleted earlier is `missing` now, and
+`skipIf: missing` skips it. Leave `skipIf` out if every changed source must have
+its related file. With a plain path list, that also needs
+`expect: [exists, touched]`.
 
 ## expect
 
@@ -252,8 +260,9 @@ Input: paths (no removal information)
 
 ## Same input, same output
 
-Results are sorted by rule ID and then by instance name. The same commit, config
-and change set give the same report and the same exit code on every machine.
+Results are sorted by rule ID and then by instance name. The same config,
+change set and working tree give the same report and the same exit code on every
+machine.
 
 ## Next
 
