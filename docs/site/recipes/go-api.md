@@ -134,8 +134,8 @@ Input: paths (no removal information)
 ```
 
 Use this variant only where the shared tests exist. It does not look for
-`order_handler_test.go`, and with `skipIf: missing` a directory without
-`order_test.go` is skipped.
+`order_handler_test.go`, and with `skipIf: missing` a handler or service is
+skipped when its own `{name}_test.go` does not exist.
 
 ## Surface the failure in code scanning
 
@@ -147,14 +147,16 @@ kyn check --base origin/main --head HEAD --format sarif > kyn.sarif
 
 The report identifies the changed handler as the primary location and the
 expected test as a related location. Git mode needs the base with its history
-(`fetch-depth: 0`) and `HEAD` checked out; see [CI integration](../ci.md).
+(`fetch-depth: 0`), and the commit passed as `--head` must be the checked-out
+one; see [CI integration](../ci.md).
 
 ## Adapt the recipe
 
 - To make a rule strict, remove `skipIf: missing`. Every changed handler or
   service then needs its test, and one without it fails with `does not exist`.
-  If you also gate on `--files`, write `expect: [exists, touched]`, because a
-  listed path counts as touched there even when the file is not on disk.
+  If you try the strict rule with `--files`, write `expect: [exists, touched]`,
+  because a listed path counts as touched there even when the file is not on
+  disk.
 - Add a rule for each other suffix, such as `_repository.go`.
 - Start with `severity: warn` in a legacy service, then tighten after measuring
   the existing exceptions.

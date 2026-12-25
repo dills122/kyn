@@ -84,7 +84,7 @@ Rules: 1 evaluated, 0 passed, 1 failed, 0 info; Skipped: 0
 Input: paths (no removal information)
 ```
 
-The same result now exits 1. You can make the policy strict everywhere by
+The same result now exits 1. You can make the policy blocking everywhere by
 changing its severity to `error`, or keep it at `warn` and let different
 pipelines choose their threshold.
 
@@ -118,15 +118,19 @@ deleted. In CI, let Kyn read the change from git:
 kyn check --base origin/main --head HEAD --fail-on warn
 ```
 
-The checkout needs the base with its history (`fetch-depth: 0`), and `HEAD` must
-be the checked-out commit. Git mode reports a deleted README as
-`removed by this change`. See [CI integration](../ci.md).
+The checkout needs the base with its history (`fetch-depth: 0`), and the commit
+passed as `--head` must be the checked-out one. If a change edits a module and
+deletes its README, git mode reports the README as `removed by this change`.
+Deleting the README alone creates no instance, so nothing is checked. See
+[CI integration](../ci.md).
 
 ## Adapt the recipe
 
 - To require a README for every module, remove `skipIf: missing`. A module
   without one then fails with `does not exist`. The rule still has `warn`
-  severity, so it blocks only with `--fail-on warn`.
+  severity, so it blocks only with `--fail-on warn`. If you try the strict rule
+  with `--files`, write `expect: [exists, touched]`, because a listed path counts
+  as touched there even when the file is not on disk.
 - Add a rule for each other related file, such as `{dir}/CHANGELOG.md`.
 - Use `exclude` to leave out generated `.tf` files.
 - Split the rule when repository areas have different documentation

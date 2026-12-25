@@ -128,9 +128,11 @@ deleted. In CI, let Kyn read the change from git:
 kyn check --base origin/main --head HEAD
 ```
 
-The checkout needs the base with its history (`fetch-depth: 0`), and `HEAD` must
-be the checked-out commit. Git mode reports a deleted story as
-`removed by this change`. See [CI integration](../ci.md).
+The checkout needs the base with its history (`fetch-depth: 0`), and the commit
+passed as `--head` must be the checked-out one. If a change edits a component and
+deletes its story, git mode reports the story as `removed by this change`.
+Deleting the story alone creates no instance, so nothing is checked. See
+[CI integration](../ci.md).
 
 ## Put the flag to work
 
@@ -146,10 +148,10 @@ or publishing job. Kyn only reports the signal; it does not call external APIs.
 ## Adapt the recipe
 
 - To make the story rule strict, remove `skipIf: missing` from `story-sync`.
-  Every changed component then needs a story, and one without it fails with
-  `does not exist`. If you also gate on `--files`, write
-  `expect: [exists, touched]`, because a listed path counts as touched there
-  even when the file is not on disk.
+  Every changed component then needs its story in the change, and one that has
+  no story fails with `does not exist`. If you try the strict rule with
+  `--files`, write `expect: [exists, touched]`, because a listed path counts as
+  touched there even when the file is not on disk.
 - Keep `skipIf: absent` on the design rule. Without it, every component change
   raises the flag.
 - Add a rule with `related: "{dir}/{name}.spec.ts"` and `severity: warn` for
