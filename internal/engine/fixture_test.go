@@ -1,7 +1,10 @@
 package engine_test
 
 import (
+	"os"
+	"path/filepath"
 	"sort"
+	"strings"
 	"testing"
 
 	"github.com/dills122/kyn/internal/changeset"
@@ -106,4 +109,26 @@ func scenarioSet(t *testing.T) (*policy.Policy, changeset.Set, func(string) (boo
 		}
 	}
 	return parse(t, sc.Config), gitSet(touched, removed), diskSet(disk...)
+}
+
+// suppliedSet creates each disk path (an empty file) under a new temporary
+// directory and reads files as --files there. It returns the directory and
+// the plain-path change set.
+func suppliedSet(t *testing.T, files, disk []string) (string, changeset.Set) {
+	t.Helper()
+	dir := t.TempDir()
+	for _, f := range disk {
+		full := filepath.Join(dir, filepath.FromSlash(f))
+		if err := os.MkdirAll(filepath.Dir(full), 0o700); err != nil {
+			t.Fatalf("mkdir: %v", err)
+		}
+		if err := os.WriteFile(full, nil, 0o600); err != nil {
+			t.Fatalf("write: %v", err)
+		}
+	}
+	set, err := changeset.FromSupplied(changeset.Input{Cwd: dir, Files: strings.Join(files, ","), Source: "--files"})
+	if err != nil {
+		t.Fatalf("FromSupplied: %v", err)
+	}
+	return dir, set
 }

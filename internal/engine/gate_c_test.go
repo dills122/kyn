@@ -1,14 +1,11 @@
 package engine_test
 
 import (
-	"os"
-	"path/filepath"
 	"reflect"
 	"strconv"
 	"strings"
 	"testing"
 
-	"github.com/dills122/kyn/internal/changeset"
 	"github.com/dills122/kyn/internal/conformance"
 	"github.com/dills122/kyn/internal/engine"
 	"github.com/dills122/kyn/internal/policy"
@@ -140,20 +137,7 @@ func resolveTimeCases(t *testing.T) []conformance.InvalidCase {
 // runCorpusCase builds the case's disk and change set and resolves config.
 func runCorpusCase(t *testing.T, c conformance.InvalidCase, config []byte) error {
 	t.Helper()
-	dir := t.TempDir()
-	for _, f := range c.Disk {
-		full := filepath.Join(dir, filepath.FromSlash(f))
-		if err := os.MkdirAll(filepath.Dir(full), 0o700); err != nil {
-			t.Fatalf("mkdir: %v", err)
-		}
-		if err := os.WriteFile(full, nil, 0o600); err != nil {
-			t.Fatalf("write: %v", err)
-		}
-	}
-	set, err := changeset.FromSupplied(changeset.Input{Cwd: dir, Files: strings.Join(c.Files, ","), Source: "--files"})
-	if err != nil {
-		t.Fatalf("FromSupplied: %v", err)
-	}
+	dir, set := suppliedSet(t, c.Files, c.Disk)
 	p, err := policy.Parse(configPath, config)
 	if err != nil {
 		t.Fatalf("policy.Parse: %v", err)
