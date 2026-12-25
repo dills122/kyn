@@ -1,0 +1,19 @@
+version: 3
+
+rules:
+  # A changed component needs its existing story touched.
+  storybook-sync:
+    match: "libs/**/{name}.component.{ts,html}"
+    related: "{dir}/{name}.stories.ts"
+    expect: touched
+    skipIf: missing
+    message: "Component changed but story did not"
+  # A component that has a Figma sidecar raises a flag.
+  figma-publish-required:
+    match: "libs/**/{name}.component.{ts,html}"
+    related: "{dir}/figma.{name}.json"
+    expect: none
+    skipIf: absent
+    severity: info
+    flags: [figmaPublishRequired]
+    message: "Figma publish may be required"

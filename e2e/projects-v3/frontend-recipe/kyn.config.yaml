@@ -1,0 +1,18 @@
+version: 3
+
+rules:
+  # A changed component needs its existing story touched.
+  story-sync:
+    match: "src/**/{name}.component.{ts,html}"
+    related: "{dir}/{name}.stories.ts"
+    expect: touched
+    skipIf: missing
+    message: "Component changed but its existing story did not."
+  # A component that has a Figma sidecar raises a flag.
+  design-review-signal:
+    match: "src/**/{name}.component.{ts,html}"
+    related: "{dir}/figma.{name}.json"
+    expect: none
+    skipIf: absent
+    flags: [designReviewRequired]
+    message: "A component with a Figma sidecar changed."

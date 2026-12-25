@@ -1,0 +1,17 @@
+version: 3
+
+rules:
+  # A changed handler needs its existing test touched.
+  handler-tests-sync:
+    match: "internal/**/{name}_handler.go"
+    related: "{dir}/{name}_handler_test.go"
+    expect: touched
+    skipIf: missing
+    message: "Handler changed but its test file did not."
+  # A changed service needs its existing test touched.
+  service-tests-sync:
+    match: "internal/**/{name}_service.go"
+    related: "{dir}/{name}_service_test.go"
+    expect: touched
+    skipIf: missing
+    message: "Service changed but its test file did not."

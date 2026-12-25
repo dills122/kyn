@@ -1,0 +1,9 @@
+PASS
+Instance: handler-tests-sync internal/order/order
+  Status:   pass (error)
+  Source:   internal/order/order_handler.go
+  Related:  internal/order/order_handler_test.go (exists)
+
+Rules: 1 evaluated, 1 passed, 0 failed, 0 info; Skipped: 0
+Without instances: service-tests-sync
+Input: paths (no removal information)
