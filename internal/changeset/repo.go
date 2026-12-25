@@ -1,8 +1,5 @@
 package changeset
 
-// Adapted from internal/changes/git_command.go (v2). v2's copy is deleted at
-// cutover; this one is the survivor.
-
 import (
 	"errors"
 	"os"

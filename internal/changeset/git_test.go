@@ -191,6 +191,27 @@ func TestFromGitAwkwardNames(t *testing.T) {
 	}
 }
 
+// Git quotes and C-escapes a non-ASCII path unless asked for -z. Unlike
+// TestFromGitAwkwardNames, every name here is valid on Windows.
+func TestFromGitNonASCIINames(t *testing.T) {
+	r := testrepo.New(t)
+	r.Write("old name.txt", "content long enough to be found as a rename\n")
+	base := r.Commit("base")
+	r.Write("café.go", "x\n")
+	r.Write("日本語/テスト.go", "x\n")
+	r.Rename("old name.txt", "renamed é.txt")
+	r.Commit("head")
+	s := gitSet(t, r.Dir(), base, "HEAD")
+	want := []Change{
+		{Path: "café.go", Status: Added},
+		{Path: "renamed é.txt", Status: Renamed},
+		{Path: "日本語/テスト.go", Status: Added},
+	}
+	if !reflect.DeepEqual(s.Touched, want) {
+		t.Errorf("got %q want %q", s.Touched, want)
+	}
+}
+
 // threeCommits: oldest has the handler, base adds its test, head modifies the
 // handler.
 func threeCommits(t *testing.T) (r *testrepo.Repo, oldest, base, head string) {
