@@ -2,7 +2,7 @@
 
 All notable changes to this project will be documented in this file.
 
-## v0.2.0 - Unreleased
+## v0.2.0 - 2026-12-25
 
 **Breaking: Kyn reads only `version: 3` configs.** With a version 1 or 2 config, `kyn check` and
 `kyn explain` exit 2 with `this kyn reads config version 3`. There is no converter. This reaches
