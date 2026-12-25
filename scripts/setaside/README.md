@@ -67,3 +67,12 @@ Every first-parent commit since then was replayed; none was sampled or skipped.
 No set-aside path was a production file in any of them, and no run was stopped by
 rules 9 to 11. The four presets had no instance in any of these repositories, so
 this run says nothing about them beyond that.
+
+## Limits
+
+- The listed paths were classified by hand. For next.js that was partly by
+  directory and a content search for test calls, not by opening every file. No
+  `production.tsv` is committed.
+- Test-support files (helpers and mocks in `_test.go` or `.spec.ts` files) were
+  counted as not production.
+- Python's `{name}_test.py` shape was not measured, only `test_{name}.py`.

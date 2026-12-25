@@ -11,9 +11,8 @@ import (
 	"github.com/dills122/kyn/internal/testrepo"
 )
 
-// One commit changes a real test and a production class whose name ends in
-// Test. Only the production class needs classification by hand.
-func TestReplayAndReport(t *testing.T) {
+func buildKyn(t *testing.T) string {
+	t.Helper()
 	kyn := filepath.Join(t.TempDir(), "kyn")
 	if runtime.GOOS == "windows" {
 		kyn += ".exe"
@@ -21,6 +20,13 @@ func TestReplayAndReport(t *testing.T) {
 	if out, err := exec.Command("go", "build", "-o", kyn, "../../cmd/kyn").CombinedOutput(); err != nil {
 		t.Fatalf("build kyn: %v\n%s", err, out)
 	}
+	return kyn
+}
+
+// One commit changes a real test and a production class whose name ends in
+// Test. Only the production class needs classification by hand.
+func TestReplayAndReport(t *testing.T) {
+	kyn := buildKyn(t)
 	r := testrepo.New(t)
 	r.Write("src/Order.kt", "1")
 	r.Write("src/OrderTest.kt", "1")
@@ -75,6 +81,47 @@ func TestReplayAndReport(t *testing.T) {
 		if !strings.Contains(got, row) {
 			t.Errorf("report lacks %q:\n%s", row, got)
 		}
+	}
+}
+
+// A path set aside without a source in any commit is listed, whether its source
+// existed in a later commit (late), in an earlier one (early), or both (both).
+// One whose source existed every time (always) is not.
+func TestListsPathThatLackedASourceOnce(t *testing.T) {
+	kyn := buildKyn(t)
+	r := testrepo.New(t)
+	r.Write("early/A.kt", "1")
+	r.Write("both/A.kt", "1")
+	r.Write("always/A.kt", "1")
+	r.Commit("base")
+	change := func(content string) {
+		for _, dir := range []string{"late", "early", "both", "always"} {
+			r.Write(dir+"/ATest.kt", content)
+		}
+		r.Commit(content)
+	}
+	change("first: late has no source")
+	r.Write("late/A.kt", "1")
+	r.Remove("early/A.kt")
+	r.Remove("both/A.kt")
+	change("second: early and both have no source")
+	r.Write("both/A.kt", "2")
+	change("third: only early has no source")
+	r.Ref("refs/remotes/origin/HEAD", r.Git("rev-parse", "HEAD"))
+
+	out := filepath.Join(t.TempDir(), "fixture.jsonl")
+	if err := replay(r.Dir(), kyn, out, "", 0, []string{"rules/jvm.yaml"}); err != nil {
+		t.Fatal(err)
+	}
+	var b strings.Builder
+	if err := reportCmd([]string{"-list", out}, &b); err != nil {
+		t.Fatal(err)
+	}
+	const want = "fixture\tkt-beside\tboth/ATest.kt\n" +
+		"fixture\tkt-beside\tearly/ATest.kt\n" +
+		"fixture\tkt-beside\tlate/ATest.kt\n"
+	if got := b.String(); got != want {
+		t.Errorf("to classify by hand:\n%swant:\n%s", got, want)
 	}
 }
 
