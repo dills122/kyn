@@ -161,7 +161,9 @@ func TestBindTypicalAllocs(t *testing.T) {
 // TestShapeWorkBound is the related-shape counterpart of TestBindWorkBound:
 // RelatedShaped on a 4,096-code-point path within 100 ms (min of 5), for a
 // template whose variables are independent and for one that repeats a
-// variable, each on a match and a near-miss.
+// variable, each on a match and a near-miss. The repeat-free cases repeat a
+// variable with two free variables between its uses, in the same segment; the
+// near-miss passes lin, so the memoized search runs.
 func TestShapeWorkBound(t *testing.T) {
 	const limit = 100 * time.Millisecond
 	x := strings.Repeat("x", 2000)
@@ -180,6 +182,10 @@ func TestShapeWorkBound(t *testing.T) {
 		{"repeat-match", "src/{n}.ts", "src/{n}-{n}.ts", "src/" + x + "-" + x + ".ts", true},
 		{"repeat-near-miss", "src/{n}.ts", "src/{n}-{n}.ts", "src/" + x + "-" + x[1:] + "y.ts", false},
 		{"repeat-dashes", "src/{n}.ts", "src/{n}-{n}.ts", "src/" + strings.Repeat("-", 4002) + ".ts", false},
+		{"repeat-free-match", "src/**/{a}-{b}-{c}.ts", "{dir}/{a}-{b}-{c}-{a}.test.ts",
+			"src/" + "x" + strings.Repeat("-", 4082) + "x.test.ts", true},
+		{"repeat-free-near-miss", "src/**/{a}-{b}-{c}.ts", "{dir}/{a}-{b}-{c}-{a}.test.ts",
+			"src/" + "x" + strings.Repeat("-", 4082) + "y.test.ts", false},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -209,5 +215,40 @@ func TestShapeWorkBound(t *testing.T) {
 				t.Errorf("RelatedShaped took %v, want < %v", best, limit)
 			}
 		})
+	}
+}
+
+// TestShapeSteps bounds the memoized search's work on the repeat-free
+// near-miss, whose repeated {a} stays live across the free {b} and {c}: the
+// state expansions may at most quadruple (plus a margin) when the path doubles,
+// and stay under 20 million at 4,096 code points.
+func TestShapeSteps(t *testing.T) {
+	s, err := NewSelector([]string{"src/**/{a}-{b}-{c}.ts"}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ParseTemplate("{dir}/{a}-{b}-{c}-{a}.test.ts", s); err != nil {
+		t.Fatal(err)
+	}
+	var steps []int
+	for _, n := range []int{1024, 2048, 4096} {
+		p := "src/" + "x" + strings.Repeat("-", n-14) + "y.test.ts"
+		if got := utf8.RuneCountInString(p); got != n {
+			t.Fatalf("path length = %d code points, want %d", got, n)
+		}
+		ok, st := s.shape.matchCounted(p)
+		if ok {
+			t.Fatalf("length %d: matchCounted = true, want false", n)
+		}
+		steps = append(steps, st)
+	}
+	t.Logf("steps at 1,024, 2,048 and 4,096 code points: %d, %d, %d", steps[0], steps[1], steps[2])
+	for i := 1; i < len(steps); i++ {
+		if float64(steps[i]) > 4.5*float64(steps[i-1]) {
+			t.Errorf("steps grew from %d to %d when the path doubled, want at most 4.5x", steps[i-1], steps[i])
+		}
+	}
+	if steps[2] > 20_000_000 {
+		t.Errorf("steps at 4,096 code points = %d, want at most 20,000,000", steps[2])
 	}
 }

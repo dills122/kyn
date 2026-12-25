@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"path"
 	"regexp"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 )
@@ -232,9 +233,10 @@ func ParseTemplateWith(tpl string, s *Selector, opt Options) (*Template, error) 
 // appearance. They are exactly the instance key (03-instances-and-reports.md).
 func (t *Template) Vars() []string { return append([]string(nil), t.vars...) }
 
-// Resolve substitutes every variable in one pass (a value is never rescanned),
-// drops empty segments, and requires the result to be a clean path (rule 11).
-func (t *Template) Resolve(b Bindings) (string, error) {
+// Substitute substitutes every variable in one pass (a value is never
+// rescanned) and drops empty segments. It does not check the result, which may
+// be empty or not a clean path; Resolve does.
+func (t *Template) Substitute(b Bindings) string {
 	s := varRe.ReplaceAllStringFunc(t.src, func(m string) string { return b[m[1:len(m)-1]] })
 	var segs []string
 	for _, sg := range strings.Split(s, "/") {
@@ -242,10 +244,16 @@ func (t *Template) Resolve(b Bindings) (string, error) {
 			segs = append(segs, sg)
 		}
 	}
-	if len(segs) == 0 {
+	return strings.Join(segs, "/")
+}
+
+// Resolve is Substitute, and then requires the result to be a clean path
+// (rule 11).
+func (t *Template) Resolve(b Bindings) (string, error) {
+	out := t.Substitute(b)
+	if out == "" {
 		return "", fmt.Errorf("related %q resolves to an invalid path: it is empty", t.src)
 	}
-	out := strings.Join(segs, "/")
 	if why := WhyNotClean(out); why != "" {
 		return "", fmt.Errorf("related %q resolves to an invalid path %q: %s", t.src, out, why)
 	}
@@ -261,11 +269,18 @@ func (t *Template) Resolve(b Bindings) (string, error) {
 // match runs in linear sweeps: lin is the shape as a glob over "/"+p, with
 // every occurrence of a variable independent. Without a repeated variable that
 // is the whole answer. With one, lin is a necessary condition that rejects
-// most paths before matchSegs backtracks to compare the occurrences.
+// most paths before a memoized search (shapeSearch) compares the occurrences.
 type shapePattern struct {
 	segs     []shapeSeg
 	lin      *Glob
 	repeated bool // some variable occurs more than once
+
+	// The memoized search's tables, built once by flatten.
+	flat  []flatPart
+	nvars int
+	live  [][]int        // live[k]: the ids bound before part k that occur again at or after it
+	jump  []shapeJump    // jump[k]: the run that starts at part k
+	tail  map[int]string // tail[k]: the text of parts k on, when all are literals
 }
 
 type shapeSeg struct {
@@ -300,6 +315,7 @@ func newShape(tpl, multi string) *shapePattern {
 		sp.segs = append(sp.segs, shapeSeg{parts: parts})
 	}
 	sp.lin, sp.repeated = sp.glob()
+	sp.flatten()
 	return sp
 }
 
@@ -341,65 +357,396 @@ func (sp *shapePattern) glob() (*Glob, bool) {
 }
 
 func (sp *shapePattern) match(p string) bool {
-	if !sp.lin.matches("/" + p) {
-		return false
+	ok, _ := sp.matchCounted(p)
+	return ok
+}
+
+// matchCounted is match, also returning the number of states the memoized
+// search expanded (0 when lin decides alone).
+func (sp *shapePattern) matchCounted(p string) (ok bool, steps int) {
+	t := "/" + p
+	if !sp.lin.matches(t) {
+		return false, 0
 	}
 	if !sp.repeated {
-		return true
+		return true, 0
 	}
-	return sp.matchSegs(0, strings.Split(p, "/"), map[string]string{})
-}
-
-func (sp *shapePattern) matchSegs(i int, segs []string, b map[string]string) bool {
-	if i == len(sp.segs) {
-		return len(segs) == 0
+	s := &shapeSearch{
+		sp:    sp,
+		t:     t,
+		indep: mut.shapeIndependent,
+		slash: make([]int, len(t)+1),
+		vals:  make([]string, sp.nvars),
+		seen:  map[shapeState]struct{}{},
+		front: map[shapeState]int{},
 	}
-	ts := sp.segs[i]
-	if ts.multi != "" {
-		for k := 0; k <= len(segs); k++ {
-			v := strings.Join(segs[:k], "/")
-			old, bound := b[ts.multi]
-			if bound && old != v && !mut.shapeIndependent {
-				continue
-			}
-			b[ts.multi] = v
-			if sp.matchSegs(i+1, segs[k:], b) {
-				return true
-			}
-			if !bound {
-				delete(b, ts.multi)
-			}
+	next := len(t)
+	for o := len(t); o >= 0; o-- {
+		if o < len(t) && t[o] == '/' {
+			next = o
 		}
-		return false
+		s.slash[o] = next
 	}
-	if len(segs) == 0 {
-		return false
-	}
-	return matchParts(ts.parts, segs[0], b, func() bool { return sp.matchSegs(i+1, segs[1:], b) })
+	ok = s.at(0, 0)
+	return ok, s.steps
 }
 
-func matchParts(parts []shapePart, s string, b map[string]string, rest func() bool) bool {
-	if len(parts) == 0 {
-		return s == "" && rest()
+// flatPart is one part of the shape flattened over "/"+p, as glob() builds
+// lin: a '/' literal before each segment of literals and variables, merged
+// with the literal that follows it, and each {dir} or {**name} as one part.
+type flatPart struct {
+	lit   string // a literal when v < 0
+	v     int    // a variable id, or -1
+	multi bool   // the variable is {dir} or the {**name} capture
+	use   int    // useOnce, useFirst or useAgain
+}
+
+const (
+	useOnce  = iota // the variable occurs only here: it is free
+	useFirst        // the first of several occurrences: it binds the value
+	useAgain        // a later occurrence: it must repeat the bound value
+)
+
+// shapeJump describes a run of literals and free {name} variables that ends at
+// a later occurrence of a {name} variable: lead, then each free variable
+// followed by its literal in lits.
+type shapeJump struct {
+	to   int // the index of the later occurrence, or -1 when there is no run
+	lead string
+	lits []string
+}
+
+func (sp *shapePattern) flatten() {
+	ids := map[string]int{}
+	var flat []flatPart
+	addLit := func(l string) {
+		if n := len(flat); n > 0 && flat[n-1].v < 0 {
+			flat[n-1].lit += l
+			return
+		}
+		flat = append(flat, flatPart{lit: l, v: -1})
 	}
-	pt := parts[0]
-	if pt.v == "" {
-		return strings.HasPrefix(s, pt.lit) && matchParts(parts[1:], s[len(pt.lit):], b, rest)
+	addVar := func(name string, multi bool) {
+		id, ok := ids[name]
+		if !ok {
+			id = len(ids)
+			ids[name] = id
+		}
+		flat = append(flat, flatPart{v: id, multi: multi})
 	}
-	if old, bound := b[pt.v]; bound && !mut.shapeIndependent {
-		return strings.HasPrefix(s, old) && matchParts(parts[1:], s[len(old):], b, rest)
-	}
-	for end := 1; end <= len(s); end++ {
-		if end < len(s) && !utf8.RuneStart(s[end]) {
+	for _, sg := range sp.segs {
+		if sg.multi != "" {
+			addVar(sg.multi, true)
 			continue
 		}
-		b[pt.v] = s[:end]
-		if matchParts(parts[1:], s[end:], b, rest) {
+		addLit("/")
+		for _, pt := range sg.parts {
+			if pt.v == "" {
+				addLit(pt.lit)
+			} else {
+				addVar(pt.v, false)
+			}
+		}
+	}
+	n := len(ids)
+	count, firstAt, lastAt := make([]int, n), make([]int, n), make([]int, n)
+	for k, pt := range flat {
+		if pt.v < 0 {
+			continue
+		}
+		if count[pt.v] == 0 {
+			firstAt[pt.v] = k
+		}
+		count[pt.v]++
+		lastAt[pt.v] = k
+	}
+	for k := range flat {
+		switch v := flat[k].v; {
+		case v < 0:
+		case count[v] == 1:
+			flat[k].use = useOnce
+		case firstAt[v] == k:
+			flat[k].use = useFirst
+		default:
+			flat[k].use = useAgain
+		}
+	}
+	sp.flat, sp.nvars = flat, n
+	sp.live = make([][]int, len(flat)+1)
+	for k := range sp.live {
+		for v := 0; v < n; v++ {
+			if count[v] > 1 && firstAt[v] < k && lastAt[v] >= k {
+				sp.live[k] = append(sp.live[k], v)
+			}
+		}
+	}
+	sp.tail = map[int]string{len(flat): ""}
+	for k := len(flat) - 1; k >= 0 && flat[k].v < 0; k-- {
+		sp.tail[k] = flat[k].lit + sp.tail[k+1]
+	}
+	sp.jump = make([]shapeJump, len(flat))
+	for k := range flat {
+		sp.jump[k] = jumpFrom(flat, k)
+	}
+}
+
+// jumpFrom finds the run that starts at part k: literals and free {name}
+// variables, each variable followed by a literal, up to a later occurrence of
+// a {name} variable.
+func jumpFrom(flat []flatPart, k int) shapeJump {
+	j := shapeJump{to: -1}
+	r := k
+	for ; r < len(flat); r++ {
+		pt := flat[r]
+		if pt.v < 0 {
+			if len(j.lits) == 0 {
+				j.lead = pt.lit
+			} else if j.lits[len(j.lits)-1] == "" {
+				j.lits[len(j.lits)-1] = pt.lit
+			} else {
+				return shapeJump{to: -1} // literals are merged, so never here
+			}
+			continue
+		}
+		if pt.multi || pt.use != useOnce {
+			break
+		}
+		if len(j.lits) > 0 && j.lits[len(j.lits)-1] == "" {
+			return shapeJump{to: -1} // two variables side by side
+		}
+		j.lits = append(j.lits, "")
+	}
+	if r == k || r == len(flat) || flat[r].multi || flat[r].use != useAgain {
+		return shapeJump{to: -1}
+	}
+	if len(j.lits) > 0 && j.lits[len(j.lits)-1] == "" {
+		return shapeJump{to: -1} // a free variable right before the occurrence
+	}
+	j.to = r
+	return j
+}
+
+// shapeSearch is one memoized search of the flattened shape over t = "/"+p.
+// A state is (part index, byte offset, live), where live is the values of the
+// variables bound before the part that occur again at or after it; a variable
+// used once is never in it. Only failed states are recorded: the first state
+// that succeeds ends the search.
+type shapeSearch struct {
+	sp    *shapePattern
+	t     string
+	indep bool     // mut.shapeIndependent: every occurrence is free
+	slash []int    // slash[o] is the first '/' at or after o, or len(t)
+	vals  []string // the value bound to each variable, by id
+	seen  map[shapeState]struct{}
+	front map[shapeState]int // per free variable, live and segment end: the least start tried
+	steps int
+}
+
+type shapeState struct {
+	k, o int
+	live string
+}
+
+// key is the state at part k and offset o. Which variables are live depends on
+// k alone, so one live value is the key as it is; several are each prefixed by
+// their length rather than joined with a separator, because a path may contain
+// any byte.
+func (s *shapeSearch) key(k, o int) shapeState {
+	if s.indep {
+		return shapeState{k: k, o: o}
+	}
+	ids := s.sp.live[k]
+	switch len(ids) {
+	case 0:
+		return shapeState{k: k, o: o}
+	case 1:
+		return shapeState{k: k, o: o, live: s.vals[ids[0]]}
+	}
+	var b strings.Builder
+	for _, id := range ids {
+		b.WriteString(strconv.Itoa(len(s.vals[id])))
+		b.WriteByte(':')
+		b.WriteString(s.vals[id])
+	}
+	return shapeState{k: k, o: o, live: b.String()}
+}
+
+// expand records the state at (k, o) and reports whether it is new.
+func (s *shapeSearch) expand(k, o int) bool {
+	key := s.key(k, o)
+	if _, done := s.seen[key]; done {
+		return false
+	}
+	s.seen[key] = struct{}{}
+	s.steps++
+	return true
+}
+
+// end reports whether a {name} variable may end at e: at the end of its
+// segment or at the start of a code point, as matchParts splits a segment.
+func (s *shapeSearch) end(e int) bool {
+	return e == len(s.t) || utf8.RuneStart(s.t[e])
+}
+
+func (s *shapeSearch) at(k, o int) bool {
+	sp := s.sp
+	if k == len(sp.flat) {
+		return o == len(s.t)
+	}
+	pt, jp, use := sp.flat[k], sp.jump[k], sp.flat[k].use
+	if s.indep {
+		jp.to, use = -1, useOnce
+	}
+	switch {
+	case jp.to >= 0:
+		return s.expand(k, o) && s.run(o, jp)
+	case pt.v < 0:
+		return strings.HasPrefix(s.t[o:], pt.lit) && s.at(k+1, o+len(pt.lit))
+	case pt.multi:
+		return s.expand(k, o) && s.segments(k, o, pt.v, use)
+	case use == useOnce:
+		return s.free(k, o)
+	case use == useFirst:
+		if !s.expand(k, o) {
+			return false
+		}
+		for e := o + 1; e <= s.slash[o]; e++ {
+			if s.end(e) {
+				s.vals[pt.v] = s.t[o:e]
+				if s.at(k+1, e) {
+					return true
+				}
+			}
+		}
+		return false
+	default:
+		v := s.vals[pt.v]
+		return s.expand(k, o) && strings.HasPrefix(s.t[o:], v) && s.at(k+1, o+len(v))
+	}
+}
+
+// free tries every end of a free {name} variable that starts at o. The ends
+// open to a later start in the same segment are a subset of those open to an
+// earlier one, so once a start has failed, a later start fails at once and an
+// earlier one tries only the ends up to it.
+func (s *shapeSearch) free(k, o int) bool {
+	key := s.key(k, s.slash[o])
+	hi := s.slash[o]
+	if f, ok := s.front[key]; ok {
+		if o >= f {
+			return false
+		}
+		hi = f
+	}
+	s.steps++
+	for e := o + 1; e <= hi; e++ {
+		if s.end(e) && s.at(k+1, e) {
 			return true
 		}
 	}
-	delete(b, pt.v)
+	s.front[key] = o
 	return false
+}
+
+// segments matches a {dir} or {**name} part at o: zero segments, or a '/' and
+// whole segments. A later occurrence compares the segments joined with '/', as
+// matchSegs does, so zero segments and one empty segment both read as "".
+func (s *shapeSearch) segments(k, o, v, use int) bool {
+	t := s.t
+	if use == useAgain {
+		val := s.vals[v]
+		if val == "" && s.at(k+1, o) {
+			return true
+		}
+		if o < len(t) && t[o] == '/' && strings.HasPrefix(t[o+1:], val) {
+			b := o + 1 + len(val)
+			return (b == len(t) || t[b] == '/') && s.at(k+1, b)
+		}
+		return false
+	}
+	s.vals[v] = ""
+	if s.at(k+1, o) {
+		return true
+	}
+	if o == len(t) || t[o] != '/' {
+		return false
+	}
+	for b := s.slash[o+1]; ; b = s.slash[b+1] {
+		s.vals[v] = t[o+1 : b]
+		if s.at(k+1, b) {
+			return true
+		}
+		if b == len(t) {
+			return false
+		}
+	}
+}
+
+// run matches a run of literals and free {name} variables from o, then the
+// later occurrence it ends at, without visiting a state inside the run. Every
+// free variable but the last takes its fewest bytes: an exchange argument shows
+// that a match with longer values exists only if this one does, because a
+// value never contains '/' and a literal that contains one is pinned to the
+// segment end. The last free variable then ends at each e in its segment
+// where its literal and the bound value follow, which strings.Index finds.
+func (s *shapeSearch) run(o int, jp shapeJump) bool {
+	t := s.t
+	if !strings.HasPrefix(t[o:], jp.lead) {
+		return false
+	}
+	g := o + len(jp.lead)
+	v := s.vals[s.sp.flat[jp.to].v]
+	if len(jp.lits) == 0 {
+		return strings.HasPrefix(t[g:], v) && s.at(jp.to+1, g+len(v))
+	}
+	for _, lit := range jp.lits[:len(jp.lits)-1] {
+		e := s.next(g, g, lit, "")
+		if e < 0 {
+			return false
+		}
+		g = e + len(lit)
+	}
+	lit := jp.lits[len(jp.lits)-1]
+	if tail, ok := s.sp.tail[jp.to+1]; ok {
+		// Only literal text follows the later occurrence, and the shape ends
+		// with the path, so the occurrence and the free variable's end are fixed.
+		j := len(t) - len(tail) - len(v)
+		e := j - len(lit)
+		if e <= g || e > s.slash[g] || !s.end(e) || t[e:j] != lit || !strings.HasPrefix(t[j:], v) {
+			return false
+		}
+		return s.at(jp.to+1, j+len(v))
+	}
+	for e := s.next(g, g, lit, v); e >= 0; e = s.next(g, e, lit, v) {
+		if s.at(jp.to+1, e+len(lit)+len(v)) {
+			return true
+		}
+	}
+	return false
+}
+
+// next returns the least e after the offset after, within the segment of g,
+// where a free variable that starts at g can end and lit and then v follow,
+// or -1. It searches for v when there is one, else for lit.
+func (s *shapeSearch) next(g, after int, lit, v string) int {
+	t := s.t
+	limit := s.slash[g]
+	needle, d := lit, 0
+	if v != "" {
+		needle, d = v, len(lit)
+	}
+	hi := min(len(t), limit+len(lit)+len(v))
+	for pos := after + 1 + d; pos <= hi; {
+		i := strings.Index(t[pos:hi], needle)
+		if i < 0 {
+			return -1
+		}
+		if e := pos + i - d; t[e:e+len(lit)] == lit && s.end(e) {
+			return e
+		}
+		pos += i + 1
+	}
+	return -1
 }
 
 // witnesses returns clean paths the glob matches, built so that if the related
