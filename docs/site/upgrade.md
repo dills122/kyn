@@ -44,7 +44,7 @@ config.
 | Homebrew | The tap has only the newest release. Before upgrading: `brew pin --cask kyn` (needs a recent Homebrew). After: `brew uninstall --cask kyn`, then use Go or the archive |
 | Scoop | The bucket has only the newest release. Before upgrading: `scoop hold kyn`. After: `scoop uninstall kyn`, then use the Windows zip |
 | WinGet | `winget install --id DylanSteele.Kyn --exact --version 0.1.3`, after uninstalling a newer version. Then `winget pin add --id DylanSteele.Kyn --exact --blocking` |
-| Fury APT, DNF, APK | Install the DEB, RPM or APK from the [v0.1.3 release](https://github.com/dills122/kyn/releases/tag/v0.1.3). Then hold the package (`apt-mark hold kyn` on Debian and Ubuntu) or remove the Fury repository, or the next system upgrade replaces it |
+| Fury APT, DNF, APK | Remove a newer `kyn` package first. Install the DEB, RPM or APK from the [v0.1.3 release](https://github.com/dills122/kyn/releases/tag/v0.1.3). Then hold the package (`apt-mark hold kyn` on Debian and Ubuntu) or remove the Fury repository, or the next system upgrade replaces it |
 
 Check the result with `kyn --version`. The documentation for v0.1.3 is
 [in its tag](https://github.com/dills122/kyn/tree/v0.1.3/docs/site).
@@ -127,31 +127,70 @@ anything. The preview in step 3 shows the path that each source resolves to.
 
 | Version 1 or 2 | Version 3 |
 | --- | --- |
-| `families` with `groups.source.include` and `exclude` | `match` and `exclude` on each rule. Rules do not share a definition; [a YAML anchor](config.md#share-globs) can |
+| `families` with `groups.source.include` and `exclude`, or `include` and `exclude` directly on the family (version 1) | `match` and `exclude` on each rule. Rules do not share a definition; [a YAML anchor](config.md#share-globs) can |
 | `groups` other than `source` | Gone. They had no effect |
-| `kin` with several names | One `related` path per rule. Write one rule for each related file |
+| `kin` with several names | One `related` path per rule. Write one rule for each related file, and check [the condition](#a-condition-on-another-related-file) of each |
 | `rules` as a list with `id` | `rules` as a mapping from ID to rule |
 | `{name}` | The text that `{name}` captures in `match` |
 | `baseName.stripSuffixes` and `{base}` | A capture: `{name}.component.ts` captures the name without the suffix |
 | `{ext}` and `{file}` | No equivalent. Capture the part you need |
 | `if.changedAny: [source]` (`when` in version 1) | Implied: a rule applies when a source changed |
 | `if.changedStatusAny` | `changeType` |
-| `if.kinExists` | `skipIf: missing` |
-| `if.kinMissing` | `skipIf: exists` |
+| `if.kinExists` | `skipIf: missing`, only on the rule for that same file. For any other file that the old rule asserted, [leave `skipIf` out](#a-condition-on-another-related-file) |
+| `if.kinMissing` | `skipIf: exists`, with the same limit |
 | `assert.kinChanged` (`require` in version 1) | `expect: touched` |
 | `assert.kinUnchanged` | `expect: untouched` |
 | `assert.kinExists` | `expect: exists` |
 | `assert.kinMissing` | `expect: absent` |
-| `actions.emit` | `flags` |
+| `actions.emit` (`require.emitFlag` in version 1) | `flags` |
 | A rule that only emits | `expect: none`. To emit only while a related file is there, add `skipIf: absent` |
 | `description` | `why` |
 | `severity`, `message` (required) | Both optional. `severity` defaults to `error`, or to `info` with `expect: none` |
 
-Globs are stricter too. `[ab]`, `\` and nested braces are errors, a capture is at
-least one character, and `src/**` does not match a file named `src`. When
+Globs are stricter too. `[ab]`, `\` and nested braces are errors, and `src/**` does
+not match a file named `src`. When
 `related` uses a variable more than once, no other variable may be in a segment
 that holds it: `{a}-{b}-{a}` is rejected. [Configure rules](config.md) has the
 full format, and [Presets](presets.md) has the four starter configs in version 3.
+
+### Rewrites that check less
+
+These three rewrites load and look right, but can pass a change that v0.1.3 failed.
+
+#### A condition on another related file
+
+`skipIf` reads only the rule's own related file. Take an old rule with
+`if.kinExists: [story]` and `assert.kinChanged: [story, spec]`. A component and its
+story change, and there is no spec: v0.1.3 fails. Two rules that both have
+`skipIf: missing` pass, because the spec rule is skipped.
+
+Keep `skipIf: missing` on the story rule and leave it out of the spec rule. That is
+stricter than before: a component with no story now needs a spec too. "Only if the
+story exists, the spec must change" is something
+[Kyn cannot express](config.md#what-kyn-cannot-express).
+
+#### Sources that look like related files
+
+By default, a path with the shape of the rule's own `related` is
+[set aside](config.md#related-shaped-paths) and not checked. An old rule over
+`src/**/*.kt` with the related path `{dir}/{name}Test.kt` also checked
+`ABTest.kt`, and failed if `ABTestTest.kt` did not exist. In version 3,
+`src/**/{name}.kt` sets `ABTest.kt` aside, and the run passes.
+
+- That is usually what you want, because most such files are tests. Look at the
+  `set aside:` lines of the preview for files that are not.
+- To check them all as before, add `excludeRelated: false`. Real tests are then
+  sources too, so list them in `exclude` if they should not be.
+- A rule from a test to its source, such as `{name}Test.kt` to `{dir}/{name}.kt`,
+  does not load without `excludeRelated: false`.
+
+#### `*` that matched nothing
+
+A capture is at least one character, and `*` can be empty. `*handler.go`, which the
+`api` preset of v0.1.3 used, matched `handler.go`; `{name}handler.go` does not, so a
+change to that file passes unchecked. Add a second rule with
+`match: "internal/**/handler.go"` and `related: "{dir}/handler_test.go"`, as the
+[version 3 preset](presets.md#api) does.
 
 ## Results that change with the same intent
 
