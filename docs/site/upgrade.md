@@ -58,7 +58,7 @@ Check the result with `kyn --version`. The documentation for v0.1.3 is
    rule, so a glob that matches nothing shows up as `0`:
 
     ```bash
-    git ls-files | kyn check --stdin --dry-run-resolve --fail-on-empty
+    git -c core.quotePath=false ls-files | kyn check --stdin --dry-run-resolve --fail-on-empty
     ```
 
 4. If CI pipes a list of changed files into Kyn,
@@ -293,4 +293,3 @@ the new reports in full.
 | `--dry-run-resolve` JSON | `mode`, `changedCount`, `matchedInstances`, `changedFiles`, `instances[]` with `familyId`, `name`, `sourceFiles`, `kin` | `inputMode`, `removalInfo`, `changedCount`, `changedFiles`, `removedFiles`, `droppedFiles`, `matchedInstances`, `rules[]` with `ruleId`, `matchedInstances`, `setAside`, `instances[]` (`instanceName`, `sources`, `related`, `relatedState`) |
 | SARIF | result `properties.familyId`, `familyName`, `expectedFiles`, `status`; rule `properties.familyId`; both descriptions = first failing message | result `properties.instanceName`, `reason`, `relatedState`, `related`, `sources`, `severity`; rule `shortDescription` = message or ID, `fullDescription` = `why` |
 | RDJSON, Checkstyle | suffix `(family instance: <name>)`; location falls back to the family name | suffix `(instance: <name>, <reason text>)`; no fallback |
-

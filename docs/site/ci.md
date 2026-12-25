@@ -167,7 +167,9 @@ your-change-detector | kyn check -c kyn.config.yaml --stdin --name-status
 Each line is a status and a path, separated by a tab: `A` (added), `M`
 (modified), `D` (deleted) or `T` (type changed). A rename is `R` with a score,
 such as `R100`, then the old path and the new path. Paths are relative to the
-directory Kyn runs in.
+directory Kyn runs in. As in the [container job](#container-job), the status
+lines must describe the tree that is checked out, and Kyn rejects a quoted name
+(exit 2).
 
 If the detector can only print paths, leave out `--name-status` and know what is
 lost:

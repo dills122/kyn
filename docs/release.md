@@ -128,6 +128,9 @@ Before tagging, also confirm:
   `TestDocsVersionPins` then requires the same version in every pinned example;
 - the release header in `.goreleaser.yml` fits this release (see
   [After the release](#after-the-release));
+- `docs/site/upgrade.md` exists; the v0.2.0 release header links to its published page;
+- a breaking change that is squash-merged has `!` in its PR title, such as `feat!:`. The
+  release notes list commit subjects, and only a `!` puts one under Breaking changes;
 - the candidate PR is merged, required `main` checks are green, and local `main` exactly
   matches `origin/main` with no working-tree changes;
 - the release workflow pins the latest patched stable Go toolchain (1.27.5 on
@@ -220,7 +223,8 @@ Notes on the rows:
   merged, `winget` installs the previous release. On release day, confirm that the pull
   request was opened; come back to this row when it is merged.
 - **`@latest`.** The Go module proxy can serve the previous version for a while after the
-  tag is pushed. Retry later rather than changing anything.
+  tag is pushed. It can also briefly cache "not found" for the pinned `@vX.Y.Z` if that
+  version is requested before the tag exists. Retry later rather than changing anything.
 - **Container images.** To run an image of the other architecture, set
   `DOCKER_DEFAULT_PLATFORM` (`linux/amd64` or `linux/arm64`) for all three commands. The
   smoke test never pulls, so run `docker pull` first. The unpinned `latest` tag must have

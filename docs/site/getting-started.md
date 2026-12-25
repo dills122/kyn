@@ -1,8 +1,10 @@
 # Getting Started
 
 This tutorial builds a small repository from nothing, adds one policy, and
-makes it fail and pass. You need Git 2.28 or newer and a POSIX shell. This
-repository's tests run the tutorial and check every output shown.
+makes it fail and pass. You need Kyn 0.2.0 or newer (an older `kyn init` writes
+the old config format), Git 2.28 or newer with `user.name` and `user.email` set,
+and a POSIX shell. This repository's tests run the tutorial and check every
+output shown.
 
 ## 1. Install
 
@@ -267,7 +269,8 @@ headline and the counts line both say so.
 
 This differs from step 7. There the test was `removed` by the change under
 review, and a removal is never skipped. Here it was `missing` before the change
-started. To require a test for every handler, delete the `skipIf: missing` line.
+started. To require a test for every handler, delete the `skipIf: missing` line
+from both `handler-test` and `handler-test-bare`.
 
 ## 9. Ask why
 

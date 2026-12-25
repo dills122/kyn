@@ -116,7 +116,7 @@ jobs:
           go-version-file: go.mod
 
       - name: Run e2e project fixtures
-        run: go test ./e2e/... -v
+        run: go test ./e2e/... ./scripts/... -v
 
   container-acceptance:
     runs-on: ubuntu-latest

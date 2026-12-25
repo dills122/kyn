@@ -1,11 +1,11 @@
 # Rule Patterns
 
 Working rules for common layouts, then the mistakes that are easy to make when
-adapting one. To try an example, save the config as `kyn.config.yaml`, create
-the files listed (they can be empty) and run the command. This repository's
-tests do the same and check every output.
+adapting one. To try an example, use a new, empty directory: save the config
+there as `kyn.config.yaml`, create the files listed (they can be empty) and run
+the command. This repository's tests do the same and check every output.
 
-The commands use `--files`, a quick way to try a rule by hand. A plain list of
+Most commands use `--files`, a quick way to try a rule by hand. A plain list of
 paths carries no removal information, so it gives no deletion protection. In CI,
 use Git refs or the status-line form in [CI adoption](../ci.md).
 
