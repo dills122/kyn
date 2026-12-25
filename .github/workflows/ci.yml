@@ -154,6 +154,12 @@ jobs:
       - name: Run Windows E2E
         run: go test ./e2e -run 'TestInitGuidanceRunsInDeclaredShell|TestWindowsSuppliedPaths' -count=1 -v
 
+      - name: Smoke-test a version 2 config
+        shell: powershell
+        run: |
+          go build -o bin/kyn.exe ./cmd/kyn
+          ./scripts/smoke-v2-config.ps1 ./bin/kyn.exe
+
   coverage:
     runs-on: ubuntu-latest
     steps:
@@ -260,3 +266,12 @@ jobs:
             -v "$PWD/bin/kyn:/usr/local/bin/kyn:ro" \
             ${{ matrix.image }} \
             /usr/local/bin/kyn --help
+
+      - name: Smoke-test a version 2 config
+        run: |
+          docker run --rm \
+            --platform=${{ matrix.platform }} \
+            -v "$PWD/bin/kyn:/usr/local/bin/kyn:ro" \
+            -v "$PWD/scripts:/scripts:ro" \
+            ${{ matrix.image }} \
+            sh /scripts/smoke-v2-config.sh /usr/local/bin/kyn

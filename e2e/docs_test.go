@@ -27,9 +27,7 @@ import (
 // docsPending names the live files not yet rewritten for v3. They are skipped,
 // and TestDocsPending fails for one that would pass every check, so the list
 // only shrinks. One entry per line, sorted.
-var docsPending = []string{
-	"docs/release.md",
-}
+var docsPending = []string{}
 
 // The files whose subject is the v2 format or an older release.
 var (

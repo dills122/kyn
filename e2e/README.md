@@ -24,7 +24,8 @@ e2e/
   workflows_test.go    # preset init, empty input, paths outside --cwd
   docs_test.go         # runs the documentation's configs and commands (below)
   onboarding_guidance_test.go  # the commands `kyn init` suggests
-  release_config_test.go       # GoReleaser and release workflow contracts
+  release_config_test.go       # GoReleaser and release workflow contracts, release note groups,
+                               # scripts/smoke-v2-config.sh
   projects/
     <project-name>/
       kyn.config.yaml
