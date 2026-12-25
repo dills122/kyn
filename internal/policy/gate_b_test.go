@@ -84,74 +84,7 @@ func TestValidConfigs(t *testing.T) {
 	for _, h := range conformance.Headlines() {
 		configs["headline/"+h.Name] = string(h.Config)
 	}
-	// The examples of 04-grammar.md. Where the spec shows only part of a rule
-	// (match and related), expect: touched is added so the rule is complete.
-	examples := map[string]string{
-		"common": `
-  handler-test:
-    match: "internal/**/{name}_handler.go"
-    related: "{dir}/{name}_handler_test.go"
-    expect: touched
-    skipIf: missing
-`,
-		"story-sync": `
-  story-sync:
-    match: "src/**/{name}.component.{ts,html}"
-    related: "{dir}/{name}.stories.ts"
-    expect: touched
-`,
-		"py-test": `
-  py-test:
-    match: "src/{**pkg}/{name}.py"
-    related: "tests/{pkg}/test_{name}.py"
-    expect: touched
-`,
-		"go-test": `
-  go-test:
-    match: "**/{name}.go"
-    related: "{dir}/{name}_test.go"
-    expect: touched
-    skipIf: missing
-`,
-		"test-source": `
-  test-source:
-    match: "**/{name}_test.go"
-    related: "{dir}/{name}.go"
-    expect: exists
-    excludeRelated: false
-`,
-		"payments-review": `
-  payments-review:
-    match: "internal/payments/**"
-    expect: none
-    flags: [paymentsReviewRequired]
-    message: "Payments code changed."
-`,
-		"needs-story": `
-  needs-story:
-    match: "src/**/{name}.component.ts"
-    related: "{dir}/{name}.stories.ts"
-    expect: none
-    skipIf: exists
-    flags: [needsStory]
-`,
-		"design-review-signal": `
-  design-review-signal:
-    match: "src/**/{name}.component.{ts,html}"
-    related: "{dir}/figma.{name}.json"
-    expect: none
-    skipIf: absent
-    flags: [designReviewRequired]
-    message: "A component with a Figma sidecar changed."
-`,
-		"changelog": `
-  changelog:
-    match: "**"
-    related: "CHANGELOG.md"
-    expect: touched
-`,
-	}
-	for name, body := range examples {
+	for name, body := range grammarExamples {
 		configs["spec/"+name] = "version: 3\nrules:" + body
 	}
 	for name, cfg := range configs {
@@ -183,4 +116,73 @@ func TestValidConfigs(t *testing.T) {
 			}
 		})
 	}
+}
+
+// grammarExamples are the rule examples of 04-grammar.md, each a fragment to
+// put under "rules:". Where the spec shows only part of a rule (match and
+// related), expect: touched is added so the rule is complete.
+var grammarExamples = map[string]string{
+	"common": `
+  handler-test:
+    match: "internal/**/{name}_handler.go"
+    related: "{dir}/{name}_handler_test.go"
+    expect: touched
+    skipIf: missing
+`,
+	"story-sync": `
+  story-sync:
+    match: "src/**/{name}.component.{ts,html}"
+    related: "{dir}/{name}.stories.ts"
+    expect: touched
+`,
+	"py-test": `
+  py-test:
+    match: "src/{**pkg}/{name}.py"
+    related: "tests/{pkg}/test_{name}.py"
+    expect: touched
+`,
+	"go-test": `
+  go-test:
+    match: "**/{name}.go"
+    related: "{dir}/{name}_test.go"
+    expect: touched
+    skipIf: missing
+`,
+	"test-source": `
+  test-source:
+    match: "**/{name}_test.go"
+    related: "{dir}/{name}.go"
+    expect: exists
+    excludeRelated: false
+`,
+	"payments-review": `
+  payments-review:
+    match: "internal/payments/**"
+    expect: none
+    flags: [paymentsReviewRequired]
+    message: "Payments code changed."
+`,
+	"needs-story": `
+  needs-story:
+    match: "src/**/{name}.component.ts"
+    related: "{dir}/{name}.stories.ts"
+    expect: none
+    skipIf: exists
+    flags: [needsStory]
+`,
+	"design-review-signal": `
+  design-review-signal:
+    match: "src/**/{name}.component.{ts,html}"
+    related: "{dir}/figma.{name}.json"
+    expect: none
+    skipIf: absent
+    flags: [designReviewRequired]
+    message: "A component with a Figma sidecar changed."
+`,
+	"changelog": `
+  changelog:
+    match: "**"
+    related: "CHANGELOG.md"
+    expect: touched
+`,
 }

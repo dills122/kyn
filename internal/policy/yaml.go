@@ -2,6 +2,7 @@ package policy
 
 import (
 	"strconv"
+	"sync/atomic"
 	"unicode"
 
 	"gopkg.in/yaml.v3"
@@ -47,8 +48,16 @@ func isMerge(k *yaml.Node) bool {
 // mappings gives an *Error with field `<<` and the merge key's position; the
 // caller fills in Path and Rule.
 func mappingPairs(n *yaml.Node) (pairs []pair, dup *yaml.Node, err *Error) {
+	mergeCalls.Add(1)
 	return expandPairs(n, map[*yaml.Node]bool{}, map[*yaml.Node]*expanded{})
 }
+
+// mergeCalls and expandCalls count calls of mappingPairs and expandPairs.
+// They are a test hook and nothing else reads them: the fuzz and merge-graph
+// tests use them as a step counter, to check that one mappingPairs call makes
+// at most one expandPairs call per merge source in the document (merges are
+// expanded once each, never exponentially).
+var mergeCalls, expandCalls atomic.Int64
 
 // expanded is a mapping's finished expansion, kept so a mapping reached by
 // several merges is expanded once. Only successes are kept: an error ends the
@@ -61,6 +70,7 @@ type expanded struct {
 // expandPairs is mappingPairs with the set of mappings being expanded, so a
 // merge that leads back to one of them is reported instead of recursing.
 func expandPairs(n *yaml.Node, active map[*yaml.Node]bool, cache map[*yaml.Node]*expanded) (pairs []pair, dup *yaml.Node, err *Error) {
+	expandCalls.Add(1)
 	n = resolve(n)
 	if n == nil || n.Kind != yaml.MappingNode {
 		return nil, nil, nil
@@ -155,8 +165,8 @@ func quoteName(s string) string {
 }
 
 // written shows a node as it was written, on one line: quotes included, an
-// explicit tag first, a value with a non-printable rune quoted with escapes,
-// and a list or mapping by name.
+// explicit tag first, a value with a non-printable rune or an empty block
+// scalar quoted with escapes, and a list or mapping by name.
 func written(n *yaml.Node) string {
 	n = resolve(n)
 	if n == nil {
@@ -169,6 +179,8 @@ func written(n *yaml.Node) string {
 	switch {
 	case !printable(n.Value):
 		out = strconv.Quote(n.Value)
+	case n.Value == "" && n.Style&(yaml.LiteralStyle|yaml.FoldedStyle) != 0:
+		out = `""` // an empty block scalar, which would otherwise show as nothing
 	case n.Tag == "!!null" && n.Value == "" && n.Style&yaml.TaggedStyle == 0:
 		out = "null"
 	case n.Style&yaml.DoubleQuotedStyle != 0:
@@ -179,6 +191,9 @@ func written(n *yaml.Node) string {
 		out = n.Value
 	}
 	if n.Style&yaml.TaggedStyle != 0 {
+		if out == "" { // a tag with no value, written as just the tag
+			return n.Tag
+		}
 		out = n.Tag + " " + out
 	}
 	return out
