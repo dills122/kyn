@@ -11,7 +11,7 @@ choose whether warnings block.
 
 ## Example layout
 
-```text
+```
 terraform/network/
 ├── main.tf
 └── README.md
@@ -20,72 +20,116 @@ terraform/network/
 ## Policy
 
 ```yaml
-version: 2
-
-families:
-  - id: terraform-module
-    groups:
-      source:
-        include:
-          - "terraform/**/*.tf"
-      docs:
-        include:
-          - "terraform/**/README.md"
-    kin:
-      readme: "{dir}/README.md"
+version: 3
 
 rules:
-  - id: terraform-docs-sync
-    family: terraform-module
+  # A changed module needs its existing README touched (advisory).
+  terraform-docs-sync:
+    match: "terraform/**/*.tf"
+    related: "{dir}/README.md"
+    expect: touched
+    skipIf: missing
     severity: warn
-    if:
-      changedAny: [source]
-      kinExists: [readme]
-    assert:
-      kinChanged: [readme]
     message: "Terraform module changed but module README did not."
 ```
 
+The only variable in `related` is `{dir}`, so there is one instance for each
+module directory, however many of its `.tf` files changed.
+
 ## Advisory rollout
 
+<!-- kyn-run: project=terraform-iac -->
 ```bash
-kyn check -c kyn.config.yaml \
-  --files terraform/network/main.tf
+kyn check --files terraform/network/main.tf
 ```
 
-The rule result fails and names `terraform/network/README.md` as expected, but
-the command exits 0 because the default threshold blocks only errors. This is a
+```text
+NON-BLOCKING
+Instance: terraform-docs-sync terraform/network
+  Status:   fail (warn)
+  Source:   terraform/network/main.tf
+  Related:  terraform/network/README.md (exists)
+  Expected: touched
+  Reason:   not touched
+  Message:  Terraform module changed but module README did not.
+
+Rules: 1 evaluated, 0 passed, 1 failed, 0 info; Skipped: 0
+Input: paths (no removal information)
+```
+
+The command exits 0, because the default threshold blocks only errors.
+`NON-BLOCKING` says that something failed without stopping the run. This is a
 useful first rollout: teams see the policy without breaking every pull request.
 
 ## Strict rollout
 
-After the signal proves useful:
+After the signal proves useful, block on warnings too:
 
+<!-- kyn-run: project=terraform-iac exit=1 -->
 ```bash
-kyn check -c kyn.config.yaml \
-  --files terraform/network/main.tf \
-  --fail-on warn
+kyn check --files terraform/network/main.tf --fail-on warn
 ```
 
-The same result now exits 1. You can make the policy intrinsically strict by
+```text
+FAIL
+Instance: terraform-docs-sync terraform/network
+  Status:   fail (warn)
+  Source:   terraform/network/main.tf
+  Related:  terraform/network/README.md (exists)
+  Expected: touched
+  Reason:   not touched
+  Message:  Terraform module changed but module README did not.
+
+Rules: 1 evaluated, 0 passed, 1 failed, 0 info; Skipped: 0
+Input: paths (no removal information)
+```
+
+The same result now exits 1. You can make the policy strict everywhere by
 changing its severity to `error`, or keep it at `warn` and let different
 pipelines choose their threshold.
 
 ## Pass with documentation
 
+<!-- kyn-run: project=terraform-iac -->
 ```bash
-kyn check -c kyn.config.yaml \
-  --files terraform/network/main.tf,terraform/network/README.md \
-  --fail-on warn
+kyn check --files terraform/network/main.tf,terraform/network/README.md \
+  --fail-on warn --show-passes
 ```
 
-The README is part of the change set, so the rule passes and Kyn exits 0.
+```text
+PASS
+Instance: terraform-docs-sync terraform/network
+  Status:   pass (warn)
+  Source:   terraform/network/main.tf
+  Related:  terraform/network/README.md (exists)
+
+Rules: 1 evaluated, 1 passed, 0 failed, 0 info; Skipped: 0
+Input: paths (no removal information)
+```
+
+The README is part of the change, so the rule passes and Kyn exits 0.
+
+## Run it in CI
+
+`--files` is for trying a policy locally: a list of paths does not say what was
+deleted. In CI, let Kyn read the change from git:
+
+```bash
+kyn check --base origin/main --head HEAD --fail-on warn
+```
+
+The checkout needs the base with its history (`fetch-depth: 0`), and `HEAD` must
+be the checked-out commit. Git mode reports a deleted README as
+`removed by this change`. See [CI integration](../ci.md).
 
 ## Adapt the recipe
 
-- Add kin for generated examples, schemas, or module changelogs.
-- Use `groups.source.exclude` for generated `.tf` files.
-- Split modules into families when repository areas have different documentation
+- To require a README for every module, remove `skipIf: missing`. A module
+  without one then fails with `does not exist`. The rule still has `warn`
+  severity, so it blocks only with `--fail-on warn`.
+- Add a rule for each other related file, such as `{dir}/CHANGELOG.md`.
+- Use `exclude` to leave out generated `.tf` files.
+- Split the rule when repository areas have different documentation
   requirements.
 
 The repository's

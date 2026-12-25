@@ -39,9 +39,6 @@ var docsPending = []string{
 	"docs/site/getting-started.md",
 	"docs/site/install.md",
 	"docs/site/presets.md",
-	"docs/site/recipes/frontend.md",
-	"docs/site/recipes/go-api.md",
-	"docs/site/recipes/terraform.md",
 	"docs/site/reference.md",
 	"docs/site/troubleshooting.md",
 	"mkdocs.yml",
@@ -565,6 +562,31 @@ func checkConfigs(t *testing.T, p *docsPage) []docsProblem {
 			b.line, code, strings.TrimSpace(stderr)))
 	}
 	return problems
+}
+
+// TestRecipeConfigsMatchProjects: the policy of a recipe page, its first
+// complete config, is the config of its project byte for byte.
+func TestRecipeConfigsMatchProjects(t *testing.T) {
+	recipes := []struct{ page, project string }{
+		{"docs/site/recipes/frontend.md", "frontend-recipe"},
+		{"docs/site/recipes/go-api.md", "go-api"},
+		{"docs/site/recipes/terraform.md", "terraform-iac"},
+	}
+	for _, r := range recipes {
+		t.Run(r.project, func(t *testing.T) {
+			page := docsLoadPage(t, r.page)
+			i := slices.IndexFunc(page.blocks, docsIsConfig)
+			if i < 0 {
+				t.Fatalf("%s: no complete config (a yaml block starting \"version: 3\")", r.page)
+			}
+			source := "e2e/projects/" + r.project + "/kyn.config.yaml"
+			got, want := page.blocks[i].content(), normalizeGoldenText(docsRead(t, source))
+			if got != want {
+				t.Errorf("%s:%d: the policy differs from %s\n--- page ---\n%s--- project ---\n%s",
+					r.page, page.blocks[i].line, source, got, want)
+			}
+		})
+	}
 }
 
 // --- Marked blocks ------------------------------------------------------

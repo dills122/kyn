@@ -6,11 +6,11 @@ A component changes, but its Storybook story is left behind. Reviewers repeat
 the same request, and visual regressions arrive later. Some components also have
 design metadata that should trigger a downstream review or publish step.
 
-Kyn can block the missing story update and emit a separate design-review flag.
+Kyn can block the missing story update and raise a separate design-review flag.
 
 ## Example layout
 
-```text
+```
 src/ui/button/
 ├── button.component.ts
 ├── button.component.html
@@ -21,101 +21,143 @@ src/ui/button/
 ## Policy
 
 ```yaml
-version: 2
-
-families:
-  - id: web-component
-    groups:
-      source:
-        include:
-          - "src/**/*.component.ts"
-          - "src/**/*.component.html"
-      stories:
-        include:
-          - "src/**/*.stories.ts"
-    baseName:
-      stripSuffixes:
-        - ".component"
-    kin:
-      story: "{dir}/{base}.stories.ts"
-      figma: "{dir}/figma.{base}.json"
+version: 3
 
 rules:
-  - id: story-sync
-    family: web-component
-    severity: error
-    if:
-      changedAny: [source]
-      kinExists: [story]
-    assert:
-      kinChanged: [story]
+  # A changed component needs its existing story touched.
+  story-sync:
+    match: "src/**/{name}.component.{ts,html}"
+    related: "{dir}/{name}.stories.ts"
+    expect: touched
+    skipIf: missing
     message: "Component changed but its existing story did not."
-
-  - id: design-review-signal
-    family: web-component
-    severity: info
-    if:
-      changedAny: [source]
-      kinExists: [figma]
-    actions:
-      emit: [designReviewRequired]
+  # A component that has a Figma sidecar raises a flag.
+  design-review-signal:
+    match: "src/**/{name}.component.{ts,html}"
+    related: "{dir}/figma.{name}.json"
+    expect: none
+    skipIf: absent
+    flags: [designReviewRequired]
     message: "A component with a Figma sidecar changed."
 ```
 
-`kinExists` makes the story rule apply only to components that already have a
-story. Remove that condition and use `assert.kinExists` if your policy is that
-every component must create one.
+For `src/ui/button/button.component.ts`, `{name}` is `button` and `{dir}` is
+`src/ui/button`. The `.ts` and `.html` files share one instance of each rule.
+
+`skipIf: missing` means `story-sync` applies only to components that already
+have a story.
+
+## The Figma rule is a flag
+
+`design-review-signal` asks for nothing, so it can never fail:
+
+- `expect: none` makes the rule informational. Its result is `info`, and it
+  adds `designReviewRequired` to the report's flags.
+- `skipIf: absent` skips the rule when there is no sidecar, or when the change
+  deleted it. The flag therefore means "a component with a sidecar changed".
 
 ## See the failure locally
 
-```bash
-kyn check -c kyn.config.yaml \
-  --files src/ui/button/button.component.ts,src/ui/button/button.component.html
-```
+Change both component files and leave the story alone:
 
-The important part of the report is:
+<!-- kyn-run: project=frontend-recipe exit=1 -->
+```bash
+kyn check --files src/ui/button/button.component.ts,src/ui/button/button.component.html
+```
 
 ```text
-[ERROR] story-sync
-Status: fail
-Expected files:
-  - src/ui/button/button.stories.ts
+FAIL
+Instance: story-sync src/ui/button/button
+  Status:   fail (error)
+  Source:   src/ui/button/button.component.html
+            src/ui/button/button.component.ts
+  Related:  src/ui/button/button.stories.ts (exists)
+  Expected: touched
+  Reason:   not touched
+  Message:  Component changed but its existing story did not.
 
-Flags:
-  - designReviewRequired
+Rules: 2 evaluated, 0 passed, 1 failed, 1 info; Skipped: 0
+Flags: designReviewRequired
+Input: paths (no removal information)
 ```
 
-Kyn exits 1 because the failed rule has `error` severity. The emitted flag is
-still present for machine consumers.
+The command exits 1 because the failed rule has `error` severity, which is the
+default. The flag is raised all the same.
 
 ## Make it pass
 
+Add the story to the change. `--show-passes` also lists the results that did not
+fail:
+
+<!-- kyn-run: project=frontend-recipe -->
 ```bash
-kyn check -c kyn.config.yaml \
-  --files src/ui/button/button.component.ts,src/ui/button/button.component.html,src/ui/button/button.stories.ts
+kyn check --files src/ui/button/button.component.ts,src/ui/button/button.component.html,src/ui/button/button.stories.ts \
+  --show-passes
 ```
 
-The story assertion now passes and the command exits 0. The design-review flag
-remains because the component has a Figma sidecar.
+```text
+PASS
+Instance: design-review-signal src/ui/button/button
+  Status:   info (info)
+  Source:   src/ui/button/button.component.html
+            src/ui/button/button.component.ts
+  Related:  src/ui/button/figma.button.json (exists)
+  Message:  A component with a Figma sidecar changed.
+  Flags:    designReviewRequired
+
+Instance: story-sync src/ui/button/button
+  Status:   pass (error)
+  Source:   src/ui/button/button.component.html
+            src/ui/button/button.component.ts
+  Related:  src/ui/button/button.stories.ts (exists)
+
+Rules: 2 evaluated, 1 passed, 0 failed, 1 info; Skipped: 0
+Flags: designReviewRequired
+Input: paths (no removal information)
+```
+
+The command exits 0. The flag remains because the component still has a Figma
+sidecar.
+
+## Run it in CI
+
+`--files` is for trying a policy locally: a list of paths does not say what was
+deleted. In CI, let Kyn read the change from git:
+
+```bash
+kyn check --base origin/main --head HEAD
+```
+
+The checkout needs the base with its history (`fetch-depth: 0`), and `HEAD` must
+be the checked-out commit. Git mode reports a deleted story as
+`removed by this change`. See [CI integration](../ci.md).
 
 ## Put the flag to work
 
-JSON output contains a sorted `flags` array:
+The JSON report has a sorted `flags` array:
 
 ```bash
-kyn check -c kyn.config.yaml --format json
+kyn check --base origin/main --head HEAD --format json
 ```
 
-A later CI step can inspect `designReviewRequired` and select a design-review
+A later CI step can look for `designReviewRequired` and select a design-review
 or publishing job. Kyn only reports the signal; it does not call external APIs.
 
 ## Adapt the recipe
 
-- Add a `spec` kin and warning rule for component tests.
-- Exclude generated component directories under `groups.source.exclude`.
-- Use separate families when React, Vue, or Angular areas follow different
-  naming conventions.
+- To make the story rule strict, remove `skipIf: missing` from `story-sync`.
+  Every changed component then needs a story, and one without it fails with
+  `does not exist`. If you also gate on `--files`, write
+  `expect: [exists, touched]`, because a listed path counts as touched there
+  even when the file is not on disk.
+- Keep `skipIf: absent` on the design rule. Without it, every component change
+  raises the flag.
+- Add a rule with `related: "{dir}/{name}.spec.ts"` and `severity: warn` for
+  component tests.
+- Use `exclude` to leave out generated component directories.
+- Write a separate rule for each naming convention when React, Vue, or Angular
+  areas differ.
 
 The repository's
 [executable frontend-recipe fixture](https://github.com/dills122/kyn/tree/main/e2e/projects/frontend-recipe)
-runs this v2 policy against both the failing and passing command examples above.
+runs this policy against a failing and a passing change.
