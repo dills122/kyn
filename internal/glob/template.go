@@ -620,6 +620,8 @@ func (s *shapeSearch) at(k, o int) bool {
 		}
 		return false
 	default:
+		// A later {name} occurrence always follows a literal, so the run
+		// from that literal reaches it first. This case is defensive.
 		v := s.vals[pt.v]
 		return s.expand(k, o) && strings.HasPrefix(s.t[o:], v) && s.at(k+1, o+len(v))
 	}
