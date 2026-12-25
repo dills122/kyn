@@ -16,6 +16,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"sort"
 	"strconv"
 	"strings"
@@ -852,6 +853,11 @@ func TestPropStdinEqualsFilesFrom(t *testing.T) {
 
 		cwd := t.TempDir()
 		for _, d := range c.Disk {
+			// Windows cannot hold these names. Both runs still see the same
+			// tree, which is all the property needs.
+			if runtime.GOOS == "windows" && strings.ContainsAny(d, `<>:"|?*`) {
+				continue
+			}
 			f := filepath.Join(cwd, filepath.FromSlash(d))
 			if err := os.MkdirAll(filepath.Dir(f), 0o755); err != nil {
 				t.Fatal(err)
