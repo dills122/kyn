@@ -1296,7 +1296,8 @@ func TestDocsExamplesRun(t *testing.T) {
 		for _, i := range r.marked() {
 			marked++
 			b := p.blocks[i]
-			t.Run(fmt.Sprintf("%s:%d %s", p.name, b.line, b.marker), func(t *testing.T) {
+			// Go 1.22 names TempDir after the whole subtest, so keep the marker out of it.
+			t.Run(fmt.Sprintf("%s:%d", p.name, b.line), func(t *testing.T) {
 				docsReport(t, r.run(t, i))
 			})
 		}
