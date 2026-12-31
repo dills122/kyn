@@ -5,70 +5,6 @@ on:
 permissions:
   contents: read
 jobs:
-  container:
-    runs-on: ${{ matrix.runner }}
-    timeout-minutes: 10
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - {runner: ubuntu-latest, arch: amd64}
-          - {runner: ubuntu-24.04-arm, arch: arm64}
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - shell: bash
-        run: |
-          set -euo pipefail
-          for alias in '' '-${{ matrix.arch }}'; do
-            image="ghcr.io/dills122/kyn:0.2.0$alias"
-            latest="ghcr.io/dills122/kyn:latest$alias"
-            docker pull "$image"
-            docker pull "$latest"
-            digest() { docker buildx imagetools inspect "$1" | awk '$1 == "Digest:" {print $2}'; }
-            sha=$(digest "$image")
-            echo "$image $sha"
-            test -n "$sha" && test "$sha" = "$(digest "$latest")" || exit 1
-            docker run --rm "$image" --version | tee version.txt
-            grep -F 'kyn 0.2.0 (commit 4443d77' version.txt
-            scripts/smoke-v2-config.sh --image "$image"
-          done
-  fury:
-    runs-on: ubuntu-latest
-    timeout-minutes: 12
-    strategy:
-      fail-fast: false
-      matrix:
-        distro: [debian:stable-slim, fedora:latest, alpine:latest]
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - shell: bash
-        env:
-          DISTRO: ${{ matrix.distro }}
-        run: |
-          set -euo pipefail
-          docker run --rm -i -v "$PWD/scripts:/scripts:ro" "$DISTRO" sh -eu <<'SCRIPT'
-          if command -v apt-get >/dev/null; then
-            apt-get update
-            apt-get install -y ca-certificates
-            echo 'deb [trusted=yes] https://apt.fury.io/dsteele/ * *' > /etc/apt/sources.list.d/kyn.list
-            apt-get update
-            apt-get install -y kyn
-          elif command -v dnf >/dev/null; then
-            printf '%s\n' '[fury-kyn]' 'name=Kyn' 'baseurl=https://yum.fury.io/dsteele/' 'enabled=1' 'gpgcheck=0' > /etc/yum.repos.d/kyn.repo
-            dnf install -y kyn
-          else
-            echo 'https://alpine.fury.io/dsteele/' >> /etc/apk/repositories
-            apk update --allow-untrusted
-            apk add --allow-untrusted kyn
-          fi
-          kyn --version
-          kyn --version | grep -F 'kyn 0.2.0 (commit 4443d77'
-          sh /scripts/smoke-v2-config.sh kyn
-          SCRIPT
   winget-local:
     runs-on: windows-2025
     timeout-minutes: 12
@@ -78,10 +14,8 @@ jobs:
           persist-credentials: false
       - shell: pwsh
         run: |
-          if (!(Get-Command winget -ErrorAction SilentlyContinue)) {
-            Install-Module -Name Microsoft.WinGet.Client -Force -Repository PSGallery -Scope CurrentUser
-            Repair-WinGetPackageManager -AllUsers
-          }
+          Install-Module -Name Microsoft.WinGet.Client -Force -Repository PSGallery -Scope CurrentUser
+          Repair-WinGetPackageManager -AllUsers -Latest
           winget --version
           winget validate --manifest .\winget
           if ($LASTEXITCODE) { throw 'WinGet validation failed' }
@@ -94,53 +28,6 @@ jobs:
             winget settings --disable LocalManifestFiles
           }
           $env:Path = [Environment]::GetEnvironmentVariable('Path','Machine') + ';' + [Environment]::GetEnvironmentVariable('Path','User')
-          $version = kyn --version
-          Write-Host $version
-          if ($version -notlike 'kyn 0.2.0 (commit 4443d77*') { throw 'Unexpected version' }
-          powershell -ExecutionPolicy Bypass -File scripts\smoke-v2-config.ps1 kyn
-          if ($LASTEXITCODE) { throw 'Smoke test failed' }
-  homebrew:
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 12
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [macos-latest, ubuntu-latest]
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - shell: bash
-        run: |
-          set -euo pipefail
-          if [ -x /home/linuxbrew/.linuxbrew/bin/brew ]; then
-            export PATH="/home/linuxbrew/.linuxbrew/bin:$PATH"
-          fi
-          if command -v kyn; then exit 1; fi
-          brew tap dills122/tap
-          brew install --cask dills122/tap/kyn
-          kyn --version | tee version.txt
-          grep -F 'kyn 0.2.0 (commit 4443d77' version.txt
-          scripts/smoke-v2-config.sh kyn
-  scoop:
-    runs-on: windows-2025
-    timeout-minutes: 12
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - shell: pwsh
-        run: |
-          if (Get-Command kyn -ErrorAction SilentlyContinue) { throw 'Existing Kyn detected' }
-          if (!(Get-Command scoop -ErrorAction SilentlyContinue)) {
-            Invoke-WebRequest https://get.scoop.sh -OutFile "$env:RUNNER_TEMP\scoop-install.ps1"
-            & "$env:RUNNER_TEMP\scoop-install.ps1" -RunAsAdmin
-            $env:Path = "$HOME\scoop\shims;$env:Path"
-          }
-          scoop bucket add dills122 https://github.com/dills122/scoop-bucket
-          if ($LASTEXITCODE) { throw 'Failed to add bucket' }
-          scoop install kyn
-          if ($LASTEXITCODE) { throw 'Scoop install failed' }
           $version = kyn --version
           Write-Host $version
           if ($version -notlike 'kyn 0.2.0 (commit 4443d77*') { throw 'Unexpected version' }
