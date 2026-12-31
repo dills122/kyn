@@ -14,15 +14,23 @@ jobs:
           persist-credentials: false
       - shell: pwsh
         run: |
-          Install-Module -Name Microsoft.WinGet.Client -Force -Repository PSGallery -Scope CurrentUser
-          Repair-WinGetPackageManager -AllUsers -Latest
+          $url = 'https://github.com/microsoft/winget-cli/releases/download/v1.30.320'
+          function Get-VerifiedFile([string]$Name, [string]$Expected) {
+            curl.exe -fsSL --retry 3 "$url/$Name" -o $Name
+            if ($LASTEXITCODE -or (Get-FileHash $Name).Hash -ne $Expected) { throw "Download failed or hash mismatch for $Name" }
+          }
+          Get-VerifiedFile 'DesktopAppInstaller_Dependencies.zip' '30201a7a84d2204ec2f22729794f86f726cde5c6f33437d1e54a2bc113b500a0'
+          Get-VerifiedFile 'Microsoft.DesktopAppInstaller_8wekyb3d8bbwe.msixbundle' 'b2e5161a4e767b18965712a709ddb1b9c01e277a315deb0e125637fa2e627a3c'
+          Expand-Archive DesktopAppInstaller_Dependencies.zip -DestinationPath deps
+          $deps = (Get-ChildItem -Recurse -File deps -Include *.appx,*.msix | Where-Object FullName -Match 'x64').FullName
+          Add-AppxPackage -Path .\Microsoft.DesktopAppInstaller_8wekyb3d8bbwe.msixbundle -DependencyPath $deps -ForceApplicationShutdown
           winget --version
           winget validate --manifest .\winget
           if ($LASTEXITCODE) { throw 'WinGet validation failed' }
           winget settings --enable LocalManifestFiles
           if ($LASTEXITCODE) { throw 'Cannot enable local manifest test on disposable runner' }
           try {
-            winget install --manifest .\winget --source winget --disable-interactivity --accept-package-agreements --accept-source-agreements
+            winget install --manifest .\winget --disable-interactivity --accept-package-agreements --accept-source-agreements
             if ($LASTEXITCODE) { throw 'WinGet local install failed' }
           } finally {
             winget settings --disable LocalManifestFiles
