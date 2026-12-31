@@ -128,7 +128,7 @@ Before tagging, also confirm:
   `TestDocsVersionPins` then requires the same version in every pinned example;
 - the release header in `.goreleaser.yml` fits this release (see
   [After the release](#after-the-release));
-- `docs/site/upgrade.md` exists; the v0.2.0 release header links to its published page;
+- any upgrade guidance linked from the release header is already published;
 - a breaking change that is squash-merged has `!` in its PR title, such as `feat!:`. The
   release notes list commit subjects, and only a `!` puts one under Breaking changes;
 - the candidate PR is merged, required `main` checks are green, and local `main` exactly
@@ -247,10 +247,7 @@ When the checks pass:
 - change wording such as "prepared" to "verified" on the release page, and record the
   verification date;
 - restore a neutral release header in `.goreleaser.yml` if this release's header carried a
-  notice of its own. The header for v0.2.0 leads with the config format break. After that
-  release, delete everything from its `### Breaking` heading through the `### About Kyn`
-  heading, and the comment above `header:`, so that the next release does not announce the
-  break again.
+  notice of its own. Keep the notice on the published release and its documentation page.
 
 ## Failure and Recovery
 
@@ -268,6 +265,40 @@ When the checks pass:
   the next patch version.
 - If external package-manager review is delayed, keep the GitHub release available and document
   the delayed channel rather than rebuilding the same version.
+
+### Recover a missing package manifest
+
+Use this procedure only for a published release with intact assets when the package
+format and install instructions are unchanged. Work on the failed channels only.
+
+1. Check the tag, the release workflow log, the current package versions and any
+   open WinGet submission. Stop if another release has superseded this version.
+2. Download the archives and `checksums.txt` from the existing GitHub release.
+   Verify every archive against the checksum file and the asset digests on GitHub.
+   Check the archive paths and architectures against the published manifest.
+3. Start with the previous generated manifest for each missing channel. Keep the
+   install directives intact and change only the release and schema metadata below.
+   Review the diff and recheck the current revision before publishing. Never force an update.
+
+   - **Homebrew** — In `dills122/homebrew-tap`, update `Casks/kyn.rb` on `main`.
+     Set the version without the leading `v` and the four SHA-256 values for
+     the macOS and Linux archives on Intel and ARM.
+   - **Scoop** — In `dills122/scoop-bucket`, update `kyn.json` on `main`. Set
+     the version and the Windows zip URLs and hashes for `64bit` and `arm64`.
+   - **WinGet** — Create a new branch in `dills122/winget-pkgs` from the
+     upstream `master` commit. Add a new directory under
+     `manifests/d/DylanSteele/Kyn/` named for the version without the `v`.
+     Update the version in all three manifests, the release date and notes URL,
+     and the x64 and ARM64 installer URLs and hashes. Check the schema version and
+     header URLs against the current catalog submission guidelines. Validate with
+     `winget validate --manifest <directory>`. Open one PR to
+     `microsoft/winget-pkgs` and track it until the catalog has the version.
+4. Read back each published manifest and perform the corresponding
+   [installation checks](#post-release-verification). Record pending catalog
+   approval separately from a successful local manifest test.
+
+If the Fury job was skipped, first confirm that none of the packages was uploaded,
+then follow [Retry a Fury Upload](#retry-a-fury-upload).
 
 ## Package Manager Credentials
 
