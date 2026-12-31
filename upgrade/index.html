@@ -1,0 +1,2180 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Deterministic related-file policy checks for local development and CI">
+      
+      
+      
+        <link rel="canonical" href="https://dills122.github.io/kyn/upgrade/">
+      
+      
+        <link rel="prev" href="../getting-started/">
+      
+      
+        <link rel="next" href="../concepts/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/favicon.svg">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.7.7">
+    
+    
+      
+        <title>Upgrade to v0.2.0 - Kyn</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.ec1eaa64.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.ab4e12ef.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Inter:300,300i,400,400i,700,700i%7CJetBrains+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Inter";--md-code-font:"JetBrains Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../stylesheets/kyn.css">
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&display=swap">
+
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0a0c0b">
+  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#fafaf6">
+    
+      
+    
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="Kyn">
+    <meta property="og:title" content="Upgrade to v0.2.0 · Kyn">
+    <meta property="og:description" content="Deterministic related-file policy checks for local development and CI">
+    
+      <meta property="og:url" content="https://dills122.github.io/kyn/upgrade/">
+    
+    <meta name="twitter:card" content="summary">
+  
+
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="slate" data-md-color-primary="custom" data-md-color-accent="custom">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#upgrade-to-v020" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow md-header--lifted" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href=".." title="Kyn" class="md-header__button md-logo" aria-label="Kyn" data-md-component="logo">
+      <svg class="kyn-mark" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img" aria-label="Kyn">
+  <rect class="kyn-mark__tile" width="32" height="32" rx="8"/>
+  <g class="kyn-mark__stroke" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M11 7v18"/>
+    <path d="M11 17.5 21 8"/>
+    <path d="M14.6 14.2 21 24.5"/>
+  </g>
+  <g class="kyn-mark__node">
+    <circle cx="21" cy="8" r="2.6"/>
+    <circle cx="21" cy="24.5" r="2.6"/>
+  </g>
+</svg>
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Kyn
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Upgrade to v0.2.0
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3m0-7 2.39 3.42C13.65 5.15 12.84 5 12 5s-1.65.15-2.39.42zM3.34 7l4.16-.35A7.2 7.2 0 0 0 5.94 8.5c-.44.74-.69 1.5-.83 2.29zm.02 10 1.76-3.77a7.131 7.131 0 0 0 2.38 4.14zM20.65 7l-1.77 3.79a7.02 7.02 0 0 0-2.38-4.15zm-.01 10-4.14.36c.59-.51 1.12-1.14 1.54-1.86.42-.73.69-1.5.83-2.29zM12 22l-2.41-3.44c.74.27 1.55.44 2.41.44.82 0 1.63-.17 2.37-.44z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m17.75 4.09-2.53 1.94.91 3.06-2.63-1.81-2.63 1.81.91-3.06-2.53-1.94L12.44 4l1.06-3 1.06 3zm3.5 6.91-1.64 1.25.59 1.98-1.7-1.17-1.7 1.17.59-1.98L15.75 11l2.06-.05L18.5 9l.69 1.95zm-2.28 4.95c.83-.08 1.72 1.1 1.19 1.85-.32.45-.66.87-1.08 1.27C15.17 23 8.84 23 4.94 19.07c-3.91-3.9-3.91-10.24 0-14.14.4-.4.82-.76 1.27-1.08.75-.53 1.93.36 1.85 1.19-.27 2.86.69 5.83 2.89 8.02a9.96 9.96 0 0 0 8.02 2.89m-1.64 2.02a12.08 12.08 0 0 1-7.8-3.47c-2.17-2.19-3.33-5-3.49-7.82-2.81 3.14-2.7 7.96.31 10.98 3.02 3.01 7.84 3.12 10.98.31"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/dills122/kyn" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+  </div>
+  <div class="md-source__repository">
+    dills122/kyn
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+    
+      
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href=".." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+    
+  
+  
+    
+    
+      <li class="md-tabs__item md-tabs__item--active">
+        <a href="../install/" class="md-tabs__link">
+          
+  
+  
+  Install
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../concepts/" class="md-tabs__link">
+          
+  
+  
+  Learn
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../recipes/patterns/" class="md-tabs__link">
+          
+  
+  
+  Recipes
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../reference/" class="md-tabs__link">
+          
+  
+  
+  Reference
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+    
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="Kyn" class="md-nav__button md-logo" aria-label="Kyn" data-md-component="logo">
+      <svg class="kyn-mark" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img" aria-label="Kyn">
+  <rect class="kyn-mark__tile" width="32" height="32" rx="8"/>
+  <g class="kyn-mark__stroke" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M11 7v18"/>
+    <path d="M11 17.5 21 8"/>
+    <path d="M14.6 14.2 21 24.5"/>
+  </g>
+  <g class="kyn-mark__node">
+    <circle cx="21" cy="8" r="2.6"/>
+    <circle cx="21" cy="24.5" r="2.6"/>
+  </g>
+</svg>
+    </a>
+    Kyn
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/dills122/kyn" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+  </div>
+  <div class="md-source__repository">
+    dills122/kyn
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href=".." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Install
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Install
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../install/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Choose an install method
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../getting-started/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Getting started
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Upgrade to v0.2.0
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Upgrade to v0.2.0
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#are-you-affected" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Are you affected?
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#stay-on-v013-for-now" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Stay on v0.1.3 for now
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#upgrade-in-one-pull-request" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Upgrade in one pull request
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#rewrite-the-config" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Rewrite the config
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Rewrite the config">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#name-means-something-else" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        {name} means something else
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#where-each-field-went" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Where each field went
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#rewrites-that-check-less" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Rewrites that check less
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Rewrites that check less">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#a-condition-on-another-related-file" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A condition on another related file
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#sources-that-look-like-related-files" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Sources that look like related files
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#that-matched-nothing" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        * that matched nothing
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#results-that-change-with-the-same-intent" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Results that change with the same intent
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#input-and-command-line" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Input and command line
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Input and command line">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#removed" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Removed
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#changed" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Changed
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#report-fields" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Report fields
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Learn
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Learn
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../concepts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    How Kyn works
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../config/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Configure rules
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../presets/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Presets
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Recipes
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Recipes
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../recipes/patterns/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Rule patterns
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../recipes/frontend/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Frontend components
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../recipes/go-api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Go API tests
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../recipes/terraform/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Terraform module docs
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ci/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CI adoption
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reference/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CLI and exit codes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../troubleshooting/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Troubleshooting
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_5_3" id="__nav_5_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Release notes
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Release notes
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../releases/v0.2.0/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    v0.2.0
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../releases/v0.1.3/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    v0.1.3
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../release/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Release operations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#are-you-affected" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Are you affected?
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#stay-on-v013-for-now" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Stay on v0.1.3 for now
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#upgrade-in-one-pull-request" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Upgrade in one pull request
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#rewrite-the-config" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Rewrite the config
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Rewrite the config">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#name-means-something-else" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        {name} means something else
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#where-each-field-went" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Where each field went
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#rewrites-that-check-less" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Rewrites that check less
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Rewrites that check less">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#a-condition-on-another-related-file" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A condition on another related file
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#sources-that-look-like-related-files" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Sources that look like related files
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#that-matched-nothing" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        * that matched nothing
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#results-that-change-with-the-same-intent" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Results that change with the same intent
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#input-and-command-line" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Input and command line
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Input and command line">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#removed" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Removed
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#changed" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Changed
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#report-fields" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Report fields
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="upgrade-to-v020">Upgrade to v0.2.0<a class="headerlink" href="#upgrade-to-v020" title="Permanent link">&para;</a></h1>
+<p>Kyn v0.2.0 reads only <code>version: 3</code> configs. A config written for v0.1.3 or
+earlier (<code>version: 1</code> or <code>version: 2</code>) stops every <code>kyn check</code> and
+<code>kyn explain</code> with exit 2.</p>
+<p><strong>There is no converter.</strong> You rewrite the config by hand, or stay on v0.1.3
+until you do.</p>
+<h2 id="are-you-affected">Are you affected?<a class="headerlink" href="#are-you-affected" title="Permanent link">&para;</a></h2>
+<p>You are if you have such a config and something installs the newest Kyn for you:</p>
+<ul>
+<li><code>brew upgrade</code>, <code>scoop update</code>, <code>winget upgrade</code>, or an update from the Fury
+  APT, DNF or APK repository</li>
+<li>the container tag <code>latest</code> (also <code>latest-amd64</code> and <code>latest-arm64</code>)</li>
+<li><code>go install github.com/dills122/kyn/cmd/kyn@latest</code></li>
+</ul>
+<p>A job that pins v0.1.3 keeps working. After the upgrade, an old config gives
+this error:</p>
+<!-- kyn-run: session=old-config exit=2 -->
+<div class="highlight"><pre><span></span><code><span class="nb">printf</span><span class="w"> </span><span class="s1">'version: 2\n'</span><span class="w"> </span>&gt;<span class="w"> </span>kyn.config.yaml
+kyn<span class="w"> </span>check<span class="w"> </span><span class="m">2</span>&gt;<span class="p">&amp;</span><span class="m">1</span>
+</code></pre></div>
+<div class="highlight"><pre><span></span><code>invalid config: kyn.config.yaml:1:1: this kyn reads config version 3; the file says 2; run a kyn release that reads version 2
+</code></pre></div>
+<h2 id="stay-on-v013-for-now">Stay on v0.1.3 for now<a class="headerlink" href="#stay-on-v013-for-now" title="Permanent link">&para;</a></h2>
+<p>v0.1.3 is the last release that reads version 1 and 2 configs. Keep the binary
+and the config together: pin v0.1.3 wherever Kyn runs, on developer machines as
+well as in CI, and change the pin in the same pull request that rewrites the
+config.</p>
+<table>
+<thead>
+<tr>
+<th>Channel</th>
+<th>How to stay on v0.1.3, or go back to it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Go</td>
+<td><code>go install github.com/dills122/kyn/cmd/kyn@v0.1.3</code></td>
+</tr>
+<tr>
+<td>Container image</td>
+<td><code>ghcr.io/dills122/kyn:0.1.3</code> in place of <code>latest</code></td>
+</tr>
+<tr>
+<td>GitHub Release</td>
+<td>Download from the <a href="https://github.com/dills122/kyn/releases/tag/v0.1.3">v0.1.3 release</a>, not <code>releases/latest</code>. The <a href="../install/#github-release-archives">archive commands</a> work with <code>VERSION=0.1.3</code></td>
+</tr>
+<tr>
+<td>Homebrew</td>
+<td>The tap has only the newest release. Before upgrading: <code>brew pin --cask kyn</code> (needs a recent Homebrew). After: <code>brew uninstall --cask kyn</code>, then use Go or the archive</td>
+</tr>
+<tr>
+<td>Scoop</td>
+<td>The bucket has only the newest release. Before upgrading: <code>scoop hold kyn</code>. After: <code>scoop uninstall kyn</code>, then use the Windows zip</td>
+</tr>
+<tr>
+<td>WinGet</td>
+<td><code>winget install --id DylanSteele.Kyn --exact --version 0.1.3</code>, after uninstalling a newer version. Then <code>winget pin add --id DylanSteele.Kyn --exact --blocking</code></td>
+</tr>
+<tr>
+<td>Fury APT, DNF, APK</td>
+<td>Remove a newer <code>kyn</code> package first. Install the DEB, RPM or APK from the <a href="https://github.com/dills122/kyn/releases/tag/v0.1.3">v0.1.3 release</a>. Then hold the package (<code>apt-mark hold kyn</code> on Debian and Ubuntu) or remove the Fury repository, or the next system upgrade replaces it</td>
+</tr>
+</tbody>
+</table>
+<p>Check the result with <code>kyn --version</code>. The documentation for v0.1.3 is
+<a href="https://github.com/dills122/kyn/tree/v0.1.3/docs/site">in its tag</a>.</p>
+<h2 id="upgrade-in-one-pull-request">Upgrade in one pull request<a class="headerlink" href="#upgrade-in-one-pull-request" title="Permanent link">&para;</a></h2>
+<ol>
+<li>Pin v0.1.3 first, so that nothing breaks while you work.</li>
+<li>On a branch, install v0.2.0 and rewrite the config
+   (<a href="#rewrite-the-config">below</a>).</li>
+<li>
+<p>Resolve every tracked file. This loads the config and prints a count for each
+   rule, so a glob that matches nothing shows up as <code>0</code>:</p>
+<div class="highlight"><pre><span></span><code>git<span class="w"> </span>-c<span class="w"> </span>core.quotePath<span class="o">=</span><span class="nb">false</span><span class="w"> </span>ls-files<span class="w"> </span><span class="p">|</span><span class="w"> </span>kyn<span class="w"> </span>check<span class="w"> </span>--stdin<span class="w"> </span>--dry-run-resolve<span class="w"> </span>--fail-on-empty
+</code></pre></div>
+</li>
+<li>
+<p>If CI pipes a list of changed files into Kyn,
+   <a href="#input-and-command-line">pipe status lines instead</a>.</p>
+</li>
+<li>If a script reads Kyn's reports, <a href="#report-fields">update the field names</a>.</li>
+<li>Commit the config and the new pin together.</li>
+</ol>
+<h2 id="rewrite-the-config">Rewrite the config<a class="headerlink" href="#rewrite-the-config" title="Permanent link">&para;</a></h2>
+<p>This is the Go handler rule from the v0.1.3 documentation:</p>
+<div class="highlight"><pre><span></span><code><span class="nt">version</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">2</span>
+
+<span class="nt">families</span><span class="p">:</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">go-handler</span>
+<span class="w">    </span><span class="nt">groups</span><span class="p">:</span>
+<span class="w">      </span><span class="nt">source</span><span class="p">:</span>
+<span class="w">        </span><span class="nt">include</span><span class="p">:</span>
+<span class="w">          </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="s">"internal/**/*_handler.go"</span>
+<span class="w">      </span><span class="nt">tests</span><span class="p">:</span>
+<span class="w">        </span><span class="nt">include</span><span class="p">:</span>
+<span class="w">          </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="s">"internal/**/*_handler_test.go"</span>
+<span class="w">    </span><span class="nt">kin</span><span class="p">:</span>
+<span class="w">      </span><span class="nt">test</span><span class="p">:</span><span class="w"> </span><span class="s">"{dir}/{name}_test.go"</span>
+
+<span class="nt">rules</span><span class="p">:</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">handler-tests-sync</span>
+<span class="w">    </span><span class="nt">family</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">go-handler</span>
+<span class="w">    </span><span class="nt">severity</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">error</span>
+<span class="w">    </span><span class="nt">if</span><span class="p">:</span>
+<span class="w">      </span><span class="nt">changedAny</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">source</span><span class="p p-Indicator">]</span>
+<span class="w">      </span><span class="nt">kinExists</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">test</span><span class="p p-Indicator">]</span>
+<span class="w">    </span><span class="nt">assert</span><span class="p">:</span>
+<span class="w">      </span><span class="nt">kinChanged</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">test</span><span class="p p-Indicator">]</span>
+<span class="w">    </span><span class="nt">message</span><span class="p">:</span><span class="w"> </span><span class="s">"Handler</span><span class="nv"> </span><span class="s">changed</span><span class="nv"> </span><span class="s">but</span><span class="nv"> </span><span class="s">its</span><span class="nv"> </span><span class="s">existing</span><span class="nv"> </span><span class="s">test</span><span class="nv"> </span><span class="s">file</span><span class="nv"> </span><span class="s">did</span><span class="nv"> </span><span class="s">not."</span>
+</code></pre></div>
+<p>The same rule in version 3:</p>
+<div class="highlight"><pre><span></span><code><span class="nt">version</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">3</span>
+
+<span class="nt">rules</span><span class="p">:</span>
+<span class="w">  </span><span class="c1"># A changed handler needs its existing test touched.</span>
+<span class="w">  </span><span class="nt">handler-tests-sync</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">match</span><span class="p">:</span><span class="w"> </span><span class="s">"internal/**/{name}_handler.go"</span>
+<span class="w">    </span><span class="nt">related</span><span class="p">:</span><span class="w"> </span><span class="s">"{dir}/{name}_handler_test.go"</span>
+<span class="w">    </span><span class="nt">expect</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">touched</span>
+<span class="w">    </span><span class="nt">skipIf</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">missing</span>
+<span class="w">    </span><span class="nt">message</span><span class="p">:</span><span class="w"> </span><span class="s">"Handler</span><span class="nv"> </span><span class="s">changed</span><span class="nv"> </span><span class="s">but</span><span class="nv"> </span><span class="s">its</span><span class="nv"> </span><span class="s">existing</span><span class="nv"> </span><span class="s">test</span><span class="nv"> </span><span class="s">file</span><span class="nv"> </span><span class="s">did</span><span class="nv"> </span><span class="s">not."</span>
+</code></pre></div>
+<h3 id="name-means-something-else"><code>{name}</code> means something else<a class="headerlink" href="#name-means-something-else" title="Permanent link">&para;</a></h3>
+<p>Check every template that uses <code>{name}</code>. In version 2 it was the whole file stem:
+<code>order_handler</code> for <code>order_handler.go</code>. In version 3 it is what the glob
+captures, so <code>{name}_handler.go</code> gives <code>order</code>.</p>
+<p>That is why <code>related</code> above says <code>{name}_handler_test.go</code>. If you copy the old
+<code>{dir}/{name}_test.go</code>, the rule looks for <code>order_test.go</code>. With
+<code>skipIf: missing</code> it is then skipped, and the run passes without checking
+anything. The preview in step 3 shows the path that each source resolves to.</p>
+<h3 id="where-each-field-went">Where each field went<a class="headerlink" href="#where-each-field-went" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Version 1 or 2</th>
+<th>Version 3</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>families</code> with <code>groups.source.include</code> and <code>exclude</code>, or <code>include</code> and <code>exclude</code> directly on the family (version 1)</td>
+<td><code>match</code> and <code>exclude</code> on each rule. Rules do not share a definition; <a href="../config/#share-globs">a YAML anchor</a> can</td>
+</tr>
+<tr>
+<td><code>groups</code> other than <code>source</code></td>
+<td>Gone. They had no effect</td>
+</tr>
+<tr>
+<td><code>kin</code> with several names</td>
+<td>One <code>related</code> path per rule. Write one rule for each related file, and check <a href="#a-condition-on-another-related-file">the condition</a> of each</td>
+</tr>
+<tr>
+<td><code>rules</code> as a list with <code>id</code></td>
+<td><code>rules</code> as a mapping from ID to rule</td>
+</tr>
+<tr>
+<td><code>{name}</code></td>
+<td>The text that <code>{name}</code> captures in <code>match</code></td>
+</tr>
+<tr>
+<td><code>baseName.stripSuffixes</code> and <code>{base}</code></td>
+<td>A capture: <code>{name}.component.ts</code> captures the name without the suffix</td>
+</tr>
+<tr>
+<td><code>{ext}</code> and <code>{file}</code></td>
+<td>No equivalent. Capture the part you need</td>
+</tr>
+<tr>
+<td><code>if.changedAny: [source]</code> (<code>when</code> in version 1)</td>
+<td>Implied: a rule applies when a source changed</td>
+</tr>
+<tr>
+<td><code>if.changedStatusAny</code></td>
+<td><code>changeType</code></td>
+</tr>
+<tr>
+<td><code>if.kinExists</code></td>
+<td><code>skipIf: missing</code>, only on the rule for that same file. For any other file that the old rule asserted, <a href="#a-condition-on-another-related-file">leave <code>skipIf</code> out</a></td>
+</tr>
+<tr>
+<td><code>if.kinMissing</code></td>
+<td><code>skipIf: exists</code>, with the same limit</td>
+</tr>
+<tr>
+<td><code>assert.kinChanged</code> (<code>require</code> in version 1)</td>
+<td><code>expect: touched</code></td>
+</tr>
+<tr>
+<td><code>assert.kinUnchanged</code></td>
+<td><code>expect: untouched</code></td>
+</tr>
+<tr>
+<td><code>assert.kinExists</code></td>
+<td><code>expect: exists</code></td>
+</tr>
+<tr>
+<td><code>assert.kinMissing</code></td>
+<td><code>expect: absent</code></td>
+</tr>
+<tr>
+<td><code>actions.emit</code> (<code>require.emitFlag</code> in version 1)</td>
+<td><code>flags</code></td>
+</tr>
+<tr>
+<td>A rule that only emits</td>
+<td><code>expect: none</code>. To emit only while a related file is there, add <code>skipIf: absent</code></td>
+</tr>
+<tr>
+<td><code>description</code></td>
+<td><code>why</code></td>
+</tr>
+<tr>
+<td><code>severity</code>, <code>message</code> (required)</td>
+<td>Both optional. <code>severity</code> defaults to <code>error</code>, or to <code>info</code> with <code>expect: none</code></td>
+</tr>
+</tbody>
+</table>
+<p>Globs are stricter too. <code>[ab]</code>, <code>\</code> and nested braces are errors, and <code>src/**</code> does
+not match a file named <code>src</code>. When
+<code>related</code> uses a variable more than once, no other variable may be in a segment
+that holds it: <code>{a}-{b}-{a}</code> is rejected. <a href="../config/">Configure rules</a> has the
+full format, and <a href="../presets/">Presets</a> has the four starter configs in version 3.</p>
+<h3 id="rewrites-that-check-less">Rewrites that check less<a class="headerlink" href="#rewrites-that-check-less" title="Permanent link">&para;</a></h3>
+<p>These three rewrites load and look right, but can pass a change that v0.1.3 failed.</p>
+<h4 id="a-condition-on-another-related-file">A condition on another related file<a class="headerlink" href="#a-condition-on-another-related-file" title="Permanent link">&para;</a></h4>
+<p><code>skipIf</code> reads only the rule's own related file. Take an old rule with
+<code>if.kinExists: [story]</code> and <code>assert.kinChanged: [story, spec]</code>. A component and its
+story change, and there is no spec: v0.1.3 fails. Two rules that both have
+<code>skipIf: missing</code> pass, because the spec rule is skipped.</p>
+<p>Keep <code>skipIf: missing</code> on the story rule and leave it out of the spec rule. That is
+stricter than before: a component with no story now needs a spec too. "Only if the
+story exists, the spec must change" is something
+<a href="../config/#what-kyn-cannot-express">Kyn cannot express</a>.</p>
+<h4 id="sources-that-look-like-related-files">Sources that look like related files<a class="headerlink" href="#sources-that-look-like-related-files" title="Permanent link">&para;</a></h4>
+<p>By default, a path with the shape of the rule's own <code>related</code> is
+<a href="../config/#related-shaped-paths">set aside</a> and not checked. An old rule over
+<code>src/**/*.kt</code> with the related path <code>{dir}/{name}Test.kt</code> also checked
+<code>ABTest.kt</code>, and failed if <code>ABTestTest.kt</code> did not exist. In version 3,
+<code>src/**/{name}.kt</code> sets <code>ABTest.kt</code> aside, and the run passes.</p>
+<ul>
+<li>That is usually what you want, because most such files are tests. Look at the
+  <code>set aside:</code> lines of the preview for files that are not.</li>
+<li>To check them all as before, add <code>excludeRelated: false</code>. Real tests are then
+  sources too, so list them in <code>exclude</code> if they should not be.</li>
+<li>A rule from a test to its source, such as <code>{name}Test.kt</code> to <code>{dir}/{name}.kt</code>,
+  does not load without <code>excludeRelated: false</code>.</li>
+</ul>
+<h4 id="that-matched-nothing"><code>*</code> that matched nothing<a class="headerlink" href="#that-matched-nothing" title="Permanent link">&para;</a></h4>
+<p>A capture is at least one character, and <code>*</code> can be empty. <code>*handler.go</code>, which the
+<code>api</code> preset of v0.1.3 used, matched <code>handler.go</code>; <code>{name}handler.go</code> does not, so a
+change to that file passes unchecked. Add a second rule with
+<code>match: "internal/**/handler.go"</code> and <code>related: "{dir}/handler_test.go"</code>, as the
+<a href="../presets/#api">version 3 preset</a> does.</p>
+<h2 id="results-that-change-with-the-same-intent">Results that change with the same intent<a class="headerlink" href="#results-that-change-with-the-same-intent" title="Permanent link">&para;</a></h2>
+<p>A faithful rewrite can still give a different result.</p>
+<ul>
+<li><strong>A deleted related file now fails.</strong> v0.1.3 skipped a rule with
+  <code>if.kinExists</code> when the change deleted the test, so deleting the test silenced
+  the rule. In version 3, <code>skipIf: missing</code> skips only a file that never existed.
+  This needs git mode or <code>--name-status</code> input.</li>
+<li><strong>A failed warning is no longer called <code>PASS</code>.</strong> When rules fail but none
+  blocks, the headline is <code>NON-BLOCKING</code>. The exit code is still 0.</li>
+<li><strong>One result per Terraform module.</strong> v0.1.3 reported a missing README update
+  once for each changed <code>.tf</code> file. With <code>related: "{dir}/README.md"</code>, version 3
+  reports it once for each directory.</li>
+<li><strong>A handler and a service that change together</strong> each get a result. The
+  <code>api</code> preset of v0.1.3 stopped with exit 2.</li>
+<li><strong><code>--cwd</code> below the repository root works in git mode.</strong> v0.1.3 matched
+  nothing there and passed, so such a job can start to fail.</li>
+</ul>
+<p>With the version 3 rule above, a change that edits the handler and deletes its
+test fails. v0.1.3 passed it:</p>
+<!-- kyn-run: files="internal/order/order_handler.go" exit=1 -->
+<div class="highlight"><pre><span></span><code><span class="nb">printf</span><span class="w"> </span><span class="s1">'M\tinternal/order/order_handler.go\nD\tinternal/order/order_handler_test.go\n'</span><span class="w"> </span><span class="p">|</span>
+<span class="w">  </span>kyn<span class="w"> </span>check<span class="w"> </span>--stdin<span class="w"> </span>--name-status
+</code></pre></div>
+<div class="highlight"><pre><span></span><code>FAIL
+Instance: handler-tests-sync internal/order/order
+  Status:   fail (severity: error)
+  Source:   internal/order/order_handler.go
+  Related:  internal/order/order_handler_test.go (removed)
+  Expected: touched
+  Reason:   removed by this change
+  Message:  Handler changed but its existing test file did not.
+
+Instances: 1 evaluated, 0 passed, 1 failed, 0 info; Skipped: 0
+Input: name-status (removal information: yes)
+</code></pre></div>
+<h2 id="input-and-command-line">Input and command line<a class="headerlink" href="#input-and-command-line" title="Permanent link">&para;</a></h2>
+<h3 id="removed">Removed<a class="headerlink" href="#removed" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Removed</th>
+<th>Instead</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>kyn config migrate</code></td>
+<td>Nothing. v0.1.3 still has it, for version 1 to version 2</td>
+</tr>
+<tr>
+<td><code>--fail-on-empty</code> on <code>kyn explain</code></td>
+<td>Use it with <code>kyn check</code>. <code>explain</code> never exits 1</td>
+</tr>
+<tr>
+<td><code>--summary-only</code> on <code>kyn explain</code></td>
+<td>Use it with <code>kyn check</code></td>
+</tr>
+</tbody>
+</table>
+<p>Using one of them is exit 2.</p>
+<h3 id="changed">Changed<a class="headerlink" href="#changed" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Piped file names.</strong> The v0.1.3 examples piped a plain list of changed names
+  from git. That still runs, but it cannot tell Kyn what was deleted, and a
+  deleted test in the list counts as touched. Pipe status lines and add
+  <code>--name-status</code>, as in the <a href="../ci/#container-job">container job</a>, or use
+  <code>--base</code> and <code>--head</code>.</li>
+<li><strong><code>--head</code> must be the checked-out commit.</strong> Any other commit is exit 3.</li>
+<li><strong>Paths are not repaired.</strong> Blanks around a path, <code>..</code>, <code>.</code> and empty segments
+  are exit 2. Kyn still removes a leading <code>./</code>, and on Windows still turns <code>\</code>
+  into <code>/</code>.</li>
+<li><strong>A source in a plain list that is not on disk is dropped.</strong></li>
+<li><strong>A flag given twice is exit 2</strong>, for every flag of <code>check</code>, <code>explain</code> and
+  <code>init</code>. In v0.1.3 the last one won, so an extra <code>--fail-on error</code> could relax a
+  gate. Look for wrapper scripts that append flags.</li>
+<li><strong>An empty value is exit 2</strong> for <code>--base</code>, <code>--head</code>, <code>--files-from</code>, <code>--cwd</code>
+  and <code>--config</code>.</li>
+<li><strong><code>kyn init</code> without <code>--force</code> refuses anything that already exists</strong> at the
+  target path, including a symlink that points nowhere. The file it writes has
+  mode <code>0644</code>, not <code>0600</code>. With <code>--force</code> it still follows a symlink.</li>
+</ul>
+<p>The exit codes keep their meaning: 0 success, 1 rule failure, 2 usage, config or
+input error, 3 git or runtime error.</p>
+<h2 id="report-fields">Report fields<a class="headerlink" href="#report-fields" title="Permanent link">&para;</a></h2>
+<p>Every removed or renamed key, by report. There is no compatibility mode, so
+update scripts that read these. The <a href="../reference/#reports">CLI reference</a> shows
+the new reports in full.</p>
+<table>
+<thead>
+<tr>
+<th>Report</th>
+<th>v0.1.3</th>
+<th>v0.2.0</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>check</code> JSON top level</td>
+<td><code>ok</code></td>
+<td><code>ok</code>, now exactly "exit code is 0"</td>
+</tr>
+<tr>
+<td></td>
+<td><code>passed</code>, <code>failed</code>, <code>warnings</code>, <code>errors</code>, <code>infos</code></td>
+<td><code>summary.passed</code>, <code>summary.failed</code>, <code>summary.warnings</code>, <code>summary.errors</code>, <code>summary.info</code>; <code>warnings</code> and <code>errors</code> now count failed results only</td>
+</tr>
+<tr>
+<td></td>
+<td><code>flags</code></td>
+<td><code>flags</code> (also under <code>--summary-only</code>)</td>
+</tr>
+<tr>
+<td></td>
+<td><em>(none)</em></td>
+<td><code>headline</code>, <code>inputMode</code>, <code>removalInfo</code>, <code>summary.evaluated</code>, <code>summary.skipped</code>, <code>summary.empty</code>, <code>rulesWithoutInstances</code>, <code>setAside</code></td>
+</tr>
+<tr>
+<td><code>check</code> JSON result</td>
+<td><code>ruleId</code>, <code>severity</code>, <code>status</code>, <code>message</code></td>
+<td>kept; <code>status</code> gains <code>skipped</code>; <code>message</code> absent on <code>pass</code> and <code>skipped</code></td>
+</tr>
+<tr>
+<td></td>
+<td><code>familyId</code>, <code>familyName</code></td>
+<td><code>instanceName</code></td>
+</tr>
+<tr>
+<td></td>
+<td><code>changedFiles</code> (array)</td>
+<td><code>sources</code> (array)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>expectedFiles</code> (array)</td>
+<td><code>related</code> (string)</td>
+</tr>
+<tr>
+<td></td>
+<td><em>(none)</em></td>
+<td><code>reason</code>, <code>relatedState</code>, <code>touched</code>, <code>flags</code></td>
+</tr>
+<tr>
+<td><code>check</code> text</td>
+<td><code>kyn check</code> title, <code>Rules failed:</code>/<code>Warnings:</code>/<code>Infos:</code> lines, <code>[ERROR] id</code> block header, <code>Family:</code>, <code>Changed files:</code>, <code>Expected files:</code></td>
+<td>headline first, <code>Instance: &lt;ruleId&gt; &lt;instanceName&gt;</code> blocks with <code>Status:</code>, <code>Source:</code>, <code>Related:</code>, <code>Expected:</code>, <code>Reason:</code>, <code>Message:</code>; one <code>Instances:</code> counts line; <code>Set aside:</code>, <code>Without instances:</code>, <code>Flags:</code>, <code>Input:</code> lines</td>
+</tr>
+<tr>
+<td><code>explain</code> JSON</td>
+<td><code>ok</code> and the counts; per result <code>familyId</code>, <code>familyName</code>, <code>if</code>/<code>assert</code> traces</td>
+<td>no <code>ok</code> or counts; <code>inputMode</code>, <code>removalInfo</code>, <code>rulesWithoutInstances</code>, <code>setAside</code>, <code>results</code>; result = <code>check</code> result + <code>why</code> + <code>trace</code> (<code>changeType</code>, <code>skipIf</code>, <code>expect</code>)</td>
+</tr>
+<tr>
+<td><code>explain</code> text</td>
+<td><code>If:</code>, <code>Assert:</code>, <code>Emitted flags:</code></td>
+<td><code>ChangeType:</code>, <code>SkipIf:</code>, <code>Expect:</code>, <code>Why:</code></td>
+</tr>
+<tr>
+<td><code>explain</code> flags</td>
+<td><code>--fail-on-empty</code>, <code>--summary-only</code></td>
+<td>removed</td>
+</tr>
+<tr>
+<td><code>--dry-run-resolve</code> JSON</td>
+<td><code>mode</code>, <code>changedCount</code>, <code>matchedInstances</code>, <code>changedFiles</code>, <code>instances[]</code> with <code>familyId</code>, <code>name</code>, <code>sourceFiles</code>, <code>kin</code></td>
+<td><code>inputMode</code>, <code>removalInfo</code>, <code>changedCount</code>, <code>changedFiles</code>, <code>removedFiles</code>, <code>droppedFiles</code>, <code>matchedInstances</code>, <code>rules[]</code> with <code>ruleId</code>, <code>matchedInstances</code>, <code>setAside</code>, <code>instances[]</code> (<code>instanceName</code>, <code>sources</code>, <code>related</code>, <code>relatedState</code>)</td>
+</tr>
+<tr>
+<td>SARIF</td>
+<td>result <code>properties.familyId</code>, <code>familyName</code>, <code>expectedFiles</code>, <code>status</code>; rule <code>properties.familyId</code>; both descriptions = first failing message</td>
+<td>result <code>properties.instanceName</code>, <code>reason</code>, <code>relatedState</code>, <code>related</code>, <code>sources</code>, <code>severity</code>; rule <code>shortDescription</code> = message or ID, <code>fullDescription</code> = <code>why</code></td>
+</tr>
+<tr>
+<td>RDJSON, Checkstyle</td>
+<td>suffix <code>(family instance: &lt;name&gt;)</code>; location falls back to the family name</td>
+<td>suffix <code>(instance: &lt;name&gt;, &lt;reason text&gt;)</code>; no fallback</td>
+</tr>
+</tbody>
+</table>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Footer" >
+        
+          
+          <a href="../getting-started/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Getting started">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Previous
+              </span>
+              <div class="md-ellipsis">
+                Getting started
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="../concepts/" class="md-footer__link md-footer__link--next" aria-label="Next: How Kyn works">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Next
+              </span>
+              <div class="md-ellipsis">
+                How Kyn works
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M4 11v2h12l-5.5 5.5 1.42 1.42L19.84 12l-7.92-7.92L10.5 5.5 16 11z"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Released under the MIT License.
+    </div>
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.tabs", "navigation.tabs.sticky", "navigation.sections", "navigation.top", "navigation.footer", "toc.follow", "search.suggest", "search.highlight", "content.code.copy"], "search": "../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.d7400e89.min.js"></script>
+      
+    
+  </body>
+</html>

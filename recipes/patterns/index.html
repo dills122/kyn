@@ -1,0 +1,2221 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Deterministic related-file policy checks for local development and CI">
+      
+      
+      
+        <link rel="canonical" href="https://dills122.github.io/kyn/recipes/patterns/">
+      
+      
+        <link rel="prev" href="../../presets/">
+      
+      
+        <link rel="next" href="../frontend/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../assets/favicon.svg">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.7.7">
+    
+    
+      
+        <title>Rule patterns - Kyn</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.ec1eaa64.min.css">
+      
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.ab4e12ef.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Inter:300,300i,400,400i,700,700i%7CJetBrains+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Inter";--md-code-font:"JetBrains Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../../stylesheets/kyn.css">
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&display=swap">
+
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0a0c0b">
+  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#fafaf6">
+    
+      
+    
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="Kyn">
+    <meta property="og:title" content="Rule patterns · Kyn">
+    <meta property="og:description" content="Deterministic related-file policy checks for local development and CI">
+    
+      <meta property="og:url" content="https://dills122.github.io/kyn/recipes/patterns/">
+    
+    <meta name="twitter:card" content="summary">
+  
+
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="slate" data-md-color-primary="custom" data-md-color-accent="custom">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#rule-patterns" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow md-header--lifted" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="Kyn" class="md-header__button md-logo" aria-label="Kyn" data-md-component="logo">
+      <svg class="kyn-mark" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img" aria-label="Kyn">
+  <rect class="kyn-mark__tile" width="32" height="32" rx="8"/>
+  <g class="kyn-mark__stroke" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M11 7v18"/>
+    <path d="M11 17.5 21 8"/>
+    <path d="M14.6 14.2 21 24.5"/>
+  </g>
+  <g class="kyn-mark__node">
+    <circle cx="21" cy="8" r="2.6"/>
+    <circle cx="21" cy="24.5" r="2.6"/>
+  </g>
+</svg>
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Kyn
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Rule patterns
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3m0-7 2.39 3.42C13.65 5.15 12.84 5 12 5s-1.65.15-2.39.42zM3.34 7l4.16-.35A7.2 7.2 0 0 0 5.94 8.5c-.44.74-.69 1.5-.83 2.29zm.02 10 1.76-3.77a7.131 7.131 0 0 0 2.38 4.14zM20.65 7l-1.77 3.79a7.02 7.02 0 0 0-2.38-4.15zm-.01 10-4.14.36c.59-.51 1.12-1.14 1.54-1.86.42-.73.69-1.5.83-2.29zM12 22l-2.41-3.44c.74.27 1.55.44 2.41.44.82 0 1.63-.17 2.37-.44z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m17.75 4.09-2.53 1.94.91 3.06-2.63-1.81-2.63 1.81.91-3.06-2.53-1.94L12.44 4l1.06-3 1.06 3zm3.5 6.91-1.64 1.25.59 1.98-1.7-1.17-1.7 1.17.59-1.98L15.75 11l2.06-.05L18.5 9l.69 1.95zm-2.28 4.95c.83-.08 1.72 1.1 1.19 1.85-.32.45-.66.87-1.08 1.27C15.17 23 8.84 23 4.94 19.07c-3.91-3.9-3.91-10.24 0-14.14.4-.4.82-.76 1.27-1.08.75-.53 1.93.36 1.85 1.19-.27 2.86.69 5.83 2.89 8.02a9.96 9.96 0 0 0 8.02 2.89m-1.64 2.02a12.08 12.08 0 0 1-7.8-3.47c-2.17-2.19-3.33-5-3.49-7.82-2.81 3.14-2.7 7.96.31 10.98 3.02 3.01 7.84 3.12 10.98.31"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/dills122/kyn" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+  </div>
+  <div class="md-source__repository">
+    dills122/kyn
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+    
+      
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../.." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../install/" class="md-tabs__link">
+          
+  
+  
+  Install
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../concepts/" class="md-tabs__link">
+          
+  
+  
+  Learn
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+    
+  
+  
+    
+    
+      <li class="md-tabs__item md-tabs__item--active">
+        <a href="./" class="md-tabs__link">
+          
+  
+  
+  Recipes
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../reference/" class="md-tabs__link">
+          
+  
+  
+  Reference
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+    
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="Kyn" class="md-nav__button md-logo" aria-label="Kyn" data-md-component="logo">
+      <svg class="kyn-mark" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img" aria-label="Kyn">
+  <rect class="kyn-mark__tile" width="32" height="32" rx="8"/>
+  <g class="kyn-mark__stroke" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M11 7v18"/>
+    <path d="M11 17.5 21 8"/>
+    <path d="M14.6 14.2 21 24.5"/>
+  </g>
+  <g class="kyn-mark__node">
+    <circle cx="21" cy="8" r="2.6"/>
+    <circle cx="21" cy="24.5" r="2.6"/>
+  </g>
+</svg>
+    </a>
+    Kyn
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/dills122/kyn" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+  </div>
+  <div class="md-source__repository">
+    dills122/kyn
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Install
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Install
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../install/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Choose an install method
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Getting started
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../upgrade/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Upgrade to v0.2.0
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Learn
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Learn
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    How Kyn works
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../config/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Configure rules
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../presets/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Presets
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Recipes
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Recipes
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Rule patterns
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Rule patterns
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#what-a-rule-cannot-express" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What a rule cannot express
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#patterns" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Patterns
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Patterns">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#mirrored-source-and-test-trees" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Mirrored source and test trees
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#exclusions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Exclusions
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#a-reverse-rule" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A reverse rule
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#a-presence-only-flag" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A presence-only flag
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#one-failure-for-a-shared-changelog" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        One failure for a shared changelog
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#when-the-related-file-has-no-reason-to-change" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        When the related file has no reason to change
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#five-traps" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Five traps
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Five traps">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#1-a-mirrored-tree-written-with-dir" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. A mirrored tree written with {dir}
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#2-one-rule-over-two-extensions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. One rule over two extensions
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#3-a-strict-python-rule-and-__init__py" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. A strict Python rule and __init__.py
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#4-strict-presence-under-files" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. Strict presence under --files
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#5-a-renamed-source-follows-its-new-name" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5. A renamed source follows its new name
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../frontend/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Frontend components
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../go-api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Go API tests
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../terraform/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Terraform module docs
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../ci/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CI adoption
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CLI and exit codes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../troubleshooting/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Troubleshooting
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_5_3" id="__nav_5_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Release notes
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Release notes
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../releases/v0.2.0/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    v0.2.0
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../releases/v0.1.3/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    v0.1.3
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../release/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Release operations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#what-a-rule-cannot-express" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What a rule cannot express
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#patterns" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Patterns
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Patterns">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#mirrored-source-and-test-trees" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Mirrored source and test trees
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#exclusions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Exclusions
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#a-reverse-rule" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A reverse rule
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#a-presence-only-flag" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A presence-only flag
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#one-failure-for-a-shared-changelog" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        One failure for a shared changelog
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#when-the-related-file-has-no-reason-to-change" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        When the related file has no reason to change
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#five-traps" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Five traps
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Five traps">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#1-a-mirrored-tree-written-with-dir" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. A mirrored tree written with {dir}
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#2-one-rule-over-two-extensions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. One rule over two extensions
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#3-a-strict-python-rule-and-__init__py" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. A strict Python rule and __init__.py
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#4-strict-presence-under-files" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. Strict presence under --files
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#5-a-renamed-source-follows-its-new-name" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5. A renamed source follows its new name
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="rule-patterns">Rule Patterns<a class="headerlink" href="#rule-patterns" title="Permanent link">&para;</a></h1>
+<p>Working rules for common layouts, then the mistakes that are easy to make when
+adapting one. To try an example, use a new, empty directory: save the config
+there as <code>kyn.config.yaml</code>, create the files listed (they can be empty) and run
+the command. This repository's tests do the same and check every output.</p>
+<p>Most commands use <code>--files</code>, a quick way to try a rule by hand. A plain list of
+paths carries no removal information, so it gives no deletion protection. In CI,
+use Git refs or the status-line form in <a href="../../ci/">CI adoption</a>.</p>
+<h2 id="what-a-rule-cannot-express">What a rule cannot express<a class="headerlink" href="#what-a-rule-cannot-express" title="Permanent link">&para;</a></h2>
+<p>A rule names exactly one related path per source. These are not expressible:</p>
+<ul>
+<li>"a schema change needs any new migration"</li>
+<li>"a source change needs any changeset", such as some <code>.changeset/*.md</code> file</li>
+<li>following a renamed source to the related file of its old name
+  (see <a href="#5-a-renamed-source-follows-its-new-name">the last trap</a>)</li>
+<li>deletion-triggered rules, such as "delete the handler, delete its test": a
+  deleted source never creates an instance</li>
+</ul>
+<h2 id="patterns">Patterns<a class="headerlink" href="#patterns" title="Permanent link">&para;</a></h2>
+<h3 id="mirrored-source-and-test-trees">Mirrored source and test trees<a class="headerlink" href="#mirrored-source-and-test-trees" title="Permanent link">&para;</a></h3>
+<p><code>{**name}</code> captures any number of directories, including none, so one rule
+covers a tree that mirrors another.</p>
+<div class="highlight"><pre><span></span><code><span class="nt">version</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">3</span>
+
+<span class="nt">rules</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">java-test</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">match</span><span class="p">:</span><span class="w"> </span><span class="s">"src/main/java/{**pkg}/{name}.java"</span>
+<span class="w">    </span><span class="nt">related</span><span class="p">:</span><span class="w"> </span><span class="s">"src/test/java/{pkg}/{name}Test.java"</span>
+<span class="w">    </span><span class="nt">expect</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">touched</span>
+<span class="w">    </span><span class="nt">skipIf</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">missing</span>
+</code></pre></div>
+<p>Files present: <code>src/main/java/com/acme/Invoice.java</code>,
+<code>src/test/java/com/acme/InvoiceTest.java</code>, <code>src/main/java/App.java</code>,
+<code>src/test/java/AppTest.java</code>.</p>
+<!-- kyn-run: files="src/main/java/com/acme/Invoice.java src/test/java/com/acme/InvoiceTest.java src/main/java/App.java src/test/java/AppTest.java" exit=1 -->
+<div class="highlight"><pre><span></span><code>kyn<span class="w"> </span>check<span class="w"> </span>--files<span class="w"> </span>src/main/java/com/acme/Invoice.java,src/main/java/App.java
+</code></pre></div>
+<div class="highlight"><pre><span></span><code>FAIL
+Instance: java-test App
+  Status:   fail (severity: error)
+  Source:   src/main/java/App.java
+  Related:  src/test/java/AppTest.java (exists)
+  Expected: touched
+  Reason:   not touched
+  Message:  java-test: src/test/java/AppTest.java was not touched
+
+Instance: java-test com/acme/Invoice
+  Status:   fail (severity: error)
+  Source:   src/main/java/com/acme/Invoice.java
+  Related:  src/test/java/com/acme/InvoiceTest.java (exists)
+  Expected: touched
+  Reason:   not touched
+  Message:  java-test: src/test/java/com/acme/InvoiceTest.java was not touched
+
+Instances: 2 evaluated, 0 passed, 2 failed, 0 info; Skipped: 0
+Input: paths (no removal information)
+</code></pre></div>
+<h3 id="exclusions">Exclusions<a class="headerlink" href="#exclusions" title="Permanent link">&para;</a></h3>
+<p><code>exclude</code> removes paths from <code>match</code>. Excluded paths are not listed in the
+report.</p>
+<div class="highlight"><pre><span></span><code><span class="nt">version</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">3</span>
+
+<span class="nt">rules</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">go-test</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">match</span><span class="p">:</span><span class="w"> </span><span class="s">"internal/**/{name}.go"</span>
+<span class="w">    </span><span class="nt">exclude</span><span class="p">:</span>
+<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="s">"internal/**/mocks/**"</span>
+<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="s">"internal/**/zz_*.go"</span>
+<span class="w">    </span><span class="nt">related</span><span class="p">:</span><span class="w"> </span><span class="s">"{dir}/{name}_test.go"</span>
+<span class="w">    </span><span class="nt">expect</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">touched</span>
+</code></pre></div>
+<p>Files present: <code>internal/store/store.go</code>, <code>internal/store/store_test.go</code>,
+<code>internal/store/mocks/store_mock.go</code>, <code>internal/store/zz_generated.go</code>.</p>
+<!-- kyn-run: files="internal/store/store.go internal/store/store_test.go internal/store/mocks/store_mock.go internal/store/zz_generated.go" exit=1 -->
+<div class="highlight"><pre><span></span><code>kyn<span class="w"> </span>check<span class="w"> </span>--files<span class="w"> </span>internal/store/store.go,internal/store/mocks/store_mock.go,internal/store/zz_generated.go
+</code></pre></div>
+<div class="highlight"><pre><span></span><code>FAIL
+Instance: go-test internal/store/store
+  Status:   fail (severity: error)
+  Source:   internal/store/store.go
+  Related:  internal/store/store_test.go (exists)
+  Expected: touched
+  Reason:   not touched
+  Message:  go-test: internal/store/store_test.go was not touched
+
+Instances: 1 evaluated, 0 passed, 1 failed, 0 info; Skipped: 0
+Input: paths (no removal information)
+</code></pre></div>
+<p>The test files themselves need no <code>exclude</code>: a path with the shape of <code>related</code>
+is never a source of its own rule.</p>
+<h3 id="a-reverse-rule">A reverse rule<a class="headerlink" href="#a-reverse-rule" title="Permanent link">&para;</a></h3>
+<p>To check that every changed test still has its source, turn the rule around and
+set <code>excludeRelated: false</code>. Without that line Kyn rejects the rule when it
+loads, because every path its <code>match</code> selects has the shape of its <code>related</code>.</p>
+<div class="highlight"><pre><span></span><code><span class="nt">version</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">3</span>
+
+<span class="nt">rules</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">test-has-source</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">match</span><span class="p">:</span><span class="w"> </span><span class="s">"**/{name}_test.go"</span>
+<span class="w">    </span><span class="nt">related</span><span class="p">:</span><span class="w"> </span><span class="s">"{dir}/{name}.go"</span>
+<span class="w">    </span><span class="nt">expect</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">exists</span>
+<span class="w">    </span><span class="nt">excludeRelated</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">false</span>
+</code></pre></div>
+<p>Files present: <code>src/a_test.go</code>.</p>
+<!-- kyn-run: files="src/a_test.go" exit=1 -->
+<div class="highlight"><pre><span></span><code>kyn<span class="w"> </span>check<span class="w"> </span>--files<span class="w"> </span>src/a_test.go
+</code></pre></div>
+<div class="highlight"><pre><span></span><code>FAIL
+Instance: test-has-source src/a
+  Status:   fail (severity: error)
+  Source:   src/a_test.go
+  Related:  src/a.go (missing)
+  Expected: exists
+  Reason:   does not exist
+  Message:  test-has-source: src/a.go does not exist
+
+Instances: 1 evaluated, 0 passed, 1 failed, 0 info; Skipped: 0
+Input: paths (no removal information)
+</code></pre></div>
+<h3 id="a-presence-only-flag">A presence-only flag<a class="headerlink" href="#a-presence-only-flag" title="Permanent link">&para;</a></h3>
+<p><code>expect: none</code> never fails. It adds <code>flags</code> to the report for a later step to
+read. <code>skipIf: absent</code> limits the flag to components that have the sidecar file.</p>
+<div class="highlight"><pre><span></span><code><span class="nt">version</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">3</span>
+
+<span class="nt">rules</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">design-review</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">match</span><span class="p">:</span><span class="w"> </span><span class="s">"src/**/{name}.component.{ts,html}"</span>
+<span class="w">    </span><span class="nt">related</span><span class="p">:</span><span class="w"> </span><span class="s">"{dir}/figma.{name}.json"</span>
+<span class="w">    </span><span class="nt">expect</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">none</span>
+<span class="w">    </span><span class="nt">skipIf</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">absent</span>
+<span class="w">    </span><span class="nt">flags</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">designReviewRequired</span><span class="p p-Indicator">]</span>
+<span class="w">    </span><span class="nt">message</span><span class="p">:</span><span class="w"> </span><span class="s">"A</span><span class="nv"> </span><span class="s">component</span><span class="nv"> </span><span class="s">with</span><span class="nv"> </span><span class="s">a</span><span class="nv"> </span><span class="s">Figma</span><span class="nv"> </span><span class="s">sidecar</span><span class="nv"> </span><span class="s">changed."</span>
+</code></pre></div>
+<p>Files present: <code>src/ui/button.component.ts</code>, <code>src/ui/figma.button.json</code>,
+<code>src/ui/card.component.ts</code>.</p>
+<!-- kyn-run: files="src/ui/button.component.ts src/ui/figma.button.json src/ui/card.component.ts" -->
+<div class="highlight"><pre><span></span><code>kyn<span class="w"> </span>check<span class="w"> </span>--files<span class="w"> </span>src/ui/button.component.ts,src/ui/card.component.ts<span class="w"> </span>--show-passes
+</code></pre></div>
+<div class="highlight"><pre><span></span><code>PASS
+Instance: design-review src/ui/button
+  Status:   info (severity: info)
+  Source:   src/ui/button.component.ts
+  Related:  src/ui/figma.button.json (exists)
+  Message:  A component with a Figma sidecar changed.
+  Flags:    designReviewRequired
+
+Instance: design-review src/ui/card
+  Status:   skipped (severity: info)
+  Source:   src/ui/card.component.ts
+  Related:  src/ui/figma.card.json (missing)
+  Reason:   related is absent
+
+Instances: 1 evaluated, 0 passed, 0 failed, 1 info; Skipped: 1
+Flags: designReviewRequired
+Input: paths (no removal information)
+</code></pre></div>
+<h3 id="one-failure-for-a-shared-changelog">One failure for a shared changelog<a class="headerlink" href="#one-failure-for-a-shared-changelog" title="Permanent link">&para;</a></h3>
+<p>An instance is keyed on the variables <code>related</code> uses. A fixed path uses none, so
+any number of changed sources produce one result.</p>
+<div class="highlight"><pre><span></span><code><span class="nt">version</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">3</span>
+
+<span class="nt">rules</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">changelog</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">match</span><span class="p">:</span><span class="w"> </span><span class="s">"src/**"</span>
+<span class="w">    </span><span class="nt">related</span><span class="p">:</span><span class="w"> </span><span class="s">"CHANGELOG.md"</span>
+<span class="w">    </span><span class="nt">expect</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">touched</span>
+<span class="w">    </span><span class="nt">message</span><span class="p">:</span><span class="w"> </span><span class="s">"Source</span><span class="nv"> </span><span class="s">changed;</span><span class="nv"> </span><span class="s">add</span><span class="nv"> </span><span class="s">a</span><span class="nv"> </span><span class="s">CHANGELOG.md</span><span class="nv"> </span><span class="s">entry."</span>
+</code></pre></div>
+<p>Files present: <code>src/api.ts</code>, <code>src/cli.ts</code>, <code>src/store/db.ts</code>, <code>CHANGELOG.md</code>.</p>
+<!-- kyn-run: files="src/api.ts src/cli.ts src/store/db.ts CHANGELOG.md" exit=1 -->
+<div class="highlight"><pre><span></span><code>kyn<span class="w"> </span>check<span class="w"> </span>--files<span class="w"> </span>src/api.ts,src/cli.ts,src/store/db.ts
+</code></pre></div>
+<div class="highlight"><pre><span></span><code>FAIL
+Instance: changelog (all)
+  Status:   fail (severity: error)
+  Source:   src/api.ts
+            src/cli.ts
+            src/store/db.ts
+  Related:  CHANGELOG.md (exists)
+  Expected: touched
+  Reason:   not touched
+  Message:  Source changed; add a CHANGELOG.md entry.
+
+Instances: 1 evaluated, 0 passed, 1 failed, 0 info; Skipped: 0
+Input: paths (no removal information)
+</code></pre></div>
+<p>For one changelog per package, use <code>match: "packages/{pkg}/**"</code> with
+<code>related: "packages/{pkg}/CHANGELOG.md"</code>.</p>
+<h2 id="when-the-related-file-has-no-reason-to-change">When the related file has no reason to change<a class="headerlink" href="#when-the-related-file-has-no-reason-to-change" title="Permanent link">&para;</a></h2>
+<p>Sometimes a change rightly leaves the related file as it was. An edit to a
+<code>.proto</code> message can leave the generated <code>_grpc.pb.go</code>, which holds the service
+code, byte for byte the same. Such a file cannot be part of the change, so
+<code>expect: touched</code> cannot be satisfied.</p>
+<p>Kyn has no per-change waiver: no flag, comment or commit message skips a rule for
+one change. Decide in the config instead. Either give the rule <code>severity: warn</code>,
+or block only on a new or renamed source with <code>changeType: [added, renamed]</code> and
+warn on an edit:</p>
+<div class="highlight"><pre><span></span><code><span class="nt">version</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">3</span>
+
+<span class="nt">rules</span><span class="p">:</span>
+<span class="w">  </span><span class="c1"># A new or renamed proto must bring its gRPC file.</span>
+<span class="w">  </span><span class="nt">grpc-new</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">match</span><span class="p">:</span><span class="w"> </span><span class="s">"proto/**/{name}.proto"</span>
+<span class="w">    </span><span class="nt">related</span><span class="p">:</span><span class="w"> </span><span class="s">"gen/{dir}/{name}_grpc.pb.go"</span>
+<span class="w">    </span><span class="nt">expect</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">touched</span>
+<span class="w">    </span><span class="nt">changeType</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">added</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">renamed</span><span class="p p-Indicator">]</span>
+<span class="w">  </span><span class="c1"># An edited proto may leave it unchanged.</span>
+<span class="w">  </span><span class="nt">grpc-edited</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">match</span><span class="p">:</span><span class="w"> </span><span class="s">"proto/**/{name}.proto"</span>
+<span class="w">    </span><span class="nt">related</span><span class="p">:</span><span class="w"> </span><span class="s">"gen/{dir}/{name}_grpc.pb.go"</span>
+<span class="w">    </span><span class="nt">expect</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">touched</span>
+<span class="w">    </span><span class="nt">changeType</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">modified</span>
+<span class="w">    </span><span class="nt">skipIf</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">missing</span>
+<span class="w">    </span><span class="nt">severity</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">warn</span>
+<span class="w">    </span><span class="nt">message</span><span class="p">:</span><span class="w"> </span><span class="s">"Proto</span><span class="nv"> </span><span class="s">changed;</span><span class="nv"> </span><span class="s">check</span><span class="nv"> </span><span class="s">that</span><span class="nv"> </span><span class="s">its</span><span class="nv"> </span><span class="s">gRPC</span><span class="nv"> </span><span class="s">file</span><span class="nv"> </span><span class="s">is</span><span class="nv"> </span><span class="s">current."</span>
+</code></pre></div>
+<!-- kyn-run: files="proto/billing/invoice.proto gen/proto/billing/invoice_grpc.pb.go" -->
+<div class="highlight"><pre><span></span><code><span class="nb">printf</span><span class="w"> </span><span class="s1">'M\tproto/billing/invoice.proto\n'</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>kyn<span class="w"> </span>check<span class="w"> </span>--stdin<span class="w"> </span>--name-status
+</code></pre></div>
+<div class="highlight"><pre><span></span><code>NON-BLOCKING
+Instance: grpc-edited proto/billing/invoice
+  Status:   fail (severity: warn)
+  Source:   proto/billing/invoice.proto
+  Related:  gen/proto/billing/invoice_grpc.pb.go (exists)
+  Expected: touched
+  Reason:   not touched
+  Message:  Proto changed; check that its gRPC file is current.
+
+Instances: 1 evaluated, 0 passed, 1 failed, 0 info; Skipped: 1
+Input: name-status (removal information: yes)
+</code></pre></div>
+<p><code>grpc-new</code> has no <code>skipIf</code>, so a new proto with no generated file fails. That
+includes a new proto that defines no service: Kyn reads paths, not file
+contents, so list it in that rule's <code>exclude</code>. <code>changeType</code> needs
+<a href="../../concepts/#change-set">Git or <code>--name-status</code> input</a>; a plain <code>--files</code> list
+counts every path as <code>modified</code>.</p>
+<h2 id="five-traps">Five traps<a class="headerlink" href="#five-traps" title="Permanent link">&para;</a></h2>
+<h3 id="1-a-mirrored-tree-written-with-dir">1. A mirrored tree written with <code>{dir}</code><a class="headerlink" href="#1-a-mirrored-tree-written-with-dir" title="Permanent link">&para;</a></h3>
+<p><code>{dir}</code> is the whole directory of the source, <code>src/</code> included.</p>
+<div class="highlight"><pre><span></span><code><span class="nt">version</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">3</span>
+
+<span class="nt">rules</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">py-test</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">match</span><span class="p">:</span><span class="w"> </span><span class="s">"src/**/{name}.py"</span>
+<span class="w">    </span><span class="nt">related</span><span class="p">:</span><span class="w"> </span><span class="s">"tests/{dir}/test_{name}.py"</span>
+<span class="w">    </span><span class="nt">expect</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">touched</span>
+</code></pre></div>
+<p>Files present: <code>src/acme/billing.py</code>, <code>tests/acme/test_billing.py</code>.</p>
+<!-- kyn-run: files="src/acme/billing.py tests/acme/test_billing.py" exit=1 -->
+<div class="highlight"><pre><span></span><code>kyn<span class="w"> </span>check<span class="w"> </span>--files<span class="w"> </span>src/acme/billing.py,tests/acme/test_billing.py
+</code></pre></div>
+<div class="highlight"><pre><span></span><code>FAIL
+Instance: py-test src/acme/billing
+  Status:   fail (severity: error)
+  Source:   src/acme/billing.py
+  Related:  tests/src/acme/test_billing.py (missing)
+  Expected: touched
+  Reason:   does not exist
+  Message:  py-test: tests/src/acme/test_billing.py does not exist
+
+Instances: 1 evaluated, 0 passed, 1 failed, 0 info; Skipped: 0
+Input: paths (no removal information)
+</code></pre></div>
+<p>Capture the directories below <code>src/</code> instead:</p>
+<div class="highlight"><pre><span></span><code><span class="nt">version</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">3</span>
+
+<span class="nt">rules</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">py-test</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">match</span><span class="p">:</span><span class="w"> </span><span class="s">"src/{**pkg}/{name}.py"</span>
+<span class="w">    </span><span class="nt">related</span><span class="p">:</span><span class="w"> </span><span class="s">"tests/{pkg}/test_{name}.py"</span>
+<span class="w">    </span><span class="nt">expect</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">touched</span>
+</code></pre></div>
+<p>Files present: <code>src/acme/billing.py</code>, <code>tests/acme/test_billing.py</code>.</p>
+<!-- kyn-run: files="src/acme/billing.py tests/acme/test_billing.py" -->
+<div class="highlight"><pre><span></span><code>kyn<span class="w"> </span>check<span class="w"> </span>--files<span class="w"> </span>src/acme/billing.py,tests/acme/test_billing.py<span class="w"> </span>--show-passes
+</code></pre></div>
+<div class="highlight"><pre><span></span><code>PASS
+Instance: py-test acme/billing
+  Status:   pass (severity: error)
+  Source:   src/acme/billing.py
+  Related:  tests/acme/test_billing.py (exists)
+
+Instances: 1 evaluated, 1 passed, 0 failed, 0 info; Skipped: 0
+Input: paths (no removal information)
+</code></pre></div>
+<h3 id="2-one-rule-over-two-extensions">2. One rule over two extensions<a class="headerlink" href="#2-one-rule-over-two-extensions" title="Permanent link">&para;</a></h3>
+<p><code>{ts,tsx}</code> matches either extension but does not capture it, so <code>related</code> cannot
+follow it. <code>Button.test.tsx</code> does not have the shape of <code>{name}.test.ts</code>, so it
+is taken for a source.</p>
+<div class="highlight"><pre><span></span><code><span class="nt">version</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">3</span>
+
+<span class="nt">rules</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">tests-sync</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">match</span><span class="p">:</span><span class="w"> </span><span class="s">"src/**/{name}.{ts,tsx}"</span>
+<span class="w">    </span><span class="nt">related</span><span class="p">:</span><span class="w"> </span><span class="s">"{dir}/{name}.test.ts"</span>
+<span class="w">    </span><span class="nt">expect</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">touched</span>
+</code></pre></div>
+<p>Files present: <code>src/Button.tsx</code>, <code>src/Button.test.tsx</code>.</p>
+<!-- kyn-run: files="src/Button.tsx src/Button.test.tsx" exit=1 -->
+<div class="highlight"><pre><span></span><code>kyn<span class="w"> </span>check<span class="w"> </span>--files<span class="w"> </span>src/Button.tsx,src/Button.test.tsx
+</code></pre></div>
+<div class="highlight"><pre><span></span><code>FAIL
+Instance: tests-sync src/Button
+  Status:   fail (severity: error)
+  Source:   src/Button.tsx
+  Related:  src/Button.test.ts (missing)
+  Expected: touched
+  Reason:   does not exist
+  Message:  tests-sync: src/Button.test.ts does not exist
+
+Instance: tests-sync src/Button.test
+  Status:   fail (severity: error)
+  Source:   src/Button.test.tsx
+  Related:  src/Button.test.test.ts (missing)
+  Expected: touched
+  Reason:   does not exist
+  Message:  tests-sync: src/Button.test.test.ts does not exist
+
+Instances: 2 evaluated, 0 passed, 2 failed, 0 info; Skipped: 0
+Input: paths (no removal information)
+</code></pre></div>
+<p>Write one rule per extension. Each test file then has the shape of its own
+rule's <code>related</code>, so it is set aside instead of taken for a source:</p>
+<div class="highlight"><pre><span></span><code><span class="nt">version</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">3</span>
+
+<span class="nt">rules</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">ts-test</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">match</span><span class="p">:</span><span class="w"> </span><span class="s">"src/**/{name}.ts"</span>
+<span class="w">    </span><span class="nt">related</span><span class="p">:</span><span class="w"> </span><span class="s">"{dir}/{name}.test.ts"</span>
+<span class="w">    </span><span class="nt">expect</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">touched</span>
+<span class="w">  </span><span class="nt">tsx-test</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">match</span><span class="p">:</span><span class="w"> </span><span class="s">"src/**/{name}.tsx"</span>
+<span class="w">    </span><span class="nt">related</span><span class="p">:</span><span class="w"> </span><span class="s">"{dir}/{name}.test.tsx"</span>
+<span class="w">    </span><span class="nt">expect</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">touched</span>
+</code></pre></div>
+<p>Files present: <code>src/Button.tsx</code>, <code>src/Button.test.tsx</code>.</p>
+<!-- kyn-run: files="src/Button.tsx src/Button.test.tsx" -->
+<div class="highlight"><pre><span></span><code>kyn<span class="w"> </span>check<span class="w"> </span>--files<span class="w"> </span>src/Button.tsx,src/Button.test.tsx<span class="w"> </span>--show-passes
+</code></pre></div>
+<div class="highlight"><pre><span></span><code>PASS
+Instance: tsx-test src/Button
+  Status:   pass (severity: error)
+  Source:   src/Button.tsx
+  Related:  src/Button.test.tsx (exists)
+
+Instances: 1 evaluated, 1 passed, 0 failed, 0 info; Skipped: 0
+Set aside: tsx-test src/Button.test.tsx
+Without instances: ts-test
+Input: paths (no removal information)
+</code></pre></div>
+<h3 id="3-a-strict-python-rule-and-__init__py">3. A strict Python rule and <code>__init__.py</code><a class="headerlink" href="#3-a-strict-python-rule-and-__init__py" title="Permanent link">&para;</a></h3>
+<p>A rule without <code>skipIf</code> demands a related file for every source it selects,
+package markers included.</p>
+<div class="highlight"><pre><span></span><code><span class="nt">version</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">3</span>
+
+<span class="nt">rules</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">py-test</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">match</span><span class="p">:</span><span class="w"> </span><span class="s">"src/{**pkg}/{name}.py"</span>
+<span class="w">    </span><span class="nt">related</span><span class="p">:</span><span class="w"> </span><span class="s">"tests/{pkg}/test_{name}.py"</span>
+<span class="w">    </span><span class="nt">expect</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">touched</span>
+</code></pre></div>
+<p>Files present: <code>src/acme/__init__.py</code>.</p>
+<!-- kyn-run: files="src/acme/__init__.py" exit=1 -->
+<div class="highlight"><pre><span></span><code>kyn<span class="w"> </span>check<span class="w"> </span>--files<span class="w"> </span>src/acme/__init__.py
+</code></pre></div>
+<div class="highlight"><pre><span></span><code>FAIL
+Instance: py-test acme/__init__
+  Status:   fail (severity: error)
+  Source:   src/acme/__init__.py
+  Related:  tests/acme/test___init__.py (missing)
+  Expected: touched
+  Reason:   does not exist
+  Message:  py-test: tests/acme/test___init__.py does not exist
+
+Instances: 1 evaluated, 0 passed, 1 failed, 0 info; Skipped: 0
+Input: paths (no removal information)
+</code></pre></div>
+<p>Exclude them:</p>
+<div class="highlight"><pre><span></span><code><span class="nt">version</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">3</span>
+
+<span class="nt">rules</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">py-test</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">match</span><span class="p">:</span><span class="w"> </span><span class="s">"src/{**pkg}/{name}.py"</span>
+<span class="w">    </span><span class="nt">exclude</span><span class="p">:</span><span class="w"> </span><span class="s">"**/__init__.py"</span>
+<span class="w">    </span><span class="nt">related</span><span class="p">:</span><span class="w"> </span><span class="s">"tests/{pkg}/test_{name}.py"</span>
+<span class="w">    </span><span class="nt">expect</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">touched</span>
+</code></pre></div>
+<p>Files present: <code>src/acme/__init__.py</code>.</p>
+<!-- kyn-run: files="src/acme/__init__.py" -->
+<div class="highlight"><pre><span></span><code>kyn<span class="w"> </span>check<span class="w"> </span>--files<span class="w"> </span>src/acme/__init__.py
+</code></pre></div>
+<div class="highlight"><pre><span></span><code>PASS (nothing matched)
+Instances: 0 evaluated, 0 passed, 0 failed, 0 info; Skipped: 0
+Without instances: py-test
+Input: paths (no removal information)
+</code></pre></div>
+<h3 id="4-strict-presence-under-files">4. Strict presence under <code>--files</code><a class="headerlink" href="#4-strict-presence-under-files" title="Permanent link">&para;</a></h3>
+<p>With Git refs or <code>--name-status</code>, <code>expect: touched</code> without <code>skipIf</code> also
+requires the related file to exist, because a touched path must be in the
+working tree. A <code>--files</code> list
+is taken at its word: a listed path counts as touched even when there is no such
+file. Here <code>src/api_test.go</code> is listed and does not exist, and the rule passes:</p>
+<div class="highlight"><pre><span></span><code><span class="nt">version</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">3</span>
+
+<span class="nt">rules</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">go-test</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">match</span><span class="p">:</span><span class="w"> </span><span class="s">"src/{name}.go"</span>
+<span class="w">    </span><span class="nt">related</span><span class="p">:</span><span class="w"> </span><span class="s">"{dir}/{name}_test.go"</span>
+<span class="w">    </span><span class="nt">expect</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">touched</span>
+</code></pre></div>
+<p>Files present: <code>src/api.go</code>.</p>
+<!-- kyn-run: files="src/api.go" -->
+<div class="highlight"><pre><span></span><code>kyn<span class="w"> </span>check<span class="w"> </span>--files<span class="w"> </span>src/api.go,src/api_test.go<span class="w"> </span>--show-passes
+</code></pre></div>
+<div class="highlight"><pre><span></span><code>PASS
+Instance: go-test src/api
+  Status:   pass (severity: error)
+  Source:   src/api.go
+  Related:  src/api_test.go (missing)
+
+Instances: 1 evaluated, 1 passed, 0 failed, 0 info; Skipped: 0
+Set aside: go-test src/api_test.go
+Input: paths (no removal information)
+</code></pre></div>
+<p>Ask for both when a plain list must be strict:</p>
+<div class="highlight"><pre><span></span><code><span class="nt">version</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">3</span>
+
+<span class="nt">rules</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">go-test</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">match</span><span class="p">:</span><span class="w"> </span><span class="s">"src/{name}.go"</span>
+<span class="w">    </span><span class="nt">related</span><span class="p">:</span><span class="w"> </span><span class="s">"{dir}/{name}_test.go"</span>
+<span class="w">    </span><span class="nt">expect</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">exists</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">touched</span><span class="p p-Indicator">]</span>
+</code></pre></div>
+<p>Files present: <code>src/api.go</code>.</p>
+<!-- kyn-run: files="src/api.go" exit=1 -->
+<div class="highlight"><pre><span></span><code>kyn<span class="w"> </span>check<span class="w"> </span>--files<span class="w"> </span>src/api.go,src/api_test.go<span class="w"> </span>--show-passes
+</code></pre></div>
+<div class="highlight"><pre><span></span><code>FAIL
+Instance: go-test src/api
+  Status:   fail (severity: error)
+  Source:   src/api.go
+  Related:  src/api_test.go (missing)
+  Expected: [exists, touched]
+  Reason:   does not exist
+  Message:  go-test: src/api_test.go does not exist
+
+Instances: 1 evaluated, 0 passed, 1 failed, 0 info; Skipped: 0
+Set aside: go-test src/api_test.go
+Input: paths (no removal information)
+</code></pre></div>
+<h3 id="5-a-renamed-source-follows-its-new-name">5. A renamed source follows its new name<a class="headerlink" href="#5-a-renamed-source-follows-its-new-name" title="Permanent link">&para;</a></h3>
+<p>A change renames <code>order_handler.go</code> to <code>orders_handler.go</code> and leaves the old
+test behind. The <code>printf</code> below supplies the line that
+<code>git diff --name-status</code> prints for that rename. Kyn looks for the test of the
+new name, finds none, and <code>skipIf: missing</code> skips the rule:</p>
+<div class="highlight"><pre><span></span><code><span class="nt">version</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">3</span>
+
+<span class="nt">rules</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">handler-test</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">match</span><span class="p">:</span><span class="w"> </span><span class="s">"internal/**/{name}_handler.go"</span>
+<span class="w">    </span><span class="nt">related</span><span class="p">:</span><span class="w"> </span><span class="s">"{dir}/{name}_handler_test.go"</span>
+<span class="w">    </span><span class="nt">expect</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">touched</span>
+<span class="w">    </span><span class="nt">skipIf</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">missing</span>
+</code></pre></div>
+<p>Files present: <code>internal/orders/orders_handler.go</code>,
+<code>internal/orders/order_handler_test.go</code>.</p>
+<!-- kyn-run: files="internal/orders/orders_handler.go internal/orders/order_handler_test.go" -->
+<div class="highlight"><pre><span></span><code><span class="nb">printf</span><span class="w"> </span><span class="s1">'R100\tinternal/orders/order_handler.go\tinternal/orders/orders_handler.go\n'</span><span class="w"> </span><span class="p">|</span>
+<span class="w">  </span>kyn<span class="w"> </span>check<span class="w"> </span>--stdin<span class="w"> </span>--name-status<span class="w"> </span>--show-passes
+</code></pre></div>
+<div class="highlight"><pre><span></span><code>PASS (nothing evaluated: 1 skipped)
+Instance: handler-test internal/orders/orders
+  Status:   skipped (severity: error)
+  Source:   internal/orders/orders_handler.go
+  Related:  internal/orders/orders_handler_test.go (missing)
+  Reason:   related is missing
+
+Instances: 0 evaluated, 0 passed, 0 failed, 0 info; Skipped: 1
+Input: name-status (removal information: yes)
+</code></pre></div>
+<p>Drop <code>skipIf</code> where a rename must bring its test along. Every handler then needs
+a test. The old test is still not looked at; the failure names the new one:</p>
+<div class="highlight"><pre><span></span><code><span class="nt">version</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">3</span>
+
+<span class="nt">rules</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">handler-test</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">match</span><span class="p">:</span><span class="w"> </span><span class="s">"internal/**/{name}_handler.go"</span>
+<span class="w">    </span><span class="nt">related</span><span class="p">:</span><span class="w"> </span><span class="s">"{dir}/{name}_handler_test.go"</span>
+<span class="w">    </span><span class="nt">expect</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">touched</span>
+</code></pre></div>
+<p>Files present: <code>internal/orders/orders_handler.go</code>,
+<code>internal/orders/order_handler_test.go</code>.</p>
+<!-- kyn-run: files="internal/orders/orders_handler.go internal/orders/order_handler_test.go" exit=1 -->
+<div class="highlight"><pre><span></span><code><span class="nb">printf</span><span class="w"> </span><span class="s1">'R100\tinternal/orders/order_handler.go\tinternal/orders/orders_handler.go\n'</span><span class="w"> </span><span class="p">|</span>
+<span class="w">  </span>kyn<span class="w"> </span>check<span class="w"> </span>--stdin<span class="w"> </span>--name-status<span class="w"> </span>--show-passes
+</code></pre></div>
+<div class="highlight"><pre><span></span><code>FAIL
+Instance: handler-test internal/orders/orders
+  Status:   fail (severity: error)
+  Source:   internal/orders/orders_handler.go
+  Related:  internal/orders/orders_handler_test.go (missing)
+  Expected: touched
+  Reason:   does not exist
+  Message:  handler-test: internal/orders/orders_handler_test.go does not exist
+
+Instances: 1 evaluated, 0 passed, 1 failed, 0 info; Skipped: 0
+Input: name-status (removal information: yes)
+</code></pre></div>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Footer" >
+        
+          
+          <a href="../../presets/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Presets">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Previous
+              </span>
+              <div class="md-ellipsis">
+                Presets
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="../frontend/" class="md-footer__link md-footer__link--next" aria-label="Next: Frontend components">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Next
+              </span>
+              <div class="md-ellipsis">
+                Frontend components
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M4 11v2h12l-5.5 5.5 1.42 1.42L19.84 12l-7.92-7.92L10.5 5.5 16 11z"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Released under the MIT License.
+    </div>
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["navigation.tabs", "navigation.tabs.sticky", "navigation.sections", "navigation.top", "navigation.footer", "toc.follow", "search.suggest", "search.highlight", "content.code.copy"], "search": "../../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.d7400e89.min.js"></script>
+      
+    
+  </body>
+</html>
